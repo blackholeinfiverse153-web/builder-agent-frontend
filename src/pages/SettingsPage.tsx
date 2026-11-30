@@ -100,20 +100,14 @@ export const SettingsPage: React.FC = () => {
               <span className="text-surface-500">Service Status:</span>
               <span
                 className={
-                  health
-                    ? 'text-emerald-400'
-                    : healthLoading
-                    ? 'text-amber-400'
-                    : 'text-rose-400'
+                  health ? 'text-emerald-400' : healthLoading ? 'text-amber-400' : 'text-rose-400'
                 }
               >
                 {health?.status || (healthLoading ? 'Checking...' : 'Offline')}
               </span>
             </div>
             {healthError && (
-              <div className="text-[11px] text-rose-400 pt-1 break-all">
-                Error: {healthError}
-              </div>
+              <div className="text-[11px] text-rose-400 pt-1 break-all">Error: {healthError}</div>
             )}
             <div className="flex justify-between">
               <span className="text-surface-500">Python Version:</span>
@@ -135,19 +129,17 @@ export const SettingsPage: React.FC = () => {
       >
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-xs text-surface-300">Active AI Adapter:</span>
+            <span className="text-xs text-surface-300">Configured AI Adapter:</span>
             <Badge variant={aiStatus.badgeVariant}>{aiStatus.badgeLabel}</Badge>
           </div>
-          <p className="text-xs text-surface-400 leading-relaxed">
-            {aiStatus.description}
-          </p>
+          <p className="text-xs text-surface-400 leading-relaxed">{aiStatus.description}</p>
         </div>
       </Card>
 
       {/* Sandbox Security Configuration */}
       <Card
         title="Sandbox Isolation Policy"
-        subtitle="Host execution safety settings."
+        subtitle="Source approval policy; runtime execution is unavailable."
         icon={<Shield className="w-4 h-4 text-emerald-400" />}
       >
         <div className="space-y-3 text-xs font-mono">
@@ -159,11 +151,11 @@ export const SettingsPage: React.FC = () => {
           </div>
           <div className="flex items-center justify-between py-1 border-b border-surface-800/60">
             <span className="text-surface-400">Container Execution Timeout:</span>
-            <span className="text-surface-200">30 Seconds</span>
+            <span className="text-surface-200">Not implemented</span>
           </div>
           <div className="flex items-center justify-between py-1">
             <span className="text-surface-400">Memory Capping:</span>
-            <span className="text-surface-200">512 MB</span>
+            <span className="text-surface-200">Not implemented</span>
           </div>
         </div>
       </Card>

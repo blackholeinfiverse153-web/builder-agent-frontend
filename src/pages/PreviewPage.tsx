@@ -33,9 +33,11 @@ export const PreviewPage: React.FC = () => {
           <Eye className="w-4 h-4 text-cyan-400" />
           <div className="flex items-center gap-1.5 px-3 py-1 bg-surface-950 border border-surface-800 rounded-md text-xs font-mono text-surface-400">
             <span className="w-2 h-2 rounded-full bg-amber-400" />
-            <span>http://localhost:3000/preview</span>
+            <span>No application server connected</span>
           </div>
-          <Badge variant="warning" size="sm">Development Sandbox</Badge>
+          <Badge variant="warning" size="sm">
+            Execution disabled
+          </Badge>
         </div>
 
         {/* Viewport Toggles */}
@@ -44,7 +46,9 @@ export const PreviewPage: React.FC = () => {
             <button
               onClick={() => setViewport('desktop')}
               className={`p-1.5 rounded text-xs transition-colors ${
-                viewport === 'desktop' ? 'bg-surface-800 text-white' : 'text-surface-400 hover:text-white'
+                viewport === 'desktop'
+                  ? 'bg-surface-800 text-white'
+                  : 'text-surface-400 hover:text-white'
               }`}
               title="Desktop view (100%)"
             >
@@ -53,7 +57,9 @@ export const PreviewPage: React.FC = () => {
             <button
               onClick={() => setViewport('tablet')}
               className={`p-1.5 rounded text-xs transition-colors ${
-                viewport === 'tablet' ? 'bg-surface-800 text-white' : 'text-surface-400 hover:text-white'
+                viewport === 'tablet'
+                  ? 'bg-surface-800 text-white'
+                  : 'text-surface-400 hover:text-white'
               }`}
               title="Tablet view (768px)"
             >
@@ -62,7 +68,9 @@ export const PreviewPage: React.FC = () => {
             <button
               onClick={() => setViewport('mobile')}
               className={`p-1.5 rounded text-xs transition-colors ${
-                viewport === 'mobile' ? 'bg-surface-800 text-white' : 'text-surface-400 hover:text-white'
+                viewport === 'mobile'
+                  ? 'bg-surface-800 text-white'
+                  : 'text-surface-400 hover:text-white'
               }`}
               title="Mobile view (375px)"
             >
@@ -75,6 +83,7 @@ export const PreviewPage: React.FC = () => {
             variant="outline"
             icon={<RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />}
             onClick={handleRefresh}
+            disabled
           >
             Refresh
           </Button>
@@ -83,16 +92,20 @@ export const PreviewPage: React.FC = () => {
 
       {/* Preview Surface Frame */}
       <div className="flex-1 rounded-xl border border-surface-800 bg-surface-950 p-4 flex items-center justify-center overflow-auto">
-        <div className={`h-full border border-surface-800 rounded-lg bg-surface-900/30 flex flex-col items-center justify-center p-8 transition-all duration-300 ${getViewportWidth()}`}>
+        <div
+          className={`h-full border border-surface-800 rounded-lg bg-surface-900/30 flex flex-col items-center justify-center p-8 transition-all duration-300 ${getViewportWidth()}`}
+        >
           <EmptyState
             icon={<Eye className="w-8 h-8 text-surface-500" />}
             title="Application Server Inactive"
-            description="The sandbox execution service has not yet started an application web server for this project. Execution requires human approval in Phase 8."
+            description="This release reviews source without executing generated applications. No runtime preview is available."
           />
           <div className="mt-6 p-4 rounded-lg bg-surface-950/80 border border-surface-800/80 max-w-md w-full text-left font-mono text-[11px] text-surface-400 space-y-1.5">
-            <p className="text-surface-300 font-semibold">• Isolation: Container sandbox execution</p>
-            <p>• Approval Status: Required before launch</p>
-            <p>• Port Forwarding: Disabled until container approved</p>
+            <p className="text-surface-300 font-semibold">
+              Source inspection is available in the workspace.
+            </p>
+            <p>Runtime isolation and port forwarding are not implemented.</p>
+            <p>Source approval does not launch an application.</p>
           </div>
         </div>
       </div>

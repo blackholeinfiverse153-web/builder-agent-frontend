@@ -67,7 +67,9 @@ export function setApiBaseUrl(url: string): void {
 export function getAuthToken(): string | null {
   if (memoryToken) return memoryToken;
   if (typeof window !== 'undefined' && window.sessionStorage) {
-    return window.sessionStorage.getItem(TOKEN_KEY) || window.localStorage?.getItem(TOKEN_KEY) || null;
+    return (
+      window.sessionStorage.getItem(TOKEN_KEY) || window.localStorage?.getItem(TOKEN_KEY) || null
+    );
   }
   return null;
 }
@@ -121,7 +123,7 @@ function formatValidationDetail(detail: unknown): string | null {
 export function formatHttpErrorMessage(
   status: number,
   statusText: string,
-  responseData: any
+  responseData: any,
 ): string {
   const detailMsg = formatValidationDetail(responseData?.detail);
   if (detailMsg) {
@@ -146,6 +148,7 @@ export function formatHttpErrorMessage(
 
 interface RequestOptions extends RequestInit {
   skipAuth?: boolean;
+  timeoutMs?: number;
 }
 
 async function apiRequest<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
@@ -167,10 +170,23 @@ async function apiRequest<T>(endpoint: string, options: RequestOptions = {}): Pr
   }
 
   let response: Response;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), options.timeoutMs ?? 15000);
+  const cancel = () => controller.abort();
+  if (options.signal?.aborted) controller.abort();
+  options.signal?.addEventListener('abort', cancel, { once: true });
   try {
-    response = await fetch(url, { ...options, headers });
+    response = await fetch(url, { ...options, headers, signal: controller.signal });
   } catch (err: any) {
-    throw new ApiError(0, `Network failure connecting to ${url}: ${err.message}`);
+    throw new ApiError(
+      0,
+      controller.signal.aborted
+        ? 'Request timed out. Its outcome may still be pending; reload or retry the same instruction to check it.'
+        : 'Network failure. Its outcome may still be pending; reload or retry the same instruction to check it.',
+    );
+  } finally {
+    clearTimeout(timeout);
+    options.signal?.removeEventListener('abort', cancel);
   }
 
   if (response.status === 401 && !options.skipAuth) {
@@ -268,17 +284,65 @@ export const filesApi = {
     }),
 };
 
-export const promptsApi = {
-  submit: (projectId: string, text: string) =>
-    apiRequest<PromptItem>(`/projects/${projectId}/prompts`, {
+const pendingSubmissions = new Map<string, { fingerprint: string; key: string }>();
+
+async function submitPrompt(projectId: string, text: string): Promise<PromptItem> {
+  const storageKey = `bhiv_submission_${projectId}`;
+  const digest = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(`${getApiBaseUrl()}\n${text.trim()}`),
+  );
+  const fingerprint = Array.from(new Uint8Array(digest), (b) =>
+    b.toString(16).padStart(2, '0'),
+  ).join('');
+  let ticket = pendingSubmissions.get(storageKey);
+  try {
+    ticket = JSON.parse(globalThis.sessionStorage?.getItem(storageKey) || 'null') || ticket;
+  } catch {
+    /* Storage can be unavailable. */
+  }
+  if (!ticket || ticket.fingerprint !== fingerprint)
+    ticket = { fingerprint, key: crypto.randomUUID() };
+  pendingSubmissions.set(storageKey, ticket);
+  try {
+    globalThis.sessionStorage?.setItem(storageKey, JSON.stringify(ticket));
+  } catch {
+    /* Memory fallback. */
+  }
+  const clear = () => {
+    // A later submission for this project may already have a different ticket.
+    if (pendingSubmissions.get(storageKey)?.key !== ticket.key) return;
+    pendingSubmissions.delete(storageKey);
+    try {
+      globalThis.sessionStorage?.removeItem(storageKey);
+    } catch {
+      /* Memory fallback. */
+    }
+  };
+  try {
+    const response = await apiRequest<PromptItem>(`/projects/${projectId}/prompts`, {
       method: 'POST',
+      headers: { 'Idempotency-Key': ticket.key },
       body: JSON.stringify({ text }),
-    }),
+      timeoutMs: 300000,
+    });
+    if (!['running', 'queued'].includes(response.status)) clear();
+    return response;
+  } catch (error) {
+    if (error instanceof ApiError && [400, 401, 403, 404, 422].includes(error.status)) clear();
+    throw error;
+  }
+}
+
+export const promptsApi = {
+  submit: submitPrompt,
 
   list: (projectId: string) => apiRequest<PromptItem[]>(`/projects/${projectId}/prompts`),
 };
 
 export const jobsApi = {
+  getEvidence: (jobId: string) =>
+    apiRequest<Record<string, unknown>>(`/generation-jobs/${jobId}/evidence`),
   getGenerationJob: (jobId: string) => apiRequest<GenerationJobItem>(`/generation-jobs/${jobId}`),
   approveGenerationJob: (jobId: string) =>
     apiRequest<GenerationJobItem>(`/generation-jobs/${jobId}/approve`, {

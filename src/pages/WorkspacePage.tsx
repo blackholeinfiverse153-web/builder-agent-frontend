@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Terminal,
   FolderTree,
@@ -31,6 +31,7 @@ import {
 import { Button } from '../components/common/Button';
 import { Badge } from '../components/common/Badge';
 import { CodeMirrorEditor } from '../components/editor/CodeMirrorEditor';
+import { ReviewEvidence } from '../components/editor/ReviewEvidence';
 import {
   executeApprovalAction,
   executePromptSubmission,
@@ -40,6 +41,7 @@ import {
   getAiProviderStatus,
   getApprovalPolicyStatus,
   reconcileSelectedFile,
+  parseProposedChanges,
 } from '../utils/aiWorkflow';
 
 export const WorkspacePage: React.FC = () => {
@@ -58,6 +60,9 @@ export const WorkspacePage: React.FC = () => {
   const { health, loading: healthLoading, error: healthError } = useHealth();
   const aiStatus = getAiProviderStatus(health, healthLoading, healthError);
   const approvalStatus = getApprovalPolicyStatus(health, healthLoading, healthError);
+  const viewScope = useRef({ projectId: activeProject?.id });
+  if (viewScope.current.projectId !== activeProject?.id)
+    viewScope.current = { projectId: activeProject?.id };
 
   // File explorer selection state
   const [selectedFile, setSelectedFile] = useState<ProjectFile | null>(null);
@@ -90,6 +95,8 @@ export const WorkspacePage: React.FC = () => {
 
   // Active Pending AI Generation Job & Proposed Changes
   const [pendingJob, setPendingJob] = useState<GenerationJobItem | null>(null);
+  const [reviewJob, setReviewJob] = useState<GenerationJobItem | null>(null);
+  const [trackingJobId, setTrackingJobId] = useState<string | null>(null);
   const [proposedChanges, setProposedChanges] = useState<ProposedChange[]>([]);
   const [selectedProposedFile, setSelectedProposedFile] = useState<ProposedChange | null>(null);
   const [isApproving, setIsApproving] = useState(false);
@@ -99,7 +106,8 @@ export const WorkspacePage: React.FC = () => {
     {
       id: 'msg-1',
       sender: 'system',
-      content: 'Workspace initialized. Enter natural language instructions to guide the builder agent.',
+      content:
+        'Workspace initialized. Enter natural language instructions to guide the builder agent.',
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     },
   ]);
@@ -110,6 +118,13 @@ export const WorkspacePage: React.FC = () => {
 
     setSelectedFile(null);
     setPendingJob(null);
+    setReviewJob(null);
+    setTrackingJobId(null);
+    setIsSubmittingPrompt(false);
+    setIsApproving(false);
+    setIsRejecting(false);
+    setPromptInput('');
+    setLogs([]);
     setProposedChanges([]);
     setSelectedProposedFile(null);
     setErrorMessage(null);
@@ -132,7 +147,7 @@ export const WorkspacePage: React.FC = () => {
       {
         id: `msg-init-${activeProject.id}`,
         sender: 'system',
-        content: `Project '${activeProject.name}' loaded from SQLite backend database.`,
+        content: `Project '${activeProject.name}' loaded. Generated source is reviewed here without execution.`,
         timestamp: new Date(activeProject.created_at || Date.now()).toLocaleTimeString([], {
           hour: '2-digit',
           minute: '2-digit',
@@ -147,19 +162,29 @@ export const WorkspacePage: React.FC = () => {
       .then(async (existingPrompts) => {
         if (cancelled) return;
         if (existingPrompts && existingPrompts.length > 0) {
+          setTrackingJobId(
+            existingPrompts.find((p) => p.status === 'running')?.generation_job_id || null,
+          );
           const msgs: ChatMessage[] = [...defaultMsgs];
 
           // Scan across prompts (newest first) for any active pending_review generation job
           try {
             const pendingResolution = await findActivePendingJob(
               existingPrompts,
-              jobsApi.getGenerationJob
+              jobsApi.getGenerationJob,
             );
             if (cancelled) return;
             if (pendingResolution) {
+              setReviewJob(pendingResolution.job);
               setPendingJob(pendingResolution.job);
               setProposedChanges(pendingResolution.changes);
               setSelectedProposedFile(pendingResolution.changes[0] || null);
+            } else if (existingPrompts[0]?.generation_job_id) {
+              const latestJob = await jobsApi.getGenerationJob(
+                existingPrompts[0].generation_job_id,
+              );
+              if (cancelled) return;
+              if (latestJob.proposal_sha256) setReviewJob(latestJob);
             }
           } catch (jobErr: any) {
             if (!cancelled) {
@@ -167,43 +192,46 @@ export const WorkspacePage: React.FC = () => {
             }
           }
 
-          existingPrompts.slice().reverse().forEach((p) => {
-            msgs.push({
-              id: `prompt-${p.id}`,
-              sender: 'user',
-              content: p.text,
-              timestamp: new Date(p.created_at).toLocaleTimeString([], {
-                hour: '2-digit',
-                minute: '2-digit',
-              }),
-            });
-
-            if (p.response) {
-              const isFailed = p.status === 'failed';
-              const isBlocked = p.status === 'blocked_no_provider';
-              const notice = isFailed
-                ? formatGenerationFailureNotice(p.response, { status: 'failed' })
-                : isBlocked
-                ? formatGenerationFailureNotice(p.response, { status: 'blocked_no_provider' })
-                : null;
+          existingPrompts
+            .slice()
+            .reverse()
+            .forEach((p) => {
               msgs.push({
-                id: `resp-${p.id}`,
-                sender: 'agent',
-                content: p.response,
+                id: `prompt-${p.id}`,
+                sender: 'user',
+                content: p.text,
                 timestamp: new Date(p.created_at).toLocaleTimeString([], {
                   hour: '2-digit',
                   minute: '2-digit',
                 }),
-                status: isFailed || isBlocked ? 'error' : 'delivered',
-                metadata: notice
-                  ? {
-                      failureHint: notice.retryHint,
-                      failureStatus: isBlocked ? 'blocked_no_provider' : 'failed',
-                    }
-                  : undefined,
               });
-            }
-          });
+
+              if (p.response) {
+                const isFailed = p.status === 'failed';
+                const isBlocked = p.status === 'blocked_no_provider';
+                const notice = isFailed
+                  ? formatGenerationFailureNotice(p.response, { status: 'failed' })
+                  : isBlocked
+                    ? formatGenerationFailureNotice(p.response, { status: 'blocked_no_provider' })
+                    : null;
+                msgs.push({
+                  id: `resp-${p.id}`,
+                  sender: 'agent',
+                  content: p.response,
+                  timestamp: new Date(p.created_at).toLocaleTimeString([], {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  }),
+                  status: isFailed || isBlocked ? 'error' : 'delivered',
+                  metadata: notice
+                    ? {
+                        failureHint: notice.retryHint,
+                        failureStatus: isBlocked ? 'blocked_no_provider' : 'failed',
+                      }
+                    : undefined,
+                });
+              }
+            });
 
           setChatMessages(msgs);
         }
@@ -240,7 +268,7 @@ export const WorkspacePage: React.FC = () => {
       timestamp: new Date().toLocaleTimeString(),
       level: 'info',
       source: 'system',
-      message: 'Builder workspace mounted with SQLite backend connection active.',
+      message: 'Workspace opened. Backend availability is checked separately.',
     },
   ]);
 
@@ -259,10 +287,7 @@ export const WorkspacePage: React.FC = () => {
     }
 
     setIsLoadingMetadata(true);
-    Promise.allSettled([
-      testingApi.getResults(activeProject.id),
-      historyApi.list(activeProject.id),
-    ])
+    Promise.allSettled([testingApi.getResults(activeProject.id), historyApi.list(activeProject.id)])
       .then(([testsRes, historyRes]) => {
         if (cancelled) return;
         if (testsRes.status === 'fulfilled') {
@@ -287,10 +312,47 @@ export const WorkspacePage: React.FC = () => {
     };
   }, [activeProject?.id]);
 
+  // Reconnect to a recorded generation after a refresh or a lost POST response.
+  useEffect(() => {
+    if (!trackingJobId) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const poll = async () => {
+      try {
+        const job = await jobsApi.getGenerationJob(trackingJobId);
+        if (cancelled) return;
+        if (job.status !== 'running' && job.status !== 'queued') {
+          setTrackingJobId(null);
+          const changes = parseProposedChanges(job.proposed_changes_json);
+          if (job.status === 'pending_review' && changes.length) {
+            setPendingJob(job);
+            setReviewJob(job);
+            setProposedChanges(changes);
+            setSelectedProposedFile(changes[0]);
+          } else if (job.status === 'failed')
+            setErrorMessage(job.error_message || 'Generation failed. Source was preserved.');
+          return;
+        }
+      } catch {
+        if (cancelled) return;
+        setErrorMessage(
+          'Unable to check the running job. Reconnecting; source status is not yet confirmed.',
+        );
+      }
+      if (!cancelled) timer = setTimeout(poll, 2500);
+    };
+    void poll();
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [trackingJobId, activeProject?.id]);
+
   // Handle prompt submission
   const handleSendPrompt = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSubmittingPrompt || !promptInput.trim() || !activeProject) return;
+    if (isSubmittingPrompt || trackingJobId || !promptInput.trim() || !activeProject) return;
+    const operationScope = viewScope.current;
 
     const userText = promptInput.trim();
     const msgNonce = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -326,6 +388,9 @@ export const WorkspacePage: React.FC = () => {
         submitPrompt: promptsApi.submit,
         fetchGenerationJob: jobsApi.getGenerationJob,
       });
+      if (viewScope.current !== operationScope) return;
+      if (outcome.job?.status === 'running') setTrackingJobId(outcome.job.id);
+      if (outcome.job?.proposal_sha256) setReviewJob(outcome.job);
 
       if (outcome.pendingProposal) {
         setPendingJob(outcome.pendingProposal.job);
@@ -362,7 +427,7 @@ export const WorkspacePage: React.FC = () => {
           : undefined,
       };
       setChatMessages((prev) =>
-        prev.some((m) => m.id === agentResponseMsg.id) ? prev : [...prev, agentResponseMsg]
+        prev.some((m) => m.id === agentResponseMsg.id) ? prev : [...prev, agentResponseMsg],
       );
 
       setLogs((prev) => [
@@ -379,9 +444,12 @@ export const WorkspacePage: React.FC = () => {
       // Refresh audit history
       historyApi
         .list(activeProject.id)
-        .then((data) => setAuditHistory(data))
+        .then((data) => {
+          if (viewScope.current === operationScope) setAuditHistory(data);
+        })
         .catch(() => {});
     } catch (err: any) {
+      if (viewScope.current !== operationScope) return;
       const failure = formatGenerationFailureNotice(err?.message || 'Prompt submission failed', {
         httpStatus: err?.status,
       });
@@ -400,7 +468,7 @@ export const WorkspacePage: React.FC = () => {
         },
       ]);
     } finally {
-      setIsSubmittingPrompt(false);
+      if (viewScope.current === operationScope) setIsSubmittingPrompt(false);
     }
   };
 
@@ -409,6 +477,7 @@ export const WorkspacePage: React.FC = () => {
     if (!pendingJob || !activeProject || isApproving || isRejecting) return;
 
     const jobToApprove = pendingJob;
+    const operationScope = viewScope.current;
     const changesToApprove = [...proposedChanges];
 
     setIsApproving(true);
@@ -423,6 +492,9 @@ export const WorkspacePage: React.FC = () => {
         approveJob: jobsApi.approveGenerationJob,
         fetchFiles: fetchProjectFiles,
       });
+      if (viewScope.current !== operationScope) return;
+      setReviewJob(outcome.updatedJob);
+      if (outcome.refreshWarning) setErrorMessage(outcome.refreshWarning);
 
       setPendingJob(null);
       setProposedChanges([]);
@@ -455,11 +527,18 @@ export const WorkspacePage: React.FC = () => {
       // Refresh audit history
       historyApi
         .list(activeProject.id)
-        .then((data) => setAuditHistory(data))
+        .then((data) => {
+          if (viewScope.current === operationScope) setAuditHistory(data);
+        })
         .catch(() => {});
     } catch (err: any) {
+      if (viewScope.current !== operationScope) return;
       const msg = err.message || 'Failed to approve changes';
       setErrorMessage(msg);
+      if (err?.status === 409)
+        setErrorRetryHint(
+          'Reload the workspace. If source changed, reject this proposal and generate a new one.',
+        );
       if (err?.status === 400 && /already been (approved|rejected)/i.test(msg)) {
         setPendingJob(null);
         setProposedChanges([]);
@@ -476,7 +555,7 @@ export const WorkspacePage: React.FC = () => {
         },
       ]);
     } finally {
-      setIsApproving(false);
+      if (viewScope.current === operationScope) setIsApproving(false);
     }
   };
 
@@ -485,6 +564,7 @@ export const WorkspacePage: React.FC = () => {
     if (!pendingJob || !activeProject || isApproving || isRejecting) return;
 
     const jobToReject = pendingJob;
+    const operationScope = viewScope.current;
     setIsRejecting(true);
     setErrorMessage(null);
     setErrorRetryHint(null);
@@ -493,6 +573,8 @@ export const WorkspacePage: React.FC = () => {
         job: jobToReject,
         rejectJob: jobsApi.rejectGenerationJob,
       });
+      if (viewScope.current !== operationScope) return;
+      setReviewJob(updatedJob);
       setPendingJob(null);
       setProposedChanges([]);
       setSelectedProposedFile(null);
@@ -522,9 +604,12 @@ export const WorkspacePage: React.FC = () => {
       // Refresh audit history
       historyApi
         .list(activeProject.id)
-        .then((data) => setAuditHistory(data))
+        .then((data) => {
+          if (viewScope.current === operationScope) setAuditHistory(data);
+        })
         .catch(() => {});
     } catch (err: any) {
+      if (viewScope.current !== operationScope) return;
       const msg = err.message || 'Failed to reject changes';
       setErrorMessage(msg);
       if (err?.status === 400 && /already been (approved|rejected)/i.test(msg)) {
@@ -543,13 +628,14 @@ export const WorkspacePage: React.FC = () => {
         },
       ]);
     } finally {
-      setIsRejecting(false);
+      if (viewScope.current === operationScope) setIsRejecting(false);
     }
   };
 
   // Quick file creation
   const handleCreateFile = async () => {
     if (!activeProject) return;
+    const operationScope = viewScope.current;
     const fileName = window.prompt('Enter file name (e.g., main.py, app.ts):');
     if (!fileName || !fileName.trim()) return;
 
@@ -571,10 +657,11 @@ export const WorkspacePage: React.FC = () => {
       const created = await addFile(activeProject.id, {
         name: fileNameOnly,
         path: filePath,
-        content: `# ${fileNameOnly}\n`,
+        content: '',
         language: langMap[ext] || 'plaintext',
         is_folder: false,
       });
+      if (viewScope.current !== operationScope) return;
       setSelectedProposedFile(null);
       setSelectedFile(created);
       setErrorMessage(null);
@@ -589,16 +676,19 @@ export const WorkspacePage: React.FC = () => {
         },
       ]);
     } catch (err: any) {
+      if (viewScope.current !== operationScope) return;
       setErrorMessage(err.message || 'Failed to create file');
     }
   };
 
   const handleDeleteFile = async (fileId: string, filePath: string) => {
     if (!activeProject) return;
+    const operationScope = viewScope.current;
     if (!window.confirm(`Delete file '${filePath}'?`)) return;
 
     try {
       await deleteFile(activeProject.id, fileId);
+      if (viewScope.current !== operationScope) return;
       if (selectedFile?.id === fileId) {
         setSelectedFile(null);
       }
@@ -614,21 +704,23 @@ export const WorkspacePage: React.FC = () => {
         },
       ]);
     } catch (err: any) {
+      if (viewScope.current !== operationScope) return;
       setErrorMessage(err.message || 'Failed to delete file');
     }
   };
 
   return (
-    <div className="h-[calc(100vh-5rem)] flex flex-col gap-3">
+    <div className="min-h-[calc(100vh-5rem)] lg:h-[calc(100vh-5rem)] flex flex-col gap-3">
       {/* Workspace Top Toolbar */}
-      <div className="flex items-center justify-between px-3 py-2 bg-surface-900/60 border border-surface-800 rounded-lg text-xs">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-surface-900/60 border border-surface-800 rounded-lg text-xs shrink-0">
+        <div className="flex items-center gap-3 min-w-0 max-w-full">
           <span className="font-mono text-surface-400">Project:</span>
           {projects.length > 0 ? (
             <select
+              aria-label="Active project"
               value={activeProject?.id || ''}
               onChange={(e) => setActiveProjectId(e.target.value)}
-              className="bg-surface-950 border border-surface-700 rounded px-2.5 py-1 text-xs text-white focus:outline-none focus:border-brand-500 font-mono"
+              className="min-w-0 max-w-full bg-surface-950 border border-surface-700 rounded px-2.5 py-1 text-xs text-white focus:outline-none focus:border-brand-500 font-mono"
             >
               {projects.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -652,10 +744,10 @@ export const WorkspacePage: React.FC = () => {
               aiStatus.state === 'gemini'
                 ? 'text-emerald-400 bg-emerald-400/10 border-emerald-400/20'
                 : aiStatus.state === 'unavailable'
-                ? 'text-rose-400 bg-rose-400/10 border-rose-400/20'
-                : aiStatus.state === 'none'
-                ? 'text-amber-400 bg-amber-400/10 border-amber-400/20'
-                : 'text-cyan-400 bg-cyan-400/10 border-cyan-400/20'
+                  ? 'text-rose-400 bg-rose-400/10 border-rose-400/20'
+                  : aiStatus.state === 'none'
+                    ? 'text-amber-400 bg-amber-400/10 border-amber-400/20'
+                    : 'text-cyan-400 bg-cyan-400/10 border-cyan-400/20'
             }`}
           >
             {aiStatus.state === 'none' || aiStatus.state === 'unavailable' ? (
@@ -670,8 +762,8 @@ export const WorkspacePage: React.FC = () => {
               approvalStatus.state === 'required'
                 ? 'text-emerald-400 bg-emerald-400/10 border-emerald-400/20'
                 : approvalStatus.state === 'unavailable'
-                ? 'text-rose-400 bg-rose-400/10 border-rose-400/20'
-                : 'text-amber-400 bg-amber-400/10 border-amber-400/20'
+                  ? 'text-rose-400 bg-rose-400/10 border-rose-400/20'
+                  : 'text-amber-400 bg-amber-400/10 border-amber-400/20'
             }`}
           >
             <ShieldCheck className="w-3 h-3" /> Human Gate: {approvalStatus.badgeLabel}
@@ -679,6 +771,13 @@ export const WorkspacePage: React.FC = () => {
         </div>
       </div>
 
+      {reviewJob && <ReviewEvidence key={reviewJob.id} job={reviewJob} />}
+      {trackingJobId && (
+        <p role="status" className="text-xs text-amber-300">
+          Generation is still running. Its recorded status is being checked; source has not been
+          changed.
+        </p>
+      )}
       {/* Main 3-Column Work Area */}
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3 min-h-0">
         {/* Left Column: File Explorer (3 cols) */}
@@ -726,7 +825,9 @@ export const WorkspacePage: React.FC = () => {
                     }`}
                   >
                     <div className="flex items-center gap-1.5 truncate">
-                      <FileCode className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-brand-400' : 'text-surface-500'}`} />
+                      <FileCode
+                        className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-brand-400' : 'text-surface-500'}`}
+                      />
                       <span className="truncate">{f.name}</span>
                     </div>
                     <button
@@ -743,7 +844,9 @@ export const WorkspacePage: React.FC = () => {
                 );
               })
             ) : (
-              <p className="text-xs text-surface-500 p-2 font-mono text-center">No files in project</p>
+              <p className="text-xs text-surface-500 p-2 font-mono text-center">
+                No files in project
+              </p>
             )}
           </div>
         </div>
@@ -755,7 +858,11 @@ export const WorkspacePage: React.FC = () => {
               <Terminal className="w-3.5 h-3.5 text-brand-400" /> Agent Conversation
             </span>
             <span className="text-[10px] font-mono text-surface-500">
-              {isSubmittingPrompt ? 'Generating...' : isLoadingPrompts ? 'Loading...' : 'FastAPI Backend'}
+              {isSubmittingPrompt
+                ? 'Generating...'
+                : isLoadingPrompts
+                  ? 'Loading...'
+                  : 'FastAPI Backend'}
             </span>
           </div>
 
@@ -791,11 +898,13 @@ export const WorkspacePage: React.FC = () => {
           {/* Pending Changes Review Card (Phase 6 Human Approval Gate) */}
           {pendingJob && proposedChanges.length > 0 && (
             <div className="m-3 p-3.5 rounded-xl border border-amber-500/40 bg-amber-950/20 backdrop-blur-md shadow-lg space-y-3 font-mono text-xs">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <FileDiff className="w-4 h-4 text-amber-400" />
                   <span className="font-bold text-white">AI Proposed Code Changes</span>
-                  <Badge variant="warning" size="sm">Pending Approval</Badge>
+                  <Badge variant="warning" size="sm">
+                    Pending Approval
+                  </Badge>
                 </div>
                 <span className="text-[10px] text-surface-400">
                   Model: {pendingJob.model || 'gemini'}
@@ -831,8 +940,8 @@ export const WorkspacePage: React.FC = () => {
                           change.action === 'create'
                             ? 'success'
                             : change.action === 'delete'
-                            ? 'error'
-                            : 'warning'
+                              ? 'error'
+                              : 'warning'
                         }
                       >
                         {change.action.toUpperCase()}
@@ -843,7 +952,7 @@ export const WorkspacePage: React.FC = () => {
               </div>
 
               {/* Action Buttons */}
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-surface-800">
+              <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-surface-800">
                 <Button
                   size="sm"
                   variant="outline"
@@ -858,7 +967,12 @@ export const WorkspacePage: React.FC = () => {
                   size="sm"
                   variant="primary"
                   loading={isApproving}
-                  disabled={isRejecting}
+                  disabled={
+                    isRejecting ||
+                    pendingJob.base_revision == null ||
+                    !pendingJob.proposal_sha256 ||
+                    !pendingJob.validation_json
+                  }
                   onClick={handleApproveChanges}
                   icon={<Check className="w-3.5 h-3.5" />}
                 >
@@ -877,8 +991,8 @@ export const WorkspacePage: React.FC = () => {
                   msg.sender === 'user'
                     ? 'bg-brand-950/40 border-brand-500/30 text-surface-100 ml-4'
                     : msg.sender === 'system'
-                    ? 'bg-surface-950/60 border-surface-800 text-surface-400'
-                    : 'bg-surface-900 border-surface-800 text-surface-200 mr-4'
+                      ? 'bg-surface-950/60 border-surface-800 text-surface-400'
+                      : 'bg-surface-900 border-surface-800 text-surface-200 mr-4'
                 }`}
               >
                 <div className="flex items-center justify-between text-[10px] text-surface-500 mb-1">
@@ -916,28 +1030,35 @@ export const WorkspacePage: React.FC = () => {
           </div>
 
           {/* Prompt input form */}
-          <form onSubmit={handleSendPrompt} className="p-2 border-t border-surface-800 bg-surface-950/40">
+          <form
+            onSubmit={handleSendPrompt}
+            className="p-2 border-t border-surface-800 bg-surface-950/40"
+          >
             <div className="flex items-center gap-2">
               <input
                 type="text"
+                aria-label="Build instruction"
+                maxLength={4000}
                 placeholder={
                   isSubmittingPrompt
                     ? 'AI generation in progress...'
                     : activeProject
-                    ? 'Instruct agent: "Add an endpoint /users with Pydantic model"...'
-                    : 'Select or create a project first...'
+                      ? 'Instruct agent: "Add an endpoint /users with Pydantic model"...'
+                      : 'Select or create a project first...'
                 }
-                disabled={!activeProject || isSubmittingPrompt}
+                disabled={!activeProject || isSubmittingPrompt || !!trackingJobId}
                 value={promptInput}
                 onChange={(e) => setPromptInput(e.target.value)}
-                className="flex-1 bg-surface-900 border border-surface-800 rounded-lg px-3 py-2 text-xs text-surface-100 placeholder-surface-500 focus:outline-none focus:border-brand-500 font-mono disabled:opacity-50"
+                className="flex-1 min-w-0 bg-surface-900 border border-surface-800 rounded-lg px-3 py-2 text-xs text-surface-100 placeholder-surface-500 focus:outline-none focus:border-brand-500 font-mono disabled:opacity-50"
               />
               <Button
                 type="submit"
                 variant="primary"
                 size="sm"
                 loading={isSubmittingPrompt}
-                disabled={!activeProject || !promptInput.trim() || isSubmittingPrompt}
+                disabled={
+                  !activeProject || !promptInput.trim() || isSubmittingPrompt || !!trackingJobId
+                }
                 icon={<Send className="w-3.5 h-3.5" />}
               >
                 Submit
@@ -972,11 +1093,27 @@ export const WorkspacePage: React.FC = () => {
           </div>
           <div className="flex-1 p-2 overflow-hidden bg-surface-950">
             {selectedProposedFile ? (
-              <CodeMirrorEditor
-                value={selectedProposedFile.content}
-                language={selectedProposedFile.language}
-                readOnly={true}
-              />
+              <div className="h-full overflow-y-auto space-y-3 text-xs">
+                <section aria-label="Current source">
+                  <h3 className="text-surface-400 mb-1">Current source</h3>
+                  <pre className="whitespace-pre-wrap break-words rounded border border-surface-800 p-2 text-surface-300">
+                    {currentFiles.find((f) => f.path === selectedProposedFile.path)?.content ??
+                      '(File does not exist)'}
+                  </pre>
+                </section>
+                <section aria-label="Proposed source">
+                  <h3 className="text-amber-300 mb-1">
+                    {selectedProposedFile.action === 'delete'
+                      ? 'Proposed deletion'
+                      : 'Proposed source'}
+                  </h3>
+                  <pre className="whitespace-pre-wrap break-words rounded border border-amber-500/30 p-2 text-surface-200">
+                    {selectedProposedFile.action === 'delete'
+                      ? 'This file will be deleted only after approval.'
+                      : selectedProposedFile.content}
+                  </pre>
+                </section>
+              </div>
             ) : selectedFile ? (
               <CodeMirrorEditor
                 value={selectedFile.content}
@@ -996,7 +1133,7 @@ export const WorkspacePage: React.FC = () => {
       <div className="h-44 rounded-lg border border-surface-800 bg-surface-900/40 flex flex-col overflow-hidden shrink-0">
         {/* Tab Header */}
         <div className="px-3 py-1.5 border-b border-surface-800 bg-surface-950/80 flex items-center justify-between text-xs">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={() => setBottomTab('logs')}
               className={`px-2.5 py-1 rounded font-mono text-xs transition-colors ${
@@ -1005,7 +1142,7 @@ export const WorkspacePage: React.FC = () => {
                   : 'text-surface-400 hover:text-white'
               }`}
             >
-              Execution Logs ({logs.length})
+              Workspace Logs ({logs.length})
             </button>
             <button
               onClick={() => setBottomTab('tests')}
@@ -1039,8 +1176,8 @@ export const WorkspacePage: React.FC = () => {
 
         {/* Tab Body */}
         <div className="flex-1 p-2.5 font-mono text-xs overflow-y-auto space-y-1 bg-surface-950">
-          {bottomTab === 'logs' && (
-            logs.length === 0 ? (
+          {bottomTab === 'logs' &&
+            (logs.length === 0 ? (
               <p className="text-surface-500 text-[11px]">No active logs.</p>
             ) : (
               logs.map((log) => (
@@ -1051,10 +1188,10 @@ export const WorkspacePage: React.FC = () => {
                       log.level === 'warn'
                         ? 'bg-amber-500/20 text-amber-400'
                         : log.level === 'error'
-                        ? 'bg-rose-500/20 text-rose-400'
-                        : log.level === 'success'
-                        ? 'bg-emerald-500/20 text-emerald-400'
-                        : 'bg-brand-500/20 text-brand-400'
+                          ? 'bg-rose-500/20 text-rose-400'
+                          : log.level === 'success'
+                            ? 'bg-emerald-500/20 text-emerald-400'
+                            : 'bg-brand-500/20 text-brand-400'
                     }`}
                   >
                     {log.level}
@@ -1062,8 +1199,7 @@ export const WorkspacePage: React.FC = () => {
                   <span className="text-surface-300">{log.message}</span>
                 </div>
               ))
-            )
-          )}
+            ))}
 
           {bottomTab === 'tests' && (
             <div className="space-y-1 text-[11px]">
@@ -1072,12 +1208,17 @@ export const WorkspacePage: React.FC = () => {
                   <Loader2 className="w-3 h-3 animate-spin" /> Loading test results...
                 </p>
               ) : testResults.length === 0 ? (
-                <p className="text-surface-500 text-[11px]">No test runs recorded for this project in the backend database.</p>
+                <p className="text-surface-500 text-[11px]">
+                  No test runs recorded for this project in the backend database.
+                </p>
               ) : (
                 testResults.map((r) => (
                   <div key={r.id} className="flex items-center gap-2 text-emerald-400">
                     <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                    <span>{r.test_suite} [Passed: {r.passed_count}, Failed: {r.failed_count}] ({r.duration_seconds.toFixed(2)}s)</span>
+                    <span>
+                      {r.test_suite} [Passed: {r.passed_count}, Failed: {r.failed_count}] (
+                      {r.duration_seconds.toFixed(2)}s)
+                    </span>
                   </div>
                 ))
               )}

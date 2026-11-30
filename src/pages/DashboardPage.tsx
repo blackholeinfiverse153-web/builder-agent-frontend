@@ -38,13 +38,16 @@ export const DashboardPage: React.FC = () => {
           <div>
             <div className="flex items-center gap-2 mb-1">
               <span className="text-xs font-mono uppercase tracking-wider text-brand-400 bg-brand-500/10 px-2.5 py-0.5 rounded border border-brand-500/20">
-                Phase 4 Real API Integration
+                Source review workspace
               </span>
               <span className="text-xs text-surface-400 font-mono">v0.1.0</span>
             </div>
-            <h1 className="text-2xl font-bold text-white tracking-tight">BHIV Builder Agent Sandbox</h1>
+            <h1 className="text-2xl font-bold text-white tracking-tight">
+              BHIV Builder Agent Sandbox
+            </h1>
             <p className="text-surface-400 text-xs sm:text-sm mt-1 max-w-2xl leading-relaxed">
-              AI-assisted development platform with strict human approval gates, isolated sandbox execution, and real backend SQLite persistence.
+              Generate bounded source proposals, inspect changes, and record human approval with
+              persistent review evidence. Code execution is unavailable in this release.
             </p>
           </div>
           <div className="flex items-center gap-3 shrink-0">
@@ -96,7 +99,13 @@ export const DashboardPage: React.FC = () => {
             <div className="flex items-center justify-between">
               <span className="text-xs text-surface-400">Database Engine:</span>
               <span className="text-xs font-mono text-surface-200">
-                {!health ? (healthLoading ? 'Checking...' : 'Unavailable') : health.database_url_configured ? 'Configured (Live)' : 'Not Configured'}
+                {!health
+                  ? healthLoading
+                    ? 'Checking...'
+                    : 'Unavailable'
+                  : health.database_url_configured
+                    ? 'Configured (Live)'
+                    : 'Not Configured'}
               </span>
             </div>
           </div>
@@ -116,18 +125,18 @@ export const DashboardPage: React.FC = () => {
         >
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs text-surface-400">Active Provider:</span>
+              <span className="text-xs text-surface-400">Configured Provider:</span>
               <Badge variant={aiStatus.badgeVariant}>{aiStatus.badgeLabel}</Badge>
             </div>
             <div className="flex items-center justify-between">
               <span className="text-xs text-surface-400">Pluggable Interface:</span>
-              <span className={`text-xs font-mono ${aiStatus.state === 'unavailable' ? 'text-rose-400' : 'text-emerald-400'}`}>
+              <span
+                className={`text-xs font-mono ${aiStatus.state === 'unavailable' ? 'text-rose-400' : 'text-emerald-400'}`}
+              >
                 {aiStatus.state === 'unavailable' ? 'Offline' : 'Ready'}
               </span>
             </div>
-            <p className="text-[11px] text-surface-400 leading-relaxed">
-              {aiStatus.description}
-            </p>
+            <p className="text-[11px] text-surface-400 leading-relaxed">{aiStatus.description}</p>
           </div>
         </Card>
 
@@ -139,7 +148,9 @@ export const DashboardPage: React.FC = () => {
           footer={
             <div className="flex items-center justify-between font-mono text-[11px]">
               <span className="text-surface-500">Approval Policy:</span>
-              <span className={`font-medium ${approvalStatus.textClass}`}>{approvalStatus.policyLabel}</span>
+              <span className={`font-medium ${approvalStatus.textClass}`}>
+                {approvalStatus.policyLabel}
+              </span>
             </div>
           }
         >
@@ -153,7 +164,8 @@ export const DashboardPage: React.FC = () => {
               <span className="text-xs font-mono text-surface-200">Enabled</span>
             </div>
             <p className="text-[11px] text-surface-400 leading-relaxed">
-              AI proposals never write project files automatically; explicit human approval is required before changes are applied.
+              AI proposals never write project files automatically; explicit human approval is
+              required before changes are applied.
             </p>
           </div>
         </Card>
@@ -170,7 +182,7 @@ export const DashboardPage: React.FC = () => {
             <p className="text-xs text-surface-400 mt-0.5">
               {projectsLoading
                 ? 'Loading projects from backend...'
-                : `${projects.length} project${projects.length === 1 ? '' : 's'} loaded from SQLite`}
+                : `${projects.length} project${projects.length === 1 ? '' : 's'} loaded from the backend`}
             </p>
           </div>
           <Link to="/projects">
@@ -189,7 +201,7 @@ export const DashboardPage: React.FC = () => {
           <EmptyState
             icon={<FolderGit2 className="w-6 h-6" />}
             title="No projects initialized yet"
-            description="Create your first software project to start entering natural-language instructions and generating isolated code."
+            description="Create a project to submit a build instruction and review proposed source."
             actionLabel="Create First Project"
             onAction={() => {
               window.location.hash = '#/projects/new';
@@ -220,9 +232,15 @@ export const DashboardPage: React.FC = () => {
                   {project.description || 'No description provided.'}
                 </p>
                 <div className="mt-3 flex items-center gap-2">
-                  <Badge variant="brand" size="sm">{project.language}</Badge>
-                  <Badge variant="cyan" size="sm">{project.framework}</Badge>
-                  <Badge variant="neutral" size="sm">{project.status}</Badge>
+                  <Badge variant="brand" size="sm">
+                    {project.language}
+                  </Badge>
+                  <Badge variant="cyan" size="sm">
+                    {project.framework}
+                  </Badge>
+                  <Badge variant="neutral" size="sm">
+                    {project.status}
+                  </Badge>
                 </div>
               </Card>
             ))}
@@ -236,28 +254,36 @@ export const DashboardPage: React.FC = () => {
           <div className="p-4 rounded-xl border border-surface-800 bg-surface-900/30 hover:bg-surface-800/40 hover:border-brand-500/40 transition-all">
             <Terminal className="w-5 h-5 text-brand-400 mb-2 group-hover:scale-110 transition-transform" />
             <h3 className="text-xs font-semibold text-white">Builder Workspace</h3>
-            <p className="text-[11px] text-surface-400 mt-1">Chat with agent and view project files.</p>
+            <p className="text-[11px] text-surface-400 mt-1">
+              Chat with agent and view project files.
+            </p>
           </div>
         </Link>
         <Link to="/editor" className="group">
           <div className="p-4 rounded-xl border border-surface-800 bg-surface-900/30 hover:bg-surface-800/40 hover:border-brand-500/40 transition-all">
             <Code2 className="w-5 h-5 text-indigo-400 mb-2 group-hover:scale-110 transition-transform" />
             <h3 className="text-xs font-semibold text-white">Code Editor</h3>
-            <p className="text-[11px] text-surface-400 mt-1">Inspect and edit files with CodeMirror 6.</p>
+            <p className="text-[11px] text-surface-400 mt-1">
+              Inspect and edit files with CodeMirror 6.
+            </p>
           </div>
         </Link>
         <Link to="/sandbox" className="group">
           <div className="p-4 rounded-xl border border-surface-800 bg-surface-900/30 hover:bg-surface-800/40 hover:border-brand-500/40 transition-all">
             <ShieldCheck className="w-5 h-5 text-emerald-400 mb-2 group-hover:scale-110 transition-transform" />
             <h3 className="text-xs font-semibold text-white">Execution Sandbox</h3>
-            <p className="text-[11px] text-surface-400 mt-1">Review approval gates and security policies.</p>
+            <p className="text-[11px] text-surface-400 mt-1">
+              Review approval gates and security policies.
+            </p>
           </div>
         </Link>
         <Link to="/settings" className="group">
           <div className="p-4 rounded-xl border border-surface-800 bg-surface-900/30 hover:bg-surface-800/40 hover:border-brand-500/40 transition-all">
             <Server className="w-5 h-5 text-cyan-400 mb-2 group-hover:scale-110 transition-transform" />
             <h3 className="text-xs font-semibold text-white">API Settings</h3>
-            <p className="text-[11px] text-surface-400 mt-1">Configure endpoints and AI credentials.</p>
+            <p className="text-[11px] text-surface-400 mt-1">
+              Configure endpoints and AI credentials.
+            </p>
           </div>
         </Link>
       </div>

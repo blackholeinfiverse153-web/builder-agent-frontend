@@ -172,7 +172,12 @@ describe('Phase 2 Step 2.3 — AI Workflow, Telemetry & Error Handling', () => {
         model: 'gemini-2.5-flash',
         explanation: 'Added /src/health.py',
         proposed_changes_json: JSON.stringify([
-          { path: '/src/health.py', content: 'def ok(): return True\n', language: 'python', action: 'create' },
+          {
+            path: '/src/health.py',
+            content: 'def ok(): return True\n',
+            language: 'python',
+            action: 'create',
+          },
         ]),
         created_at: '2026-11-27T00:01:00Z',
       };
@@ -220,7 +225,9 @@ describe('Phase 2 Step 2.3 — AI Workflow, Telemetry & Error Handling', () => {
     it('distinguishes none, gemini, unavailable, and loading states cleanly', () => {
       expect(getAiProviderStatus(null, true, null).state).toBe('loading');
       expect(getAiProviderStatus(null, false, 'Network down').state).toBe('unavailable');
-      expect(getAiProviderStatus({ ...baseHealth, ai_provider: 'none' }, false, null).state).toBe('none');
+      expect(getAiProviderStatus({ ...baseHealth, ai_provider: 'none' }, false, null).state).toBe(
+        'none',
+      );
 
       const gemini = getAiProviderStatus({ ...baseHealth, ai_provider: 'gemini' }, false, null);
       expect(gemini.state).toBe('gemini');
@@ -230,7 +237,7 @@ describe('Phase 2 Step 2.3 — AI Workflow, Telemetry & Error Handling', () => {
       const approvalOff = getApprovalPolicyStatus(
         { ...baseHealth, require_human_approval: false },
         false,
-        null
+        null,
       );
       expect(approvalOff.state).toBe('optional');
       expect(approvalOff.settingsValue).toBe('Disabled (False)');
@@ -247,10 +254,10 @@ describe('Phase 2 Step 2.3 — AI Workflow, Telemetry & Error Handling', () => {
       const dashboardHtml = renderToStaticMarkup(
         <StaticRouter location="/">
           <DashboardPage />
-        </StaticRouter>
+        </StaticRouter>,
       );
       expect(dashboardHtml).toContain('Gemini');
-      expect(dashboardHtml).toContain('Gemini Active (Approval Gated)');
+      expect(dashboardHtml).toContain('Gemini Configured (Approval Gated)');
       expect(dashboardHtml).not.toContain('No Provider Configured');
 
       const settingsHtml = renderToStaticMarkup(<SettingsPage />);
@@ -264,7 +271,7 @@ describe('Phase 2 Step 2.3 — AI Workflow, Telemetry & Error Handling', () => {
           healthLoading={false}
           healthError={null}
           onOpenMobileSidebar={vi.fn()}
-        />
+        />,
       );
       expect(topNavHtml).toContain('Gemini');
       expect(topNavHtml).toContain('Approval: Config Off');
@@ -281,7 +288,7 @@ describe('Phase 2 Step 2.3 — AI Workflow, Telemetry & Error Handling', () => {
       const dashboardHtml = renderToStaticMarkup(
         <StaticRouter location="/">
           <DashboardPage />
-        </StaticRouter>
+        </StaticRouter>,
       );
       expect(dashboardHtml).toContain('Unavailable');
       expect(dashboardHtml).toContain('Backend Unavailable');
@@ -327,7 +334,9 @@ describe('Phase 2 Step 2.3 — AI Workflow, Telemetry & Error Handling', () => {
       ];
 
       expect(filterActivityHistory(items, 'all')).toHaveLength(4);
-      expect(filterActivityHistory(items, 'ai_proposal_generated').map((i) => i.id)).toEqual(['h2']);
+      expect(filterActivityHistory(items, 'ai_proposal_generated').map((i) => i.id)).toEqual([
+        'h2',
+      ]);
       expect(filterActivityHistory(items, 'ai_proposal_approved').map((i) => i.id)).toEqual(['h3']);
       expect(filterActivityHistory(items, 'ai_proposal_rejected').map((i) => i.id)).toEqual(['h4']);
 
@@ -340,18 +349,20 @@ describe('Phase 2 Step 2.3 — AI Workflow, Telemetry & Error Handling', () => {
 
     it('formats 400, 403, 409, 422, and 429 HTTP errors clearly without masking detail', () => {
       expect(formatHttpErrorMessage(400, 'Bad Request', { detail: 'Job already approved' })).toBe(
-        'Job already approved'
+        'Job already approved',
       );
       expect(formatHttpErrorMessage(403, 'Forbidden', null)).toContain('Access forbidden');
       expect(formatHttpErrorMessage(409, 'Conflict', { detail: 'Job already running' })).toBe(
-        'Job already running'
+        'Job already running',
       );
       expect(
         formatHttpErrorMessage(422, 'Unprocessable Content', {
           detail: [{ loc: ['body', 'text'], msg: 'Prompt text cannot be empty' }],
-        })
+        }),
       ).toBe('text: Prompt text cannot be empty');
-      expect(formatHttpErrorMessage(429, 'Too Many Requests', null)).toContain('Rate limit exceeded');
+      expect(formatHttpErrorMessage(429, 'Too Many Requests', null)).toContain(
+        'Rate limit exceeded',
+      );
     });
   });
 
@@ -376,14 +387,24 @@ describe('Phase 2 Step 2.3 — AI Workflow, Telemetry & Error Handling', () => {
         created_at: '2026-11-27T00:00:00Z',
         updated_at: '2026-11-27T00:00:00Z',
       };
-      const updatedFile: ProjectFile = { ...oldFile, content: 'v2\n', updated_at: '2026-11-27T00:05:00Z' };
+      const updatedFile: ProjectFile = {
+        ...oldFile,
+        content: 'v2\n',
+        updated_at: '2026-11-27T00:05:00Z',
+      };
 
       const outcome = await executeApprovalAction({
         job,
-        proposedChanges: [{ path: '/main.py', content: 'v2\n', language: 'python', action: 'update' }],
+        proposedChanges: [
+          { path: '/main.py', content: 'v2\n', language: 'python', action: 'update' },
+        ],
         projectId: 'p1',
         previousSelectedFile: oldFile,
-        approveJob: async () => ({ ...job, status: 'approved', applied_at: '2026-11-27T00:05:00Z' }),
+        approveJob: async () => ({
+          ...job,
+          status: 'approved',
+          applied_at: '2026-11-27T00:05:00Z',
+        }),
         fetchFiles: async () => [updatedFile],
       });
 
@@ -420,7 +441,7 @@ describe('Phase 2 Step 2.3 — AI Workflow, Telemetry & Error Handling', () => {
             throw new ApiError(409, "Cannot modify or delete '/src': target path is a folder.");
           },
           fetchFiles: fetchFilesSpy,
-        })
+        }),
       ).rejects.toThrow("Cannot modify or delete '/src': target path is a folder.");
       expect(fetchFilesSpy).not.toHaveBeenCalled();
     });
@@ -430,35 +451,34 @@ describe('Phase 2 Step 2.3 — AI Workflow, Telemetry & Error Handling', () => {
     it('builds actionable failure messages and retry hints only when appropriate', () => {
       const rateLimited = formatGenerationFailureNotice(
         'AI provider rate limit exceeded. Please wait before retrying.',
-        { status: 'failed' }
+        { status: 'failed' },
       );
       expect(rateLimited.canRetry).toBe(true);
       expect(rateLimited.retryHint).toContain('click Submit manually to retry');
 
-      const timedOut = formatGenerationFailureNotice(
-        'AI provider request timed out after 45s.',
-        { status: 'failed' }
-      );
+      const timedOut = formatGenerationFailureNotice('AI provider request timed out after 45s.', {
+        status: 'failed',
+      });
       expect(timedOut.canRetry).toBe(true);
       expect(timedOut.retryHint).toContain('smaller steps');
 
       const malformed = formatGenerationFailureNotice(
         'Failed to parse structured JSON from Gemini response (output appears truncated or incomplete).',
-        { status: 'failed' }
+        { status: 'failed' },
       );
       expect(malformed.canRetry).toBe(true);
       expect(malformed.retryHint).toContain('Rephrase your instruction');
 
       const authFailed = formatGenerationFailureNotice(
         'AI provider authentication failed. Check backend API key configuration.',
-        { status: 'failed' }
+        { status: 'failed' },
       );
       expect(authFailed.canRetry).toBe(false);
       expect(authFailed.retryHint).toContain('Verify backend API key credentials');
 
       const blocked = formatGenerationFailureNotice(
         "AI provider is 'none'. Generation blocked until a provider is configured in backend environment.",
-        { status: 'blocked_no_provider' }
+        { status: 'blocked_no_provider' },
       );
       expect(blocked.canRetry).toBe(false);
       expect(blocked.retryHint).toContain('AI_PROVIDER=gemini');

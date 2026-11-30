@@ -52,7 +52,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
 
       {/* Main wrapper offset by sidebar width */}
       <div
-        className={`flex-1 flex flex-col transition-all duration-300 ease-in-out ${
+        className={`flex-1 min-w-0 w-full flex flex-col transition-all duration-300 ease-in-out ${
           collapsed ? 'lg:pl-16' : 'lg:pl-64'
         }`}
       >
@@ -64,9 +64,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
           onOpenMobileSidebar={() => setMobileOpen(true)}
         />
 
-        <main className="flex-1 p-4 lg:p-6 overflow-y-auto">
-          {children || <Outlet />}
-        </main>
+        <main className="flex-1 min-w-0 p-4 lg:p-6 overflow-y-auto">{children || <Outlet />}</main>
       </div>
     </div>
   );

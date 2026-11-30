@@ -1,0 +1,15 @@
+
+> builder-agent-frontend@0.1.0 test
+> vitest run --reporter=dot
+
+
+ RUN  v2.1.9 C:/Users/acer/Downloads/Agent Sandbox/upstream-frontend
+
+ ✓ src/App.test.ts (15 tests) 18ms
+ ✓ src/reviewIntegrity.test.tsx (8 tests) 21ms
+ ✓ src/aiWorkflow.test.tsx (15 tests) 52ms
+
+ Test Files  3 passed (3)
+      Tests  38 passed (38)
+   Start at  13:55:36
+   Duration  1.78s (transform 405ms, setup 0ms, collect 1.19s, tests 91ms, environment 1ms, prepare 2.02s)

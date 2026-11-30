@@ -1,0 +1,44 @@
+
+> builder-agent-frontend@0.1.0 build
+> tsc -b && vite build
+
+vite v5.4.21 building for production...
+transforming...
+✓ 1616 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                             0.61 kB │ gzip:   0.39 kB
+dist/assets/index-sG5MpDcj.css             30.67 kB │ gzip:   5.95 kB
+dist/assets/check-DaW-06II.js               0.29 kB │ gzip:   0.24 kB
+dist/assets/filter-CF_XpQS8.js              0.33 kB │ gzip:   0.26 kB
+dist/assets/arrow-right-2TXDBrn5.js         0.33 kB │ gzip:   0.27 kB
+dist/assets/circle-check-D8F4jg5O.js        0.34 kB │ gzip:   0.27 kB
+dist/assets/circle-alert-CsbFzAv8.js        0.42 kB │ gzip:   0.29 kB
+dist/assets/save-BWOQGi2p.js                0.50 kB │ gzip:   0.33 kB
+dist/assets/server-DhAUXFav.js              0.51 kB │ gzip:   0.32 kB
+dist/assets/trash-2-CB57i7uy.js             0.53 kB │ gzip:   0.35 kB
+dist/assets/Badge-DvfLON8b.js               0.69 kB │ gzip:   0.39 kB
+dist/assets/plus-4tWu8KJo.js                0.76 kB │ gzip:   0.37 kB
+dist/assets/EmptyState-DuEXQkVO.js          0.76 kB │ gzip:   0.42 kB
+dist/assets/Card-CDG8EZqG.js                0.94 kB │ gzip:   0.44 kB
+dist/assets/Button-BkBDFNP2.js              1.12 kB │ gzip:   0.58 kB
+dist/assets/SandboxPage-L2_Lu-5u.js         1.46 kB │ gzip:   0.75 kB
+dist/assets/useProjects-DOnkBieo.js         2.28 kB │ gzip:   1.01 kB
+dist/assets/SettingsPage-DVivuoiB.js        4.59 kB │ gzip:   1.61 kB
+dist/assets/PreviewPage-EJ7XiGvq.js         4.67 kB │ gzip:   1.60 kB
+dist/assets/HistoryPage-DW40KGVB.js         5.18 kB │ gzip:   1.85 kB
+dist/assets/NewProjectPage-CodZYXOo.js      5.34 kB │ gzip:   1.95 kB
+dist/assets/LoginPage-BGpuHI0y.js           5.66 kB │ gzip:   1.93 kB
+dist/assets/TestingPage-D7rp5KJ3.js         5.79 kB │ gzip:   2.02 kB
+dist/assets/ProjectsPage-BSXHYG66.js        5.82 kB │ gzip:   2.24 kB
+dist/assets/EditorPage-DufoxELl.js          6.96 kB │ gzip:   2.64 kB
+dist/assets/DashboardPage-Ds79oFXx.js      10.03 kB │ gzip:   2.59 kB
+dist/assets/WorkspacePage-CNH5setV.js      28.72 kB │ gzip:   8.15 kB
+dist/assets/index-ZXCFpE9g.js             203.82 kB │ gzip:  65.26 kB
+dist/assets/CodeMirrorEditor-nqjfpj57.js  520.42 kB │ gzip: 186.07 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 5.28s

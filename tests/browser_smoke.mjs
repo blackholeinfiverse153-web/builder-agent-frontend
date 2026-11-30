@@ -1,0 +1,361 @@
+// Tests the built UI against a real FastAPI process and migrated SQLite DB.
+// Only the AI provider is a deterministic offline test double.
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { createServer as createSocket } from 'node:net';
+import { spawn } from 'node:child_process';
+import { promises as fs } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import puppeteer from 'puppeteer-core';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const backend = path.resolve(
+  process.env.BHIV_BACKEND_DIR || path.join(root, '../upstream-backend'),
+);
+const cacheRoot = path.join(root, '.cache');
+await fs.mkdir(cacheRoot, { recursive: true });
+const temporary = await fs.mkdtemp(path.join(cacheRoot, 'browser-'));
+const evidenceDir = path.join(root, 'review_packets/evidence');
+await fs.mkdir(evidenceDir, { recursive: true });
+const results = [];
+let browser, server, apiProcess;
+let serverOutput = '';
+let token;
+const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function until(test, label, timeout = 20000) {
+  const started = Date.now();
+  while (Date.now() - started < timeout) {
+    if (await test()) return;
+    await delay(100);
+  }
+  throw new Error(`Timed out: ${label}`);
+}
+async function freePort() {
+  const socket = createSocket();
+  await new Promise((resolve) => socket.listen(0, '127.0.0.1', resolve));
+  const port = socket.address().port;
+  await new Promise((resolve) => socket.close(resolve));
+  return port;
+}
+async function browserPath() {
+  const candidates = [
+    process.env.BROWSER_EXECUTABLE,
+    process.env.LOCALAPPDATA &&
+      path.join(
+        process.env.LOCALAPPDATA,
+        'ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-win64/chrome-headless-shell.exe',
+      ),
+    'C:/Program Files/Google/Chrome/Application/chrome.exe',
+    '/usr/bin/chromium',
+  ];
+  for (const candidate of candidates.filter(Boolean)) {
+    if (await fs.stat(candidate).catch(() => null)) return candidate;
+  }
+  throw new Error('Set BROWSER_EXECUTABLE to an installed Chromium executable.');
+}
+
+try {
+  const apiPort = await freePort();
+  const apiBase = `http://127.0.0.1:${apiPort}/api/v1`;
+  const dist = path.join(root, 'dist');
+  server = createServer(async (request, response) => {
+    const pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
+    const target = path.resolve(dist, '.' + (pathname === '/' ? '/index.html' : pathname));
+    if (!target.startsWith(dist + path.sep)) {
+      response.writeHead(403).end();
+      return;
+    }
+    try {
+      const data = await fs.readFile(target);
+      const types = {
+        '.html': 'text/html',
+        '.js': 'text/javascript',
+        '.css': 'text/css',
+        '.svg': 'image/svg+xml',
+      };
+      response.setHeader('Content-Type', types[path.extname(target)] || 'application/octet-stream');
+      response.end(data);
+    } catch {
+      response.writeHead(404).end();
+    }
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const uiBase = `http://127.0.0.1:${server.address().port}`;
+  apiProcess = spawn(process.env.PYTHON || 'python', ['tests/browser_server.py'], {
+    cwd: backend,
+    windowsHide: true,
+    env: {
+      ...process.env,
+      BHIV_BROWSER_TEST: '1',
+      BHIV_BROWSER_PORT: String(apiPort),
+      DATABASE_URL: `sqlite:///${path.join(temporary, 'test.db').replaceAll('\\', '/')}`,
+      ENVIRONMENT: 'test',
+      SECRET_KEY: 'offline-browser-fixture-signing-key-1234567890',
+      BACKEND_CORS_ORIGINS: uiBase,
+      AI_PROVIDER: 'gemini',
+      GEMINI_API_KEY: 'offline-test-double',
+      PROMPT_RATE_LIMIT_SECONDS: '0',
+      REQUIRE_HUMAN_APPROVAL: 'true',
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  apiProcess.stdout.on('data', (data) => {
+    serverOutput += data;
+  });
+  apiProcess.stderr.on('data', (data) => {
+    serverOutput += data;
+  });
+  await until(
+    async () => {
+      if (apiProcess.exitCode !== null)
+        throw new Error('Browser fixture server exited: ' + serverOutput);
+      return fetch(apiBase + '/ready')
+        .then((r) => r.status === 200)
+        .catch(() => false);
+    },
+    'migrated API readiness',
+    45000,
+  );
+  results.push('migrated SQLite readiness');
+  browser = await puppeteer.launch({
+    executablePath: await browserPath(),
+    headless: true,
+    pipe: true,
+    userDataDir: path.join(temporary, 'chromium-profile'),
+    args: process.env.BROWSER_NO_SANDBOX === '1' ? ['--no-sandbox'] : [],
+  });
+  const page = await browser.newPage();
+  await page.setViewport({ width: 1440, height: 1100 });
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.evaluateOnNewDocument((base) => localStorage.setItem('BHIV_API_URL', base), apiBase);
+  const click = (label) =>
+    page.evaluate((text) => {
+      const button = [...document.querySelectorAll('button')].find(
+        (b) => b.textContent.trim() === text,
+      );
+      if (!button || button.disabled) throw new Error(`Button unavailable: ${text}`);
+      button.click();
+    }, label);
+  const textVisible = async (text) =>
+    page.evaluate((value) => document.body.innerText.includes(value), text);
+  const waitText = (text) => until(() => textVisible(text), text);
+  const api = async (endpoint, options = {}) => {
+    const response = await fetch(apiBase + endpoint, {
+      ...options,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+        ...options.headers,
+      },
+    });
+    const body = response.status === 204 ? null : await response.json();
+    assert.ok(response.ok, `API ${endpoint}: ${response.status}`);
+    return body;
+  };
+  await page.goto(uiBase + '/#/login');
+  await waitText('Create Account');
+  await click('Create Account');
+  await page.type('input[type=email]', 'browser-fixture@example.com');
+  await page.type('input[type=password]', 'browser-fixture-password');
+  await click('Register Account');
+  await waitText('New Project');
+  token = await page.evaluate(() => sessionStorage.getItem('bhiv_auth_token'));
+  assert.ok(token);
+  results.push('browser registration and authenticated session');
+
+  const project = await api('/projects', {
+    method: 'POST',
+    body: JSON.stringify({ name: 'Review evidence fixture' }),
+  });
+  const other = await api('/projects', {
+    method: 'POST',
+    body: JSON.stringify({ name: 'Separate project fixture' }),
+  });
+  const files = () => api(`/projects/${project.id}/files`);
+  await page.evaluate((id) => sessionStorage.setItem('bhiv_active_project_id', id), project.id);
+  await page.goto(uiBase + '/#/workspace');
+  await page.waitForSelector('input[aria-label="Build instruction"]');
+  await until(
+    async () =>
+      (await page.$eval('select[aria-label="Active project"]', (s) => s.value).catch(() => '')) ===
+      project.id,
+    'project selected',
+  );
+  const submit = async (instruction) => {
+    const input = await page.$('input[aria-label="Build instruction"]');
+    await input.click();
+    await input.evaluate((element) => element.select());
+    await input.press('Backspace');
+    await input.type(instruction);
+    await click('Submit');
+  };
+  await submit('scaffold a bounded service');
+  await waitText('AI Proposed Code Changes');
+  assert.equal(
+    (await files()).some((f) => f.path === '/service.py'),
+    false,
+  );
+  assert.equal(await textVisible('Code has not been executed'), true);
+  results.push('generated proposal and source checks without file mutation');
+  const downloadDir = path.join(temporary, 'downloads');
+  await fs.mkdir(downloadDir);
+  const cdp = await page.createCDPSession();
+  await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: downloadDir });
+  await click('Download review packet');
+  await until(
+    async () => (await fs.readdir(downloadDir)).some((f) => f.endsWith('.json')),
+    'evidence download',
+  );
+  const downloaded = (await fs.readdir(downloadDir)).find((f) => f.endsWith('.json'));
+  const evidence = JSON.parse(await fs.readFile(path.join(downloadDir, downloaded), 'utf8'));
+  assert.equal(evidence.code_executed, false);
+  assert.equal(evidence.independent_acceptance, 'not_recorded');
+  assert.equal(evidence.model, 'offline-browser-test-double');
+  await fs.writeFile(
+    path.join(evidenceDir, 'review_packet.sample.json'),
+    JSON.stringify(evidence, null, 2) + '\n',
+  );
+  results.push('browser download of owned source and review evidence');
+  await page.reload();
+  await waitText('AI Proposed Code Changes');
+  results.push('pending review restored after reload');
+  await page.screenshot({ path: path.join(evidenceDir, 'workspace.png'), fullPage: true });
+  await click('Approve & Apply Changes');
+  await waitText('Approved and applied');
+  assert.equal((await files()).filter((f) => f.path === '/service.py').length, 1);
+  results.push('explicit approval persisted source');
+
+  await submit('update the README');
+  await waitText('AI Proposed Code Changes');
+  const before = await files();
+  await click('Reject Proposal');
+  await waitText('Original project files were preserved');
+  assert.deepEqual(await files(), before);
+  results.push('explicit rejection preserved source');
+
+  await submit('update the README again');
+  await waitText('AI Proposed Code Changes');
+  const readme = (await files()).find((f) => f.path === '/README.md');
+  await api(`/projects/${project.id}/files/${readme.id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ content: '# Human edit after generation\n' }),
+  });
+  await click('Approve & Apply Changes');
+  await waitText('Project changed since this operation began');
+  assert.equal(
+    (await files()).find((f) => f.id === readme.id).content,
+    '# Human edit after generation\n',
+  );
+  await click('Reject Proposal');
+  await until(
+    async () => !(await textVisible('AI Proposed Code Changes')),
+    'stale proposal dismissed',
+  );
+  results.push('stale proposal conflict surfaced and human edit preserved');
+
+  await submit('fail provider');
+  await waitText('Generation Failed');
+  assert.equal(
+    await page.$eval('input[aria-label="Build instruction"]', (input) => input.value),
+    'fail provider',
+  );
+  results.push('provider failure preserves instruction for manual retry');
+
+  const slowResponse = page.waitForResponse(
+    (response) => response.url().endsWith('/prompts') && response.request().method() === 'POST',
+  );
+  await submit('slow scaffold');
+  await page.select('select[aria-label="Active project"]', other.id);
+  await slowResponse;
+  assert.equal(await textVisible('AI Proposed Code Changes'), false);
+  assert.equal(await page.$eval('select[aria-label="Active project"]', (s) => s.value), other.id);
+  await page.select('select[aria-label="Active project"]', project.id);
+  await waitText('AI Proposed Code Changes');
+  results.push('late response cannot populate a different project');
+
+  await page.setRequestInterception(true);
+  let blockRefresh = true;
+  const intercept = (request) => {
+    if (
+      blockRefresh &&
+      request.url().endsWith(`/projects/${project.id}/files`) &&
+      request.method() === 'GET'
+    ) {
+      blockRefresh = false;
+      void request.abort('failed');
+    } else void request.continue();
+  };
+  page.on('request', intercept);
+  await click('Approve & Apply Changes');
+  await waitText('Changes were approved and saved, but files could not be refreshed');
+  assert.equal(
+    (await files()).some((f) => f.path === '/delayed.py'),
+    true,
+  );
+  page.off('request', intercept);
+  await page.setRequestInterception(false);
+  results.push('approval success survives a failed file refresh');
+
+  await submit('literal html');
+  await waitText('AI Proposed Code Changes');
+  assert.equal(await page.evaluate(() => window.generatedCodeExecuted), undefined);
+  assert.equal(await textVisible('<script>window.generatedCodeExecuted'), true);
+  results.push('proposed HTML rendered as inert text');
+  await page.setViewport({ width: 390, height: 844 });
+  await delay(400); // Let the sidebar's responsive transition finish before measuring.
+  await page.screenshot({ path: path.join(evidenceDir, 'workspace-mobile.png'), fullPage: true });
+  assert.ok(
+    await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+    'Mobile layout overflows horizontally',
+  );
+  results.push('390px workspace fits the viewport');
+  await page.goto(uiBase + '/#/sandbox');
+  await waitText('Code execution is unavailable');
+  assert.equal(await textVisible('Approve & Execute'), false);
+  results.push('no simulated execution approvals');
+  assert.deepEqual(errors, []);
+  results.push('no browser page errors');
+  await fs.writeFile(
+    path.join(evidenceDir, 'browser-results.json'),
+    JSON.stringify(
+      {
+        run_at: new Date().toISOString(),
+        result: 'passed',
+        checks: results,
+        provider: 'deterministic offline test double',
+        transport: 'real HTTP',
+        database: 'fresh migrated SQLite',
+        frontend: 'Vite production build',
+        live_model_tested: false,
+        generated_code_executed: false,
+        production_deployment_tested: false,
+      },
+      null,
+      2,
+    ) + '\n',
+  );
+  console.log(JSON.stringify({ result: 'passed', checks: results }, null, 2));
+} catch (error) {
+  console.error(error.stack || error.message);
+  console.error('Completed checks:', results.join(', '));
+  process.exitCode = 1;
+} finally {
+  if (browser) await browser.close();
+  if (apiProcess && apiProcess.exitCode === null) {
+    apiProcess.kill();
+    await new Promise((resolve) => {
+      apiProcess.once('exit', resolve);
+      setTimeout(resolve, 5000);
+    });
+  }
+  if (server) {
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  }
+  if (!path.resolve(temporary).startsWith(path.resolve(cacheRoot) + path.sep))
+    throw new Error('Unsafe temporary path');
+  await fs.rm(temporary, { recursive: true, force: true });
+}

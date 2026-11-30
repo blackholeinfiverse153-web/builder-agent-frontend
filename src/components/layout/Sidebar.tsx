@@ -12,7 +12,7 @@ import {
   Settings,
   ChevronLeft,
   ChevronRight,
-  ShieldCheck
+  ShieldCheck,
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -38,7 +38,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const navItems: NavItem[] = [
     { name: 'Dashboard', to: '/', icon: <LayoutDashboard className="w-4 h-4 shrink-0" /> },
     { name: 'Projects', to: '/projects', icon: <FolderGit2 className="w-4 h-4 shrink-0" /> },
-    { name: 'Builder Workspace', to: '/workspace', icon: <Terminal className="w-4 h-4 shrink-0" /> },
+    {
+      name: 'Builder Workspace',
+      to: '/workspace',
+      icon: <Terminal className="w-4 h-4 shrink-0" />,
+    },
     { name: 'Code Editor', to: '/editor', icon: <Code2 className="w-4 h-4 shrink-0" /> },
     { name: 'Preview', to: '/preview', icon: <Eye className="w-4 h-4 shrink-0" /> },
     { name: 'Sandbox', to: '/sandbox', icon: <Shield className="w-4 h-4 shrink-0" /> },
@@ -61,7 +65,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       <aside
         className={`fixed top-0 bottom-0 left-0 z-50 flex flex-col bg-surface-950 border-r border-surface-800 transition-all duration-300 ease-in-out
           ${collapsed ? 'w-16' : 'w-64'}
-          ${mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
+          ${mobileOpen ? 'translate-x-0 visible' : '-translate-x-full invisible lg:visible lg:translate-x-0'}
         `}
       >
         {/* Brand Header */}
@@ -101,18 +105,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
               onClick={onCloseMobile}
               className={({ isActive }) => `
                 flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium transition-all group
-                ${isActive
-                  ? 'bg-brand-600/15 text-brand-300 border border-brand-500/30'
-                  : 'text-surface-400 hover:text-surface-200 hover:bg-surface-900 border border-transparent'
+                ${
+                  isActive
+                    ? 'bg-brand-600/15 text-brand-300 border border-brand-500/30'
+                    : 'text-surface-400 hover:text-surface-200 hover:bg-surface-900 border border-transparent'
                 }
                 ${collapsed ? 'justify-center px-2' : ''}
               `}
               title={collapsed ? item.name : undefined}
             >
               {item.icon}
-              {!collapsed && (
-                <span className="truncate">{item.name}</span>
-              )}
+              {!collapsed && <span className="truncate">{item.name}</span>}
             </NavLink>
           ))}
         </nav>
@@ -123,7 +126,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <div className="flex items-center gap-2.5 text-xs">
               <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
               <div className="overflow-hidden">
-                <p className="font-mono text-[11px] text-surface-300 font-medium truncate">Sandbox Guard</p>
+                <p className="font-mono text-[11px] text-surface-300 font-medium truncate">
+                  Sandbox Guard
+                </p>
                 <p className="text-[10px] text-surface-500 truncate">Approval Enforced</p>
               </div>
             </div>

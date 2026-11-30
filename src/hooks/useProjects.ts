@@ -1,5 +1,11 @@
-import { useState, useEffect, useCallback } from 'react';
-import { Project, ProjectFile, ProjectCreatePayload, FileCreatePayload, FileUpdatePayload } from '../types';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import {
+  Project,
+  ProjectFile,
+  ProjectCreatePayload,
+  FileCreatePayload,
+  FileUpdatePayload,
+} from '../types';
 import { projectsApi, filesApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 
@@ -10,6 +16,9 @@ export function useProjects() {
     return sessionStorage.getItem('bhiv_active_project_id');
   });
   const activeProjectId = activeProjectIdState;
+  const activeScope = useRef({ projectId: activeProjectId, userId: user?.id });
+  activeScope.current = { projectId: activeProjectId, userId: user?.id };
+  const fileRequests = useRef(new Map<string, number>());
 
   // Persist active project synchronously so cross-page <Link> navigation never reads stale storage
   const setActiveProjectId = useCallback((projectId: string | null) => {
@@ -64,26 +73,33 @@ export function useProjects() {
 
   // Fetch files for a specific project
   const fetchProjectFiles = useCallback(async (projectId: string): Promise<ProjectFile[]> => {
-    setFilesLoading(true);
-    setFilesError(null);
+    const identity = activeScope.current.userId;
+    const sequence = (fileRequests.current.get(projectId) || 0) + 1;
+    fileRequests.current.set(projectId, sequence);
+    const relevant = () =>
+      activeScope.current.userId === identity && fileRequests.current.get(projectId) === sequence;
+    const visible = () => relevant() && activeScope.current.projectId === projectId;
+    if (visible()) {
+      setFilesLoading(true);
+      setFilesError(null);
+    }
     try {
       const files = await filesApi.list(projectId);
-      setProjectFiles((prev) => ({ ...prev, [projectId]: files }));
+      if (relevant()) setProjectFiles((prev) => ({ ...prev, [projectId]: files }));
       return files;
     } catch (err: any) {
       const msg = err.message || 'Failed to load project files';
-      setFilesError(msg);
-      console.error('Failed to load project files:', err);
-      return [];
+      if (visible()) setFilesError(msg);
+      throw err;
     } finally {
-      setFilesLoading(false);
+      if (visible()) setFilesLoading(false);
     }
   }, []);
 
   // Fetch active project files whenever activeProjectId changes and project exists in loaded list
   useEffect(() => {
     if (activeProjectId && user && projects.some((p) => p.id === activeProjectId)) {
-      fetchProjectFiles(activeProjectId);
+      void fetchProjectFiles(activeProjectId).catch(() => {});
     } else if (!activeProjectId) {
       setFilesError(null);
     }
@@ -94,7 +110,7 @@ export function useProjects() {
       const newProj = await projectsApi.create(payload);
       setProjects((prev) => [newProj, ...prev]);
       setActiveProjectId(newProj.id);
-      await fetchProjectFiles(newProj.id);
+      await fetchProjectFiles(newProj.id).catch(() => {});
       return newProj;
     } catch (err: any) {
       setError(err.message || 'Failed to create project');
@@ -128,7 +144,7 @@ export function useProjects() {
   const updateFile = async (
     projectId: string,
     fileId: string,
-    payload: FileUpdatePayload
+    payload: FileUpdatePayload,
   ): Promise<ProjectFile> => {
     const updated = await filesApi.update(projectId, fileId, payload);
     setProjectFiles((prev) => {

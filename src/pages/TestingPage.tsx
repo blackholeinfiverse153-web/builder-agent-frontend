@@ -1,5 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { CheckSquare, Play, Loader2, CheckCircle2, XCircle, FolderGit2, AlertCircle } from 'lucide-react';
+import {
+  CheckSquare,
+  Play,
+  Loader2,
+  CheckCircle2,
+  XCircle,
+  FolderGit2,
+  AlertCircle,
+} from 'lucide-react';
 import { Card } from '../components/common/Card';
 import { Button } from '../components/common/Button';
 import { useProjects } from '../hooks/useProjects';
@@ -69,7 +77,8 @@ export const TestingPage: React.FC = () => {
             Test Suite & Verification
           </h1>
           <p className="text-xs text-surface-400 mt-1">
-            Run automated test suites and inspect sandbox test execution logs.
+            Inspect previously recorded test results. Running generated code is unavailable in this
+            release.
           </p>
         </div>
 
@@ -127,10 +136,7 @@ export const TestingPage: React.FC = () => {
       </div>
 
       {/* Test Results Table */}
-      <Card
-        title="Automated Test Runs"
-        subtitle="Backend test execution outcomes recorded in SQLite."
-      >
+      <Card title="Automated Test Runs" subtitle="Test outcomes recorded by the backend.">
         {loading ? (
           <div className="py-12 flex flex-col items-center justify-center font-mono text-xs text-surface-400 gap-2">
             <Loader2 className="w-6 h-6 animate-spin text-brand-400" />
@@ -145,7 +151,7 @@ export const TestingPage: React.FC = () => {
           <div className="py-8 text-center font-mono text-xs text-surface-400 space-y-2">
             <p>No test runs recorded for project '{activeProject.name}' in the database yet.</p>
             <p className="text-[11px] text-surface-500">
-              Backend test suite verified with 30 passing Pytest cases in Phase 3.
+              No generated application tests have been run by this release.
             </p>
           </div>
         ) : (
@@ -179,7 +185,9 @@ export const TestingPage: React.FC = () => {
                       <td className="py-2.5 px-3 text-white font-medium">{item.test_suite}</td>
                       <td className="py-2.5 px-3 text-emerald-400">{item.passed_count}</td>
                       <td className="py-2.5 px-3 text-rose-400">{item.failed_count}</td>
-                      <td className="py-2.5 px-3 text-right text-surface-500">{item.duration_seconds.toFixed(2)}s</td>
+                      <td className="py-2.5 px-3 text-right text-surface-500">
+                        {item.duration_seconds.toFixed(2)}s
+                      </td>
                     </tr>
                   );
                 })}

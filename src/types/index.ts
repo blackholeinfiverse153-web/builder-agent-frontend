@@ -8,6 +8,8 @@ export interface HealthData {
   database_url_configured: boolean;
   ai_provider: string;
   require_human_approval: boolean;
+  execution_enabled?: boolean;
+  provider_configured?: boolean;
 }
 
 export interface User {
@@ -115,6 +117,12 @@ export interface GenerationJobItem {
   created_at: string;
   completed_at?: string | null;
   applied_at?: string | null;
+  base_revision?: number | null;
+  proposal_sha256?: string | null;
+  validation_json?: string | null;
+  lease_expires_at?: string | null;
+  decided_by?: string | null;
+  decided_at?: string | null;
 }
 
 export interface ExecutionJobItem {

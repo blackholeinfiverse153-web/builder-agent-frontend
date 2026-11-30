@@ -1,0 +1,12 @@
+[
+  {
+    "check": "browser",
+    "command": [
+      "npm.cmd",
+      "run",
+      "test:browser"
+    ],
+    "exit_code": 0,
+    "recorded_at": "2026-11-30T09:56:38.916567+00:00"
+  }
+]

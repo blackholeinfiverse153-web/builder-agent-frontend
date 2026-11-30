@@ -28,7 +28,7 @@ export const TopNav: React.FC<TopNavProps> = ({
   return (
     <header className="h-14 border-b border-surface-800 bg-surface-950/80 backdrop-blur-md px-4 lg:px-6 flex items-center justify-between sticky top-0 z-30">
       {/* Left section: mobile hamburger & page title */}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3 min-w-0">
         <button
           onClick={onOpenMobileSidebar}
           className="lg:hidden p-1.5 rounded-lg text-surface-400 hover:text-white hover:bg-surface-800"
@@ -36,17 +36,23 @@ export const TopNav: React.FC<TopNavProps> = ({
         >
           <Menu className="w-5 h-5" />
         </button>
-        <h1 className="text-sm font-semibold text-white tracking-tight">{pageTitle}</h1>
+        <h1 className="text-sm font-semibold text-white tracking-tight truncate">{pageTitle}</h1>
       </div>
 
       {/* Right section: System telemetry & user auth pills */}
       <div className="flex items-center gap-3">
         {/* Backend health status indicator */}
-        <div className="flex items-center gap-2 px-2.5 py-1 rounded-md bg-surface-900 border border-surface-800 text-xs">
+        <div className="hidden sm:flex items-center gap-2 px-2.5 py-1 rounded-md bg-surface-900 border border-surface-800 text-xs">
           <Activity className="w-3.5 h-3.5 text-surface-400" />
           <StatusIndicator
             status={isConnected ? 'online' : healthLoading ? 'warning' : 'offline'}
-            label={isConnected ? `FastAPI v${health?.version}` : healthLoading ? 'Connecting...' : 'API Disconnected'}
+            label={
+              isConnected
+                ? `FastAPI v${health?.version}`
+                : healthLoading
+                  ? 'Connecting...'
+                  : 'API Disconnected'
+            }
             size="sm"
           />
         </div>
@@ -59,7 +65,9 @@ export const TopNav: React.FC<TopNavProps> = ({
         </div>
 
         {/* Sandbox Approval Policy Pill */}
-        <div className={`hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-surface-900 border border-surface-800 text-xs font-mono ${approvalStatus.textClass}`}>
+        <div
+          className={`hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-surface-900 border border-surface-800 text-xs font-mono ${approvalStatus.textClass}`}
+        >
           <ShieldAlert className="w-3.5 h-3.5" />
           <span>{approvalStatus.navLabel}</span>
         </div>

@@ -1,36 +1,50 @@
 # BHIV Builder Agent Frontend
 
-A developer dashboard and workspace for the BHIV Builder Agent platform. Built with React, TypeScript, Vite, Tailwind CSS, Lucide React, and CodeMirror 6.
+The existing React/TypeScript/Vite workspace, enhanced for versioned source review. Project management, CodeMirror editing, authentication and Gemini proposal review remain. Route loading defers editor code until it is needed.
 
-## Requirements
-- Node.js 18+ (tested on Node.js 22)
-- npm 9+
+**Current workflow:** submit an instruction → inspect current/proposed source and static-check scope → approve/reject → download the review packet. Approval saves source only. Code execution, runtime preview and automatic application testing are unavailable; the interface does not show simulated execution approvals.
 
-## Quick Start
+## Setup
 
-### 1. Install Dependencies
-```bash
-npm install
-```
+Node.js 22+ and npm; local verification used Node 22.19.0. Start the updated backend and apply its database migration first.
 
-### 2. Configure Environment
-Copy `.env.example` to `.env`:
-```bash
-cp .env.example .env
-```
-
-### 3. Run Development Server
-```bash
+```powershell
+npm ci
+Copy-Item .env.example .env
 npm run dev
 ```
-Accessible at: `http://localhost:5173`
 
-### 4. Run Build
-```bash
-npm run build
-```
+Set `VITE_API_BASE_URL` to the backend's `/api/v1` URL. The API Settings screen can override it for the current browser. Allow the frontend's exact origin in the backend's `BACKEND_CORS_ORIGINS`. Keep Gemini and JWT signing keys in the backend environment only. Do not send credentials in source or build instructions.
 
-### 5. Run Unit Tests
-```bash
+```powershell
 npm test
+npm run build
+npm run preview
 ```
+
+## Recovery behavior
+
+- Pending proposals and running-job status reconnect from persisted backend state on reload.
+- Uncertain submissions retain a request key in browser session storage; retrying the same instruction/project checks the same job. A known terminal response ends that attempt. New instructions create a new key. Disabled storage falls back to memory and cannot survive a full reload.
+- A 409 on approval means the proposal cannot be applied to the current project state. Reload and, for a changed revision, reject/regenerate it.
+- If approval succeeded but file refresh failed, the UI preserves the confirmed decision and asks you to reload. It does not label the write as failed.
+- Responses from an earlier project selection cannot populate the currently selected project.
+
+The downloaded JSON packet contains bounded proposed source, per-file hashes, validation scope and recorded decision metadata. Static Python/JSON checks are not functional/security testing; other languages require manual syntax review. Owner approval is not independent acceptance. Do not execute downloaded source merely because static checks passed.
+
+## Real browser checks
+
+`npm run test:browser` serves the production build and starts the sibling backend's `tests/browser_server.py` with a temporary migrated SQLite database. It exercises actual HTTP and browser behavior with a **deterministic offline provider double**; it does not call Gemini. Install the backend dependencies first and set these paths if your layout differs:
+
+```powershell
+$env:BHIV_BACKEND_DIR = 'C:\path\to\builder-agent-backend'
+$env:BROWSER_EXECUTABLE = 'C:\Program Files\Google\Chrome\Application\chrome.exe'
+npm run build
+npm run test:browser
+```
+
+The harness only binds to loopback, creates an isolated browser profile/database, and cleans them up. In the restricted local verification environment Chromium required `BROWSER_NO_SANDBOX=1`; that flag affects only the browser test process. It is not a generated-code sandbox or production isolation claim. The default harness retains the browser's normal sandbox. Never direct this harness at a live user database.
+
+See [review packet](review_packets/REVIEW_PACKET.md) for actual check results, screenshots, sample evidence and limitations. The GitHub workflow defines unit/build checks but has not been run remotely in this session. Historical phase reports and earlier `e2e_*.js` scripts are retained as prior work; the reproducible harness above is the validation entry point for this increment.
+
+No push or deployment was performed. The user will push the local commits using the authorized account.

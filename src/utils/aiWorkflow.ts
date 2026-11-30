@@ -32,7 +32,7 @@ export interface ApprovalPolicyDisplay {
 export function getAiProviderStatus(
   health: HealthData | null,
   healthLoading: boolean,
-  healthError: string | null
+  healthError: string | null,
 ): AiProviderStatusDisplay {
   if (healthLoading && !health) {
     return {
@@ -67,7 +67,8 @@ export function getAiProviderStatus(
       gateLabel: 'Disabled (AI_PROVIDER=none)',
       gateTextClass: 'text-amber-400 font-medium',
       navTextClass: 'text-amber-400 font-semibold',
-      description: 'AI generation is disabled (AI_PROVIDER=none). Configure a provider key in backend .env to enable proposals.',
+      description:
+        'AI generation is disabled (AI_PROVIDER=none). Configure a provider key in backend .env to enable proposals.',
     };
   }
 
@@ -76,10 +77,16 @@ export function getAiProviderStatus(
       state: 'gemini',
       badgeLabel: 'Gemini',
       badgeVariant: 'success',
-      gateLabel: 'Gemini Active (Approval Gated)',
+      gateLabel:
+        health.provider_configured === false
+          ? 'Gemini key missing'
+          : 'Gemini Configured (Approval Gated)',
       gateTextClass: 'text-emerald-400 font-medium',
       navTextClass: 'text-emerald-400 font-semibold',
-      description: 'Google Gemini code generation is active. Proposed file changes require explicit human approval before applying.',
+      description:
+        health.provider_configured === false
+          ? 'Gemini is selected but its backend key is missing.'
+          : 'Gemini is configured. Provider availability is confirmed only by a successful request. Changes require human approval.',
     };
   }
 
@@ -97,7 +104,7 @@ export function getAiProviderStatus(
 export function getApprovalPolicyStatus(
   health: HealthData | null,
   healthLoading: boolean,
-  healthError: string | null
+  healthError: string | null,
 ): ApprovalPolicyDisplay {
   if (healthLoading && !health) {
     return {
@@ -154,7 +161,7 @@ export function getApprovalPolicyStatus(
 export function reconcileSelectedFile(
   files: ProjectFile[],
   previousSelected: ProjectFile | null,
-  preferredPaths: string[] = []
+  preferredPaths: string[] = [],
 ): ProjectFile | null {
   if (files.length === 0) {
     return null;
@@ -183,7 +190,20 @@ export function parseProposedChanges(proposedChangesJson?: string | null): Propo
   if (!proposedChangesJson) return [];
   try {
     const parsed = JSON.parse(proposedChangesJson);
-    return Array.isArray(parsed) ? (parsed as ProposedChange[]) : [];
+    if (
+      !Array.isArray(parsed) ||
+      parsed.length > 20 ||
+      !parsed.every(
+        (item) =>
+          item &&
+          typeof item.path === 'string' &&
+          typeof item.content === 'string' &&
+          typeof item.language === 'string' &&
+          ['create', 'update', 'delete'].includes(item.action),
+      )
+    )
+      return [];
+    return parsed as ProposedChange[];
   } catch {
     return [];
   }
@@ -200,7 +220,7 @@ export interface PendingJobResolution {
  */
 export async function findActivePendingJob(
   prompts: PromptItem[],
-  fetchGenerationJob: (jobId: string) => Promise<GenerationJobItem>
+  fetchGenerationJob: (jobId: string) => Promise<GenerationJobItem>,
 ): Promise<PendingJobResolution | null> {
   if (!prompts || prompts.length === 0) return null;
 
@@ -209,9 +229,7 @@ export async function findActivePendingJob(
     ...prompts.filter((p) => p.generation_job_id && p.status === 'pending_review'),
     ...prompts.filter(
       (p) =>
-        p.generation_job_id &&
-        p.status !== 'pending_review' &&
-        !terminalStatuses.has(p.status)
+        p.generation_job_id && p.status !== 'pending_review' && !terminalStatuses.has(p.status),
     ),
   ];
 
@@ -235,7 +253,7 @@ export async function findActivePendingJob(
 
 export function filterActivityHistory(
   items: ActivityHistoryRecord[],
-  filterType: string
+  filterType: string,
 ): ActivityHistoryRecord[] {
   if (filterType === 'all') return items;
   return items.filter((item) => item.action_type === filterType);
@@ -247,6 +265,7 @@ export interface ApprovalExecutionOutcome {
   nextSelectedFile: ProjectFile | null;
   confirmationText: string;
   approvedPaths: string[];
+  refreshWarning: string | null;
 }
 
 export async function executeApprovalAction(params: {
@@ -260,8 +279,21 @@ export async function executeApprovalAction(params: {
   const { job, proposedChanges, projectId, previousSelectedFile, approveJob, fetchFiles } = params;
   const approvedPaths = proposedChanges.map((c) => c.path);
   const updatedJob = await approveJob(job.id);
-  const refreshedFiles = await fetchFiles(projectId);
-  const nextSelectedFile = reconcileSelectedFile(refreshedFiles, previousSelectedFile, approvedPaths);
+  if (updatedJob.status !== 'approved')
+    throw new Error('The backend did not confirm approval. Reload the proposal status.');
+  let refreshedFiles: ProjectFile[] = [];
+  let refreshWarning: string | null = null;
+  try {
+    refreshedFiles = await fetchFiles(projectId);
+  } catch {
+    refreshWarning =
+      'Changes were approved and saved, but files could not be refreshed. Reload the workspace; do not resubmit this proposal.';
+  }
+  const nextSelectedFile = reconcileSelectedFile(
+    refreshedFiles,
+    previousSelectedFile,
+    approvedPaths,
+  );
   const confirmationText = `Approved and applied ${proposedChanges.length} proposed change(s) from job #${updatedJob.id.slice(0, 8)} to project files.`;
   return {
     updatedJob,
@@ -269,6 +301,7 @@ export async function executeApprovalAction(params: {
     nextSelectedFile,
     confirmationText,
     approvedPaths,
+    refreshWarning,
   };
 }
 
@@ -289,7 +322,7 @@ export interface GenerationFailureNotice {
 
 export function formatGenerationFailureNotice(
   rawMessage?: string | null,
-  options: { httpStatus?: number; status?: string } = {}
+  options: { httpStatus?: number; status?: string } = {},
 ): GenerationFailureNotice {
   const cleaned = (rawMessage || '').trim();
   const lower = cleaned.toLowerCase();
@@ -330,7 +363,8 @@ export function formatGenerationFailureNotice(
   if (httpStatus === 429 || /rate limit|quota|too many/.test(lower)) {
     return {
       message: cleaned || 'Rate limit exceeded. Please wait before submitting another prompt.',
-      retryHint: 'Wait a few seconds for cooldown or quota reset, then click Submit manually to retry.',
+      retryHint:
+        'Wait a few seconds for cooldown or quota reset, then click Submit manually to retry.',
       canRetry: true,
     };
   }
@@ -338,7 +372,8 @@ export function formatGenerationFailureNotice(
   if (httpStatus === 409 || /already running|conflict/.test(lower)) {
     return {
       message: cleaned || 'A code generation job is already running.',
-      retryHint: 'Wait for the current generation job to finish, then click Submit manually if needed.',
+      retryHint:
+        'Wait for the current generation job to finish, then click Submit manually if needed.',
       canRetry: true,
     };
   }
@@ -355,7 +390,9 @@ export function formatGenerationFailureNotice(
   if (
     httpStatus === 400 ||
     httpStatus === 422 ||
-    /structured json|truncated|incomplete|empty response|did not propose|validation|schema/.test(lower)
+    /structured json|truncated|incomplete|empty response|did not propose|validation|schema/.test(
+      lower,
+    )
   ) {
     return {
       message: cleaned || 'AI response could not be parsed or validated.',
@@ -404,7 +441,13 @@ export async function executePromptSubmission(params: {
   submitPrompt: (projectId: string, text: string) => Promise<PromptItem>;
   fetchGenerationJob: (jobId: string) => Promise<GenerationJobItem>;
 }): Promise<PromptSubmissionOutcome> {
-  const { projectId, promptText, aiProviderLabel = 'none', submitPrompt, fetchGenerationJob } = params;
+  const {
+    projectId,
+    promptText,
+    aiProviderLabel = 'none',
+    submitPrompt,
+    fetchGenerationJob,
+  } = params;
   const promptRes = await submitPrompt(projectId, promptText);
 
   let job: GenerationJobItem | null = null;
@@ -422,8 +465,7 @@ export async function executePromptSubmission(params: {
   const isFailed = !isBlocked && (promptRes.status === 'failed' || job?.status === 'failed');
 
   if (isFailed) {
-    const rawReason =
-      job?.error_message || promptRes.response || 'AI code generation failed.';
+    const rawReason = job?.error_message || promptRes.response || 'AI code generation failed.';
     const notice = formatGenerationFailureNotice(rawReason, { status: 'failed' });
     return {
       promptRes,
@@ -497,8 +539,7 @@ export async function executePromptSubmission(params: {
   }
 
   const fallbackContent =
-    promptRes.response ||
-    `Prompt status: ${promptRes.status}. (AI Provider: ${aiProviderLabel})`;
+    promptRes.response || `Prompt status: ${promptRes.status}. (AI Provider: ${aiProviderLabel})`;
   return {
     promptRes,
     job,

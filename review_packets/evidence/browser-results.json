@@ -1,0 +1,28 @@
+{
+  "run_at": "2026-11-30T09:56:33.768Z",
+  "result": "passed",
+  "checks": [
+    "migrated SQLite readiness",
+    "browser registration and authenticated session",
+    "generated proposal and source checks without file mutation",
+    "browser download of owned source and review evidence",
+    "pending review restored after reload",
+    "explicit approval persisted source",
+    "explicit rejection preserved source",
+    "stale proposal conflict surfaced and human edit preserved",
+    "provider failure preserves instruction for manual retry",
+    "late response cannot populate a different project",
+    "approval success survives a failed file refresh",
+    "proposed HTML rendered as inert text",
+    "390px workspace fits the viewport",
+    "no simulated execution approvals",
+    "no browser page errors"
+  ],
+  "provider": "deterministic offline test double",
+  "transport": "real HTTP",
+  "database": "fresh migrated SQLite",
+  "frontend": "Vite production build",
+  "live_model_tested": false,
+  "generated_code_executed": false,
+  "production_deployment_tested": false
+}
