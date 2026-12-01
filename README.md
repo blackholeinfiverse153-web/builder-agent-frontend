@@ -16,6 +16,8 @@ npm run dev
 
 Set `VITE_API_BASE_URL` to the backend's `/api/v1` URL. The API Settings screen can override it for the current browser. Allow the frontend's exact origin in the backend's `BACKEND_CORS_ORIGINS`. Keep Gemini and JWT signing keys in the backend environment only. Do not send credentials in source or build instructions.
 
+If registration reports that the service database needs an upgrade, update the database used by that backend. For local development with the sibling backend checkout, stop the old API and run `python ../upstream-backend/scripts/start_local.py`. The launcher backs up existing SQLite data and applies migrations before serving. Check `/api/v1/ready` on the configured API; a healthy `/health` response alone does not establish database readiness. Hosted databases require the backend runbook's explicit backup and migration procedure.
+
 ```powershell
 npm test
 npm run build
@@ -45,6 +47,8 @@ npm run test:browser
 
 The harness only binds to loopback, creates an isolated browser profile/database, and cleans them up. In the restricted local verification environment Chromium required `BROWSER_NO_SANDBOX=1`; that flag affects only the browser test process. It is not a generated-code sandbox or production isolation claim. The default harness retains the browser's normal sandbox. Never direct this harness at a live user database.
 
+`npm run test:browser:recovery` also starts the temporary API with the previous schema, verifies the registration error in Chromium, stops the fixture API, runs the local backup/migration launcher, restarts the fixture and retries registration. It then runs the existing source-review checks. Set `BHIV_EVIDENCE_DIR` to keep a new run's artifacts separate from historical evidence.
+
 See [review packet](review_packets/REVIEW_PACKET.md) for actual check results, screenshots, sample evidence and limitations. The GitHub workflow defines unit/build checks but has not been run remotely in this session. Historical phase reports and earlier `e2e_*.js` scripts are retained as prior work; the reproducible harness above is the validation entry point for this increment.
 
-No push or deployment was performed. The user will push the local commits using the authorized account.
+See the dated review packets for verification and delivery status. A successful local build does not establish hosted CI or deployment success.

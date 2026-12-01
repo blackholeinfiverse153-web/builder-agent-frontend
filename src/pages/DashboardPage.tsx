@@ -97,14 +97,14 @@ export const DashboardPage: React.FC = () => {
               </span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-xs text-surface-400">Database Engine:</span>
+              <span className="text-xs text-surface-400">Database configuration:</span>
               <span className="text-xs font-mono text-surface-200">
                 {!health
                   ? healthLoading
                     ? 'Checking...'
                     : 'Unavailable'
                   : health.database_url_configured
-                    ? 'Configured (Live)'
+                    ? 'Configured'
                     : 'Not Configured'}
               </span>
             </div>
@@ -160,8 +160,8 @@ export const DashboardPage: React.FC = () => {
               <Badge variant={approvalStatus.badgeVariant}>{approvalStatus.badgeLabel}</Badge>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-xs text-surface-400">Host Process Isolation:</span>
-              <span className="text-xs font-mono text-surface-200">Enabled</span>
+              <span className="text-xs text-surface-400">Code execution:</span>
+              <span className="text-xs font-mono text-surface-200">Unavailable</span>
             </div>
             <p className="text-[11px] text-surface-400 leading-relaxed">
               AI proposals never write project files automatically; explicit human approval is

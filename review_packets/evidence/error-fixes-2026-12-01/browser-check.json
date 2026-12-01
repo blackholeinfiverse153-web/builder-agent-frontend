@@ -1,0 +1,12 @@
+[
+  {
+    "check": "browser",
+    "command": [
+      "npm.cmd",
+      "run",
+      "test:browser:recovery"
+    ],
+    "exit_code": 0,
+    "recorded_at": "2026-12-01T11:34:16.544161+00:00"
+  }
+]

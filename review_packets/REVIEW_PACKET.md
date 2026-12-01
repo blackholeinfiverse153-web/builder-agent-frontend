@@ -1,4 +1,29 @@
-# Review packet — upstream frontend enhancement
+# Registration recovery verification — 2026-12-01
+
+Parent commit: `3673698143f6aa05ea99e3d30672ec6c480223ca`. The existing React/Vite application and upstream history are preserved. The companion backend fixes the HTTPX constraint conflict confirmed in the user's CI screenshot, distinguishes missing migrations from transient storage failures, and adds a development SQLite backup/migration launcher.
+
+The user confirmed that the registration screenshot came from another computer. Its database must be upgraded there; local tests do not establish that computer's recovery. The frontend README includes the launcher command and points to the backend runbook. The dashboard now labels a configured database as configured, removing an unsupported availability claim, and reports that code execution is unavailable instead of claiming enabled process isolation.
+
+## Verification
+
+| Check | Actual result | Evidence |
+|---|---|---|
+| Unit tests | 38 passed | [log](evidence/error-fixes-2026-12-01/vitest.log), [commands](evidence/error-fixes-2026-12-01/checks.json) |
+| Production TypeScript/Vite build | Passed; existing deferred CodeMirror size warning remains | [build log](evidence/error-fixes-2026-12-01/build.log) |
+| Chromium against real HTTP and disposable SQLite | 16 checks passed with an offline AI provider double | [results](evidence/error-fixes-2026-12-01/browser-results.json), [log](evidence/error-fixes-2026-12-01/browser.log), [command](evidence/error-fixes-2026-12-01/browser-check.json) |
+| Registration before migration | Upgrade guidance, no authenticated session | [screenshot](evidence/error-fixes-2026-12-01/registration-upgrade-required.png) |
+| Registration after backup/migration | Successful registration and authenticated dashboard | [screenshot](evidence/error-fixes-2026-12-01/registration-recovered.png), [preparation log](evidence/error-fixes-2026-12-01/database-preparation.log) |
+| Source provenance | File hashes identify this implementation | [source manifest](evidence/error-fixes-2026-12-01/source-manifest.json) |
+
+`npm run test:browser:recovery` starts the fixture API at the previous schema, attempts registration through Chromium, stops that API, upgrades its temporary database using the real local launcher, restarts the API and retries the form. It then exercises the established approval, source-evidence, stale-edit, project-switch, refresh-failure and mobile checks. The browser uses test-only account data and a deterministic offline provider double. Generated code is rendered as inert text and never executed.
+
+The backend's full suite passed 156 tests, including account/project preservation and backup-failure checks. Its tests ran in the preinstalled shared Python environment; a clean installation of the corrected constraints remains unverified. No hosted CI success, push, deployment, live Gemini call, production database repair or independent human acceptance is established by this packet. The local browser used `BROWSER_NO_SANDBOX=1` inside the restricted environment; this is not a production isolation claim. The user authorized ordinary pushes on 2026-12-01.
+
+The previous session's packet and artifacts below are historical records, not fresh results for this repair.
+
+---
+
+# Historical review packet — upstream frontend enhancement
 
 Prepared 2026-11-30. Automated engineering verification is not independent human acceptance.
 

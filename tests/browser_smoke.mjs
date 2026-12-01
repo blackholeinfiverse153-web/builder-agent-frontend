@@ -16,7 +16,10 @@ const backend = path.resolve(
 const cacheRoot = path.join(root, '.cache');
 await fs.mkdir(cacheRoot, { recursive: true });
 const temporary = await fs.mkdtemp(path.join(cacheRoot, 'browser-'));
-const evidenceDir = path.join(root, 'review_packets/evidence');
+const schemaRecovery = process.argv.includes('--schema-recovery');
+const evidenceDir = process.env.BHIV_EVIDENCE_DIR
+  ? path.resolve(process.env.BHIV_EVIDENCE_DIR)
+  : path.join(root, 'review_packets/evidence');
 await fs.mkdir(evidenceDir, { recursive: true });
 const results = [];
 let browser, server, apiProcess;
@@ -83,42 +86,47 @@ try {
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const uiBase = `http://127.0.0.1:${server.address().port}`;
-  apiProcess = spawn(process.env.PYTHON || 'python', ['tests/browser_server.py'], {
-    cwd: backend,
-    windowsHide: true,
-    env: {
-      ...process.env,
-      BHIV_BROWSER_TEST: '1',
-      BHIV_BROWSER_PORT: String(apiPort),
-      DATABASE_URL: `sqlite:///${path.join(temporary, 'test.db').replaceAll('\\', '/')}`,
-      ENVIRONMENT: 'test',
-      SECRET_KEY: 'offline-browser-fixture-signing-key-1234567890',
-      BACKEND_CORS_ORIGINS: uiBase,
-      AI_PROVIDER: 'gemini',
-      GEMINI_API_KEY: 'offline-test-double',
-      PROMPT_RATE_LIMIT_SECONDS: '0',
-      REQUIRE_HUMAN_APPROVAL: 'true',
-    },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  apiProcess.stdout.on('data', (data) => {
-    serverOutput += data;
-  });
-  apiProcess.stderr.on('data', (data) => {
-    serverOutput += data;
-  });
+  const apiEnv = {
+    ...process.env,
+    BHIV_BROWSER_TEST: '1',
+    BHIV_BROWSER_PORT: String(apiPort),
+    DATABASE_URL: `sqlite:///${path.join(temporary, 'test.db').replaceAll('\\', '/')}`,
+    ENVIRONMENT: 'test',
+    SECRET_KEY: 'offline-browser-fixture-signing-key-1234567890',
+    BACKEND_CORS_ORIGINS: uiBase,
+    AI_PROVIDER: 'gemini',
+    GEMINI_API_KEY: 'offline-test-double',
+    PROMPT_RATE_LIMIT_SECONDS: '0',
+    REQUIRE_HUMAN_APPROVAL: 'true',
+  };
+  const startApi = (legacySchema = false) => {
+    serverOutput = '';
+    apiProcess = spawn(process.env.PYTHON || 'python', ['tests/browser_server.py'], {
+      cwd: backend,
+      windowsHide: true,
+      env: { ...apiEnv, BHIV_BROWSER_LEGACY_SCHEMA: legacySchema ? '1' : '0' },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    apiProcess.stdout.on('data', (data) => {
+      serverOutput += data;
+    });
+    apiProcess.stderr.on('data', (data) => {
+      serverOutput += data;
+    });
+  };
+  startApi(schemaRecovery);
   await until(
     async () => {
       if (apiProcess.exitCode !== null)
         throw new Error('Browser fixture server exited: ' + serverOutput);
-      return fetch(apiBase + '/ready')
+      return fetch(apiBase + (schemaRecovery ? '/health' : '/ready'))
         .then((r) => r.status === 200)
         .catch(() => false);
     },
-    'migrated API readiness',
+    'API fixture startup',
     45000,
   );
-  results.push('migrated SQLite readiness');
+  if (!schemaRecovery) results.push('migrated SQLite readiness');
   browser = await puppeteer.launch({
     executablePath: await browserPath(),
     headless: true,
@@ -160,11 +168,72 @@ try {
   await click('Create Account');
   await page.type('input[type=email]', 'browser-fixture@example.com');
   await page.type('input[type=password]', 'browser-fixture-password');
+  if (schemaRecovery) {
+    assert.equal((await fetch(apiBase + '/ready')).status, 503);
+    await click('Register Account');
+    await waitText('The service database needs an upgrade.');
+    assert.equal(await textVisible('request key'), false);
+    assert.equal(await page.evaluate(() => sessionStorage.getItem('bhiv_auth_token')), null);
+    await page.screenshot({
+      path: path.join(evidenceDir, 'registration-upgrade-required.png'),
+      fullPage: true,
+    });
+    results.push('legacy schema registration shows upgrade guidance without an auth session');
+
+    const stopped = new Promise((resolve) => apiProcess.once('exit', resolve));
+    apiProcess.kill();
+    await stopped;
+    const preparation = spawn(
+      process.env.PYTHON || 'python',
+      ['scripts/start_local.py', '--prepare-only'],
+      {
+        cwd: backend,
+        windowsHide: true,
+        env: { ...apiEnv, ENVIRONMENT: 'development' },
+        stdio: ['ignore', 'pipe', 'pipe'],
+      },
+    );
+    let preparationOutput = '';
+    preparation.stdout.on('data', (data) => {
+      preparationOutput += data;
+    });
+    preparation.stderr.on('data', (data) => {
+      preparationOutput += data;
+    });
+    const preparationCode = await new Promise((resolve, reject) => {
+      preparation.once('error', reject);
+      preparation.once('exit', resolve);
+    });
+    await fs.writeFile(path.join(evidenceDir, 'database-preparation.log'), preparationOutput);
+    assert.equal(preparationCode, 0, preparationOutput);
+    assert.equal(
+      (await fs.readdir(temporary)).filter((name) => name.includes('.pre-upgrade-')).length,
+      1,
+    );
+    startApi();
+    await until(
+      async () => {
+        if (apiProcess.exitCode !== null) throw new Error(serverOutput);
+        return fetch(apiBase + '/ready')
+          .then((r) => r.status === 200)
+          .catch(() => false);
+      },
+      'API ready after local migration',
+      45000,
+    );
+    results.push('local launcher backed up and upgraded SQLite before registration retry');
+  }
   await click('Register Account');
   await waitText('New Project');
   token = await page.evaluate(() => sessionStorage.getItem('bhiv_auth_token'));
   assert.ok(token);
   results.push('browser registration and authenticated session');
+  if (schemaRecovery) {
+    await page.screenshot({
+      path: path.join(evidenceDir, 'registration-recovered.png'),
+      fullPage: true,
+    });
+  }
 
   const project = await api('/projects', {
     method: 'POST',
@@ -327,7 +396,9 @@ try {
         checks: results,
         provider: 'deterministic offline test double',
         transport: 'real HTTP',
-        database: 'fresh migrated SQLite',
+        database: schemaRecovery
+          ? 'temporary legacy SQLite upgraded with a verified backup'
+          : 'fresh migrated SQLite',
         frontend: 'Vite production build',
         live_model_tested: false,
         generated_code_executed: false,

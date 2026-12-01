@@ -1,8 +1,8 @@
 # Repository working agreement
 
 - Enhance the existing React/TypeScript/Vite workspace; preserve upstream history and capabilities. The separate reference frontend is not a replacement repository.
-- Never add a co-author trailer. Use blackholeinfiverse114 for authorized local commits.
-- Latest delivery instruction: commit locally and provide push commands. The user will push; do not push automatically.
+- Never add a co-author trailer. Use blackholeinfiverse114 for authorized commits.
+- Latest delivery instruction (2026-12-01): fix the reported CI and registration failures, test, commit and push using ordinary pushes. This supersedes the earlier instruction to leave pushing to the user. Verify remote delivery before claiming success.
 - Follow the user's honesty and accuracy principles: separate verified behavior from targets, assumptions and unavailable capabilities. Never fabricate telemetry, executions, approvals, tests, reviews or deployment.
 - This is project memory, not a claim of global memory. The user handles onboarding and independent acceptance.
 - Render generated source as inert text. Source approval must never execute, import or deploy it.

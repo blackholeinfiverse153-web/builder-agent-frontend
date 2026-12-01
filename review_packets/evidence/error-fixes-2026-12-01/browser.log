@@ -1,0 +1,25 @@
+
+> builder-agent-frontend@0.1.0 test:browser:recovery
+> node tests/browser_smoke.mjs --schema-recovery
+
+{
+  "result": "passed",
+  "checks": [
+    "legacy schema registration shows upgrade guidance without an auth session",
+    "local launcher backed up and upgraded SQLite before registration retry",
+    "browser registration and authenticated session",
+    "generated proposal and source checks without file mutation",
+    "browser download of owned source and review evidence",
+    "pending review restored after reload",
+    "explicit approval persisted source",
+    "explicit rejection preserved source",
+    "stale proposal conflict surfaced and human edit preserved",
+    "provider failure preserves instruction for manual retry",
+    "late response cannot populate a different project",
+    "approval success survives a failed file refresh",
+    "proposed HTML rendered as inert text",
+    "390px workspace fits the viewport",
+    "no simulated execution approvals",
+    "no browser page errors"
+  ]
+}
