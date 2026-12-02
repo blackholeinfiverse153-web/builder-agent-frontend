@@ -1,5 +1,7 @@
 # Repository working agreement
 
+- Post-push audit (2026-12-02): local reflogs corroborate the user's foundation pushes. Preserve both task and plan drafts when either form saves, keep the confirmed new revision, and accept server status transitions unless explicitly edited. Browser regressions cover both save orders and reopening completed work. Follow-up delivery remains local commits plus user push commands; remote CI and external acceptance are unverified.
+
 - Current delivery (2026-12-02): implement foundation task planning and mentoring/testing UI alongside the existing workspace, test, commit on `feat/foundation-task-workspace`, and provide push commands. User owns pushing; local build and deployment guide only. Preserve existing histories and capabilities.
 - Keep seven-section guidance editable and explicitly reviewed, show unknown registry facts and provider failures, and never invent onboarding approvals, Gurukul links, learning activity or human acceptance. Candidate UI is restricted; API permissions remain authoritative.
 

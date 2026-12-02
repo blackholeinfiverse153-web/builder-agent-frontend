@@ -1,3 +1,25 @@
+# Post-push audit and corrections — 2026-12-02
+
+Base: frontend `aef3023ef1b8fa9d1247dc1756a594c7e49af057`, paired with backend `88b89c3cc97cf4debc30632a432c78c1d33c7e6d`. Local reflogs show the user's successful feature-branch pushes at 16:29 +04:00. Fresh GitHub fetch and public commit-page access failed; remote CI/review/merge remain unverified. The follow-up is committed locally for the user's ordinary push on the same branch.
+
+Entry remains `src/main.tsx` → `src/App.tsx`. Core files: `src/pages/TaskDetailPage.tsx` saves either form while preserving the other draft; `src/services/tasks.ts` retains the existing revision contract; `tests/foundation_workflow.mjs` verifies both save orders and server status transitions through real browser/API interaction. Existing source workspace and API architecture are retained.
+
+Actual flow: edit scope and plan together → save scope → retain plan draft → save plan, then repeat in the reverse order. A plan edit on completed work adopts the server's reopened status unless the user has deliberately changed status. Saved drafts, revisions and pending review persist. The previous build's disabled-save deadlock was reproduced before correction. Paired backend fixes enforce archive immutability and require an explicit Gemini model.
+
+| Proof | Result |
+| --- | --- |
+| [Unit log](evidence/post-push-audit-2026-12-02/vitest.log), [commands](evidence/post-push-audit-2026-12-02/frontend-checks.json) | **44 tests passed** |
+| [Production build](evidence/post-push-audit-2026-12-02/build.log) | TypeScript/Vite passed; existing deferred CodeMirror warning remains |
+| [Browser checks](evidence/post-push-audit-2026-12-02/browser-results.json), [command/log](evidence/post-push-audit-2026-12-02/browser-checks.json) | **32 checks passed**, real HTTP and temporary migrated SQLite, explicitly offline AI |
+| [Task packet](evidence/post-push-audit-2026-12-02/task-review-packet.sample.json), [brief](evidence/post-push-audit-2026-12-02/task-brief.sample.md) | Actual downloads include the edits/reviews and original model fixture output |
+| [Source manifest](evidence/post-push-audit-2026-12-02/source-manifest.json) | Tested source hashes; exact final commit pair is recorded in workspace delivery metadata |
+
+The first extended browser run omitted a required review comment after reload and failed; its [log](evidence/post-push-audit-2026-12-02/browser-fixture-correction.log) is retained. The corrected test supplies that human-action fixture explicitly; approval rules were preserved. The final run passed both original and new checks. The backend suite now has **203 passing tests** plus lint. Its shared Python environment still fails dependency consistency and fresh-install resolution, so clean install/live Gemini/hosted CI/independent acceptance remain open gates. No deployment or actual onboarding is claimed. The old 5:13 demo below describes the original commits, not a newly recorded demonstration of these fixes.
+
+See `upstream-backend/docs/POST_PUSH_AUDIT.md`, `FOUNDATION_RESEARCH.md` and `FUTURE_DEVELOPMENT.md` in the paired checkout for both-task acceptance, current primary-source comparison and the conditional extension plan.
+
+---
+
 # Foundation task workspace submission — 2026-12-02
 
 Repository: [builder-agent-frontend](https://github.com/blackholeinfiverse153-web/builder-agent-frontend). Default branch in the inspected checkout: `main`. Submission branch: `feat/foundation-task-workspace`, directly based on `be9d157d971a31b725d243d0f8b90da3725f7618`. The existing React/Vite workspace and source-review features are retained. [Source manifest](evidence/foundation-2026-12-02/source-manifest.json) identifies the tested files; final commit IDs are recorded in workspace `BUILD_STATUS.md` and `delivery/foundation-manifest.json`.

@@ -145,6 +145,66 @@ export async function runFoundationWorkflow({
     results.push('scope edit invalidates plan approval');
     await stage('Scope changes invalidate prior approval');
 
+    // Both forms can have drafts. Saving either must retain the other draft.
+    const originalScope = (await api(`/tasks/${taskId}`)).description;
+    await fill('Scope and context', originalScope + ' First concurrent draft.');
+    await fill('Execution Plan', 'First concurrent plan draft; retain it when saving scope.');
+    const bothSavesEnabled = () =>
+      page.evaluate(() =>
+        ['Save task', 'Save plan'].every((label) =>
+          [...document.querySelectorAll('button')].some(
+            (button) => button.textContent.trim() === label && !button.disabled,
+          ),
+        ),
+      );
+    assert.equal(await bothSavesEnabled(), true, 'Both forms must remain saveable');
+    await click('Save task');
+    await waitText('Task saved.');
+    assert.equal(
+      await page.$eval('textarea[aria-label="Execution Plan"]', (el) => el.value),
+      'First concurrent plan draft; retain it when saving scope.',
+    );
+    await click('Save plan');
+    await waitText('Plan saved for human review.');
+    assert.equal(
+      (await api(`/tasks/${taskId}`)).plan.execution_plan,
+      'First concurrent plan draft; retain it when saving scope.',
+    );
+
+    const secondScope = originalScope + ' Second concurrent draft.';
+    await fill('Scope and context', secondScope);
+    await fill('Execution Plan', 'Second concurrent plan draft; save plan first.');
+    assert.equal(await bothSavesEnabled(), true);
+    await click('Save plan');
+    await waitText('Plan saved for human review.');
+    assert.equal(
+      await page.$eval('textarea[maxlength="6000"]', (el) => el.value),
+      secondScope,
+    );
+    await click('Save task');
+    await waitText('Task saved.');
+    const mixedSaved = await api(`/tasks/${taskId}`);
+    assert.equal(mixedSaved.description, secondScope);
+    assert.equal(mixedSaved.plan.execution_plan, 'Second concurrent plan draft; save plan first.');
+    assert.equal(mixedSaved.review_status, 'pending_review');
+    results.push('simultaneous brief and plan drafts save in either order without losing edits');
+
+    await fill('Review comment', 'Reviewing the synthetic revised plan before the done-state check.');
+    await click('Approve plan');
+    await waitText('Plan review saved: approved.');
+    await selectLabel('Task status', 'done');
+    await click('Save task');
+    await waitText('Task saved.');
+    assert.equal((await api(`/tasks/${taskId}`)).status, 'done');
+    await fill('Scope and context', originalScope + ' Reopened work.');
+    await fill('Execution Plan', 'Revised plan for reopened work.');
+    await click('Save plan');
+    await waitText('Plan saved for human review.');
+    await click('Save task');
+    await waitText('Task saved.');
+    assert.equal((await api(`/tasks/${taskId}`)).status, 'in_progress');
+    results.push('saving a revised plan accepts server status changes while retaining a brief draft');
+
     // A second tab/API editor wins. UI reports conflict without losing the typed draft.
     const current = await api(`/tasks/${taskId}`);
     await api(`/tasks/${taskId}`, {
