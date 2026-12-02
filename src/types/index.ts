@@ -17,6 +17,7 @@ export interface User {
   email: string;
   full_name?: string | null;
   is_active: boolean;
+  role?: 'builder' | 'candidate';
   created_at: string;
 }
 

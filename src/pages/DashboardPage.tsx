@@ -31,6 +31,16 @@ export const DashboardPage: React.FC = () => {
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
+      <Link
+        to="/tasks"
+        className="block rounded-xl border border-brand-500/40 bg-brand-600/10 p-5 hover:bg-brand-600/20"
+      >
+        <span className="block text-xl font-semibold text-white">Open the task workspace</span>
+        <span className="block text-base text-surface-300 mt-2">
+          Plan assigned work, review seven-section guidance, and collect testing and handover
+          evidence.
+        </span>
+      </Link>
       {/* Welcome & Platform Overview */}
       <div className="rounded-xl border border-surface-800 bg-gradient-to-r from-surface-900/80 via-surface-900/40 to-surface-950 p-6 shadow-xl relative overflow-hidden">
         <div className="absolute top-0 right-0 w-96 h-96 bg-brand-600/10 rounded-full blur-3xl -z-10" />

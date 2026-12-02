@@ -1,0 +1,263 @@
+{
+  "captured_at": "2026-12-02T12:10:50.819207+00:00",
+  "branch": "feat/foundation-task-workspace",
+  "base_commit": "be9d157d971a31b725d243d0f8b90da3725f7618",
+  "scope": "Application, configuration, test and deployment-example source. Docs/evidence excluded to avoid self-reference. No secrets/runtime databases.",
+  "files": [
+    {
+      "path": ".env.example",
+      "sha256": "1780d57b475afb631f1ea71471f6c21c13747dabba212c6754dbded0cb4a643d",
+      "normalization": "LF text"
+    },
+    {
+      "path": ".github/workflows/verify.yml",
+      "sha256": "c7488437e66a5065a05da106528484f4797d2be0cea7f1832fae2623a528488a",
+      "normalization": "LF text"
+    },
+    {
+      "path": "index.html",
+      "sha256": "645d3e52c260778e6db3b0ee256f6fe391f1e8ca8373600478e1704621ce0083",
+      "normalization": "LF text"
+    },
+    {
+      "path": "package-lock.json",
+      "sha256": "7c1a77ae359bddfbd64b0fc75542cad6fca6811c0fc285fe9fed26e145d11d46",
+      "normalization": "LF text"
+    },
+    {
+      "path": "package.json",
+      "sha256": "6169390e4c0034d26b52b8ff30fc2534485056899370e47ec511666fc76533c4",
+      "normalization": "LF text"
+    },
+    {
+      "path": "src/App.test.ts",
+      "sha256": "4c5f537e75b8e1d0d8484351183182a37c788383dbdbb8ace0cdfef770ebe05d",
+      "normalization": "LF text"
+    },
+    {
+      "path": "src/App.tsx",
+      "sha256": "417ece4146b2f2b4583a29cdb782d2a78183c15bd87ad501293ece57f8ee9487",
+      "normalization": "LF text"
+    },
+    {
+      "path": "src/aiWorkflow.test.tsx",
+      "sha256": "65a1e954064ffb240a52501ced88671ebdb9fab9eab723291e67ecd57d70357b",
+      "normalization": "LF text"
+    },
+    {
+      "path": "src/components/common/Badge.tsx",
+      "sha256": "b286a6428746c4c72d7c25ca6e8cf0660a2c32eb30163bbf560c4e2c9f5fe096",
+      "normalization": "LF text"
+    },
+    {
+      "path": "src/components/common/Button.tsx",
+      "sha256": "81513a531868041b6a15fe68b4bcceb1042c61b1cdaa61ce17fa29207d5e8ec5",
+      "normalization": "LF text"
+    },
+    {
+      "path": "src/components/common/Card.tsx",
+      "sha256": "0c5f07028674521a4e13ae8142ece09f06605d8d110ea04d882ea7773de2d746",
+      "normalization": "LF text"
+    },
+    {
+      "path": "src/components/common/EmptyState.tsx",
+      "sha256": "20d684d44c90fc020adc89fa1b2810c4e317f00f8cb1dda05d08ee76502040e2",
+      "normalization": "LF text"
+    },
+    {
+      "path": "src/components/common/ProtectedRoute.tsx",
+      "sha256": "706c3fb5bf75ac8026112210bf1e55cb36f418ed1091c625ccfbcde33d8aee62",
+      "normalization": "LF text"
+    },
+    {
+      "path": "src/components/common/StatusIndicator.tsx",
+      "sha256": "f6b4f0a9980ea192797b571304f920a7c3fa1b196e17998dacd7c3fd7c96df41",
+      "normalization": "LF text"
+    },
+    {
+      "path": "src/components/editor/CodeMirrorEditor.tsx",
+      "sha256": "550b3a89c71539b1aa1285a0171777895253631207e041d3407381035a7530ed",
+      "normalization": "LF text"
+    },
+    {
+      "path": "src/components/editor/ReviewEvidence.tsx",
+      "sha256": "3be47a19f6e7e58768344d6dcc3bd2fe339df05389ef805c3365d347eb02ce00",
+      "normalization": "LF text"
+    },
+    {
+      "path": "src/components/layout/AppShell.tsx",
+      "sha256": "2f8e1e06be432ea125fe26e16ff01e59b2030b60055954dd15ce86fc16c09ce9",
+      "normalization": "LF text"
+    },
+    {
+      "path": "src/components/layout/Sidebar.tsx",
+      "sha256": "188b2c41f481b45f1a56d0a8c132bc2bd400bcc0ed55f619feef975f8ca33c4b",
+      "normalization": "LF text"
+    },
+    {
+      "path": "src/components/layout/TopNav.tsx",
+      "sha256": "7b443328e4e5c4ea434e75447c608afd3dcc1903554287755442857445f87578",
+      "normalization": "LF text"
+    },
+    {
+      "path": "src/components/tasks/TaskFields.tsx",
+      "sha256": "44d4b38920d54c025ec6f4efbc471a67f7dec5204d6717ea872acc0e8890529c",
+      "normalization": "LF text"
+    },
+    {
+      "path": "src/components/tasks/TaskRecords.tsx",
+      "sha256": "7f06e7a1821ccb4e09d740df8ecb828151e19aa66b8cfabaa5a4314d88aab852",
+      "normalization": "LF text"
+    },
+    {
+      "path": "src/context/AuthContext.tsx",
+      "sha256": "082601479652f78ea8edd5721da70f1f443d9f51fc0f9247f20f048ca578d885",
+      "normalization": "LF text"
+    },
+    {
+      "path": "src/hooks/useHealth.ts",
+      "sha256": "a88963e208a59ddb762deb38e99fe56f9aaa5822765eb846cf0f885328cf688a",
+      "normalization": "LF text"
+    },
+    {
+      "path": "src/hooks/useProjects.ts",
+      "sha256": "d0e4b62a2416e10e8360c6c044a35da3bd74d6434814b89a747e703a665a8807",
+      "normalization": "LF text"
+    },
+    {
+      "path": "src/index.css",
+      "sha256": "8023d057e919a18abf57780bc423194e5b59ce0675d21a847c4edf769ad19966",
+      "normalization": "LF text"
+    },
+    {
+      "path": "src/main.tsx",
+      "sha256": "abe0edc1f91f5d414bbfb8f335f8871b4bf4edf07a861ab225e368a8319cdb6b",
+      "normalization": "LF text"
+    },
+    {
+      "path": "src/pages/DashboardPage.tsx",
+      "sha256": "0d8493391577354f6795a80040bdc4de43b85c05e000b77ed0b96804df813b19",
+      "normalization": "LF text"
+    },
+    {
+      "path": "src/pages/EditorPage.tsx",
+      "sha256": "85fbbc407f9de571a5b1c4bc2d7d96bc48a10ff1aeb25eafd148689cffb838f2",
+      "normalization": "LF text"
+    },
+    {
+      "path": "src/pages/HistoryPage.tsx",
+      "sha256": "16cd35538d0777a1e23cb322a2ca7b3843f0a210e06bc1e2c07e4efd28019d0a",
+      "normalization": "LF text"
+    },
+    {
+      "path": "src/pages/LoginPage.tsx",
+      "sha256": "acf5d0980616a1215d435b3019c0a897c53fda27bf314778eea6694b7e69adb8",
+      "normalization": "LF text"
+    },
+    {
+      "path": "src/pages/NewProjectPage.tsx",
+      "sha256": "897cc8c8225e304a211759ab8768b6b80ba2aded7421f024d84f41fc28b00649",
+      "normalization": "LF text"
+    },
+    {
+      "path": "src/pages/PreviewPage.tsx",
+      "sha256": "2621cbbde8bc579192cb00221d0d9b0ba56b1428dcda8a18df0ed4a739f39db8",
+      "normalization": "LF text"
+    },
+    {
+      "path": "src/pages/ProjectsPage.tsx",
+      "sha256": "064e215f6b98f5aad5d9cc6c06e3871ebe32d2d1433c15a0ac262ab478d7ec64",
+      "normalization": "LF text"
+    },
+    {
+      "path": "src/pages/SandboxPage.tsx",
+      "sha256": "5122dee218fb5f6ce5a2127ca1eae8d72c5fe38b6018d748d5f80188b3b58dc1",
+      "normalization": "LF text"
+    },
+    {
+      "path": "src/pages/SettingsPage.tsx",
+      "sha256": "d8e3943ccfe5be15ec7494c647ac40143c28effe5670a662aad76b4539991846",
+      "normalization": "LF text"
+    },
+    {
+      "path": "src/pages/TaskDetailPage.tsx",
+      "sha256": "0734f078a89a9405703a5f5d291f605eb49da5366e58775fff31b7dc44d62c66",
+      "normalization": "LF text"
+    },
+    {
+      "path": "src/pages/TasksPage.tsx",
+      "sha256": "388332959b3d2334118a97280ba731e4e65180ebf755e031b33724d86bda8f6c",
+      "normalization": "LF text"
+    },
+    {
+      "path": "src/pages/TestingPage.tsx",
+      "sha256": "37e24412bfcbc5adae1139b44c218853a125cd4070f7fb26277cced01fd0b68b",
+      "normalization": "LF text"
+    },
+    {
+      "path": "src/pages/WorkspacePage.tsx",
+      "sha256": "7024faf6ab003085dff8235587b45541e5272110490efb1b8d4f2185cf91548c",
+      "normalization": "LF text"
+    },
+    {
+      "path": "src/reviewIntegrity.test.tsx",
+      "sha256": "0c5dc12f1efd9611738373fee6cc917d9056b08992a010d70d85f5e85df5e3c9",
+      "normalization": "LF text"
+    },
+    {
+      "path": "src/services/api.ts",
+      "sha256": "5a9ffae7e3f4fb8437da286a99169e010b4f7e556d0776e58bb2e8fc8bbdcc96",
+      "normalization": "LF text"
+    },
+    {
+      "path": "src/services/tasks.ts",
+      "sha256": "39fff32823ce7acf705b00f8221706baf02f44563d0f9f453c0bf3179515c59f",
+      "normalization": "LF text"
+    },
+    {
+      "path": "src/taskWorkspace.test.tsx",
+      "sha256": "8a60c412bc6e986bfe16677d234cb68e19b0834368839f4b4c4aaf62557b3123",
+      "normalization": "LF text"
+    },
+    {
+      "path": "src/types/index.ts",
+      "sha256": "22abf9e0d78b1265932ee27453b44b0d2519025d0c04024d641321867bc6d587",
+      "normalization": "LF text"
+    },
+    {
+      "path": "src/types/tasks.ts",
+      "sha256": "e3509458840ae1644394357ab9db6f48d8befe8ce4796967bf8e1088fbab6ab7",
+      "normalization": "LF text"
+    },
+    {
+      "path": "src/utils/aiWorkflow.ts",
+      "sha256": "3446d6549f714b789953f580a9ebedb614c517a9aa169c60b863a86c90b73a48",
+      "normalization": "LF text"
+    },
+    {
+      "path": "src/vite-env.d.ts",
+      "sha256": "65996936fbb042915f7b74a200fcdde7e410f32a669b1ab9597cfaa4b0faddb5",
+      "normalization": "LF text"
+    },
+    {
+      "path": "tests/browser_smoke.mjs",
+      "sha256": "720c53416a1f605631bb0fea934683d5330f2490b0377eef5b82c29b62d899ac",
+      "normalization": "LF text"
+    },
+    {
+      "path": "tests/foundation_workflow.mjs",
+      "sha256": "690886cd2b4a6e7dca617298e1815febefc187c6a77c6bc4f3c710e7ef0e794f",
+      "normalization": "LF text"
+    },
+    {
+      "path": "tsconfig.json",
+      "sha256": "00adaef3cb5f1cc832be92b2867c32ec31a6fabd05b58a6a827eebfd782532ff",
+      "normalization": "LF text"
+    },
+    {
+      "path": "vite.config.ts",
+      "sha256": "3fef5c32ca5806fe55d502d41ebc5ef4767fab34fed5e5b5440d97759043e86d",
+      "normalization": "LF text"
+    }
+  ]
+}

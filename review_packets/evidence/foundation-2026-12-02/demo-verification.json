@@ -1,0 +1,20 @@
+{
+  "programs": [],
+  "stream_groups": [],
+  "streams": [
+    {
+      "codec_name": "vp9",
+      "width": 1440,
+      "height": 1000
+    }
+  ],
+  "format": {
+    "duration": "313.000000",
+    "size": "13490159"
+  },
+  "path": "delivery/foundation-demo-indexed.webm",
+  "sha256": "89097138e0e0ac35bdecddf47ee9f683a1c41587682e3317153569d9336fa4f8",
+  "note": "Container remux only to add seek/duration metadata; no frame changes, speed changes or synthesized footage.",
+  "provider": "Explicit offline browser fixture; not live Gemini",
+  "independent_human_acceptance": false
+}

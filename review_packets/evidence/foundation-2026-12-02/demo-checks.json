@@ -1,0 +1,13 @@
+[
+  {
+    "check": "demo",
+    "command": [
+      "node",
+      "tests/browser_smoke.mjs",
+      "--record-demo"
+    ],
+    "started_at": "2026-12-02T07:34:25.795766+00:00",
+    "completed_at": "2026-12-02T07:39:58.327012+00:00",
+    "exit_code": 0
+  }
+]

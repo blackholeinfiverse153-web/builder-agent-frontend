@@ -1,0 +1,8 @@
+{
+  "attempted": "git fetch origin",
+  "result": "Failed to connect to github.com:443; live remote freshness unverified",
+  "push_attempted": false,
+  "branch": "feat/foundation-task-workspace",
+  "push_owner": "user",
+  "delivery": "local build and deployment guide only"
+}

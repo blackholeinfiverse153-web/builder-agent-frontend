@@ -1,0 +1,61 @@
+{
+  "path": "C:\\Users\\acer\\Downloads\\Agent Sandbox\\delivery\\foundation-demo.webm",
+  "captured_wall_seconds": 314,
+  "stages": [
+    {
+      "label": "Task workspace: synthetic data, real local API, offline provider double",
+      "offset_seconds": 1
+    },
+    {
+      "label": "Saved task brief and selected public module context",
+      "offset_seconds": 26
+    },
+    {
+      "label": "Validated advisory guidance; no generated content is executed",
+      "offset_seconds": 52
+    },
+    {
+      "label": "Edited plan and explicit review persisted after reload (automated UI actions)",
+      "offset_seconds": 78
+    },
+    {
+      "label": "Scope changes invalidate prior approval",
+      "offset_seconds": 103
+    },
+    {
+      "label": "Concurrent edit is rejected without silently overwriting saved work",
+      "offset_seconds": 128
+    },
+    {
+      "label": "Malformed output and provider outage preserve the existing plan",
+      "offset_seconds": 154
+    },
+    {
+      "label": "Manual test register: observed behavior, evidence and revision history",
+      "offset_seconds": 180
+    },
+    {
+      "label": "Defect register captures a synthetic training discrepancy",
+      "offset_seconds": 206
+    },
+    {
+      "label": "Candidate scope verified through UI/API; submission reviewed with feedback",
+      "offset_seconds": 233
+    },
+    {
+      "label": "Narrow-screen module context and explicit verification boundaries",
+      "offset_seconds": 258
+    },
+    {
+      "label": "Exported readable brief and full original-output/edit/review provenance",
+      "offset_seconds": 285
+    }
+  ],
+  "kind": "Actual automated Chromium screencast at normal speed",
+  "provider": "Explicit offline test double",
+  "database": "Disposable real SQLite",
+  "transport": "Real loopback HTTP",
+  "independent_human_acceptance": false,
+  "live_provider_verified": false,
+  "hosted_deployment_verified": false
+}

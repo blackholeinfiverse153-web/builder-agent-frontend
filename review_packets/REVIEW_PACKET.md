@@ -1,4 +1,48 @@
-# Registration recovery verification — 2026-12-01
+# Foundation task workspace submission — 2026-12-02
+
+Repository: [builder-agent-frontend](https://github.com/blackholeinfiverse153-web/builder-agent-frontend). Default branch in the inspected checkout: `main`. Submission branch: `feat/foundation-task-workspace`, directly based on `be9d157d971a31b725d243d0f8b90da3725f7618`. The existing React/Vite workspace and source-review features are retained. [Source manifest](evidence/foundation-2026-12-02/source-manifest.json) identifies the tested files; final commit IDs are recorded in workspace `BUILD_STATUS.md` and `delivery/foundation-manifest.json`.
+
+The user chose local build and deployment guide, requested both frontend/backend implementation and retained pushing. No Site or hosted URL was created. Gurukul is excluded by the user's updated direction.
+
+## Entry point and core execution flow
+
+Entry: `src/main.tsx` → `src/App.tsx`. Run `npm run dev -- --host 127.0.0.1` beside the prepared backend, or serve `dist/` after `npm run build`. Open `/#/tasks`.
+
+1. `src/pages/TaskDetailPage.tsx` — saved task, plan editing, explicit human review, module context, assignment, provenance and guarded async state.
+2. `src/components/tasks/TaskRecords.tsx` — typed learning/AI experiment/manual test/defect/submission/mentor forms and submission review.
+3. `src/services/tasks.ts` — API contracts, task/record revisions, request-key retention and authenticated exports.
+
+## Actual local flow and changes
+
+Create a task in the UI → choose a real registry entry → save → request validated seven-section guidance → edit and explicitly approve → reload → change scope and observe invalidated approval → record test/defect/submission evidence → review candidate work → export JSON/Markdown → archive/restore. [Actual task packet](evidence/foundation-2026-12-02/task-review-packet.sample.json) and [readable brief](evidence/foundation-2026-12-02/task-brief.sample.md) came from real browser downloads.
+
+Added task list/search/archive filter, creation/detail routes, complete plan editor/review UI, candidate navigation and server-aligned permission controls, registry inspection, record registers and provenance views. Task-local state is isolated across navigation and retains typed drafts on conflicts. Existing builder source review, editor and project capabilities remain. No generated content is rendered as active HTML or executed.
+
+## Proof and failure cases
+
+| Check | Actual result | Evidence |
+| --- | --- | --- |
+| Unit/contract tests | **44 passed** | [log](evidence/foundation-2026-12-02/vitest.log), [commands](evidence/foundation-2026-12-02/frontend-checks.json) |
+| TypeScript/Vite build | Passed; retained deferred CodeMirror chunk warning | [log](evidence/foundation-2026-12-02/build.log) |
+| Chromium / real HTTP / temporary SQLite | **30 checks passed**, explicitly offline provider doubles | [results](evidence/foundation-2026-12-02/browser-results.json), [log](evidence/foundation-2026-12-02/demo.log), [command](evidence/foundation-2026-12-02/demo-checks.json) |
+| Desktop task plan | Actual saved and reviewed fixture | [screenshot](evidence/foundation-2026-12-02/task-plan-desktop.png) |
+| Evidence register | Actual synthetic test/defect records | [screenshot](evidence/foundation-2026-12-02/task-evidence-desktop.png) |
+| Narrow layout | 390px viewport fits without horizontal overflow | [screenshot](evidence/foundation-2026-12-02/task-mobile.png) |
+| Five-to-seven-minute recording | **5:13**, 1440×1000 VP9; actual normal-speed browser automation | [file metadata/hash](evidence/foundation-2026-12-02/demo-verification.json), [chapter timings](evidence/foundation-2026-12-02/demo-recording.json); local `delivery/foundation-demo-indexed.webm` |
+
+Failure checks include malformed AI output and provider outage without plan loss, stale task writes with draft preservation, explicit review invalidation, expired/uncertain request behavior in API/unit checks, late source/task responses after navigation, and confirmed writes surviving refresh failures. Candidate UI prevents scope/AI/source/approval actions; real API checks deny them and deny exports after assignment revocation. Test results and review clicks are **automated fixtures**, not independent human acceptance.
+
+The recording file stays in the workspace's `delivery/` directory rather than inflating the source repository; its exact hash and reproduction option are tracked. Reproduce on a system with Chromium and FFmpeg using `node tests/browser_smoke.mjs --record-demo`, optionally setting `BHIV_DEMO_PATH`. The recorder inserts reading pauses during the real run, without changing playback speed or synthesizing UI states.
+
+## Delivery limits
+
+Companion backend: **198 tests** and scoped lint passed. Local Python dependencies differ from corrected clean-install constraints; that installation could not be downloaded/verified here. No live Gemini, hosted CI, PostgreSQL, shared-host deployment, independent human review or completed onboarding is claimed. Chromium required `BROWSER_NO_SANDBOX=1` for this restricted local test environment only. No generated source was executed.
+
+GitHub fetch failed to reach port 443; remote freshness and branch protection remain unverified. No push was attempted. See [workflow/setup guide](../docs/FOUNDATION_WORKFLOW.md), contribution rules, and the companion backend's acceptance, deployment, research and onboarding documents. Use the final ordinary feature-branch push commands, then review paired PRs against main.
+
+---
+
+# Historical registration recovery verification — 2026-12-01
 
 Parent commit: `3673698143f6aa05ea99e3d30672ec6c480223ca`. The existing React/Vite application and upstream history are preserved. The companion backend fixes the HTTPX constraint conflict confirmed in the user's CI screenshot, distinguishes missing migrations from transient storage failures, and adds a development SQLite backup/migration launcher.
 
