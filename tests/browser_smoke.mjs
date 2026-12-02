@@ -8,6 +8,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer-core';
+import { runFoundationWorkflow } from './foundation_workflow.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const backend = path.resolve(
@@ -22,7 +23,7 @@ const evidenceDir = process.env.BHIV_EVIDENCE_DIR
   : path.join(root, 'review_packets/evidence');
 await fs.mkdir(evidenceDir, { recursive: true });
 const results = [];
-let browser, server, apiProcess;
+let browser, server, apiProcess, page;
 let serverOutput = '';
 let token;
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -134,7 +135,7 @@ try {
     userDataDir: path.join(temporary, 'chromium-profile'),
     args: process.env.BROWSER_NO_SANDBOX === '1' ? ['--no-sandbox'] : [],
   });
-  const page = await browser.newPage();
+  page = await browser.newPage();
   await page.setViewport({ width: 1440, height: 1100 });
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -385,6 +386,20 @@ try {
   await waitText('Code execution is unavailable');
   assert.equal(await textVisible('Approve & Execute'), false);
   results.push('no simulated execution approvals');
+  await runFoundationWorkflow({
+    page,
+    api,
+    click,
+    waitText,
+    textVisible,
+    until,
+    uiBase,
+    apiBase,
+    token,
+    temporary,
+    evidenceDir,
+    results,
+  });
   assert.deepEqual(errors, []);
   results.push('no browser page errors');
   await fs.writeFile(
@@ -410,6 +425,17 @@ try {
   );
   console.log(JSON.stringify({ result: 'passed', checks: results }, null, 2));
 } catch (error) {
+  if (page) {
+    await page
+      .screenshot({ path: path.join(cacheRoot, 'browser-failure.png'), fullPage: true })
+      .catch(() => {});
+    await fs
+      .writeFile(
+        path.join(cacheRoot, 'browser-failure.txt'),
+        await page.$eval('body', (el) => el.innerText).catch(() => ''),
+      )
+      .catch(() => {});
+  }
   console.error(error.stack || error.message);
   console.error('Completed checks:', results.join(', '));
   process.exitCode = 1;

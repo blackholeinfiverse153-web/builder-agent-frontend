@@ -1,5 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
 import {
   LayoutDashboard,
   FolderGit2,
@@ -13,6 +14,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ShieldCheck,
+  ClipboardList,
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -35,7 +37,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
   mobileOpen,
   onCloseMobile,
 }) => {
+  const { user } = useAuth();
   const navItems: NavItem[] = [
+    { name: 'Task Workspace', to: '/tasks', icon: <ClipboardList className="w-4 h-4 shrink-0" /> },
     { name: 'Dashboard', to: '/', icon: <LayoutDashboard className="w-4 h-4 shrink-0" /> },
     { name: 'Projects', to: '/projects', icon: <FolderGit2 className="w-4 h-4 shrink-0" /> },
     {
@@ -98,13 +102,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         {/* Navigation list */}
         <nav className="flex-1 py-4 px-2 space-y-1 overflow-y-auto">
-          {navItems.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              onClick={onCloseMobile}
-              className={({ isActive }) => `
-                flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium transition-all group
+          {navItems
+            .filter(
+              (item) => user?.role !== 'candidate' || ['/tasks', '/settings'].includes(item.to),
+            )
+            .map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                onClick={onCloseMobile}
+                className={({ isActive }) => `
+                flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-all group
                 ${
                   isActive
                     ? 'bg-brand-600/15 text-brand-300 border border-brand-500/30'
@@ -112,12 +120,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 }
                 ${collapsed ? 'justify-center px-2' : ''}
               `}
-              title={collapsed ? item.name : undefined}
-            >
-              {item.icon}
-              {!collapsed && <span className="truncate">{item.name}</span>}
-            </NavLink>
-          ))}
+                title={collapsed ? item.name : undefined}
+              >
+                {item.icon}
+                {!collapsed && <span className="truncate">{item.name}</span>}
+              </NavLink>
+            ))}
         </nav>
 
         {/* Security / Isolation footer */}

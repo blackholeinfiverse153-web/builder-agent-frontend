@@ -1,5 +1,8 @@
 # Repository working agreement
 
+- Current delivery (2026-12-02): implement foundation task planning and mentoring/testing UI alongside the existing workspace, test, commit on `feat/foundation-task-workspace`, and provide push commands. User owns pushing; local build and deployment guide only. Preserve existing histories and capabilities.
+- Keep seven-section guidance editable and explicitly reviewed, show unknown registry facts and provider failures, and never invent onboarding approvals, Gurukul links, learning activity or human acceptance. Candidate UI is restricted; API permissions remain authoritative.
+
 - Enhance the existing React/TypeScript/Vite workspace; preserve upstream history and capabilities. The separate reference frontend is not a replacement repository.
 - Never add a co-author trailer. Use blackholeinfiverse114 for authorized commits.
 - Latest delivery instruction (2026-12-01): fix the reported CI and registration failures, test, commit and push using ordinary pushes. This supersedes the earlier instruction to leave pushing to the user. Verify remote delivery before claiming success.

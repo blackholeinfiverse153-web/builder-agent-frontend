@@ -1,0 +1,9 @@
+{
+  "staged_files_before_audit_report": 40,
+  "source_hashes_verified": 51,
+  "hash_mismatches": [],
+  "forbidden_artifacts": [],
+  "credential_pattern_hits": [],
+  "whitespace_check": "passed",
+  "scope": "Pattern scan is not a full secret/vulnerability audit. Console logs preserve messages; trailing empty lines normalized."
+}

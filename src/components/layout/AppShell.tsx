@@ -15,6 +15,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   const location = useLocation();
 
   const getPageTitle = (pathname: string): string => {
+    if (pathname.startsWith('/tasks')) return 'Task Workspace';
     switch (pathname) {
       case '/':
         return 'Developer Dashboard';
