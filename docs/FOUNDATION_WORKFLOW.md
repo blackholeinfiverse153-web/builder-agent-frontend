@@ -22,6 +22,8 @@ Open `http://127.0.0.1:5173/#/tasks`. Use an approved account, or development-on
 5. Use Evidence & mentoring for test cases, defects, submissions, mentor comments, learning logs and AI experiments. Each field maps to the backend contract. No learning activity is prefilled as completed. Gurukul links/integration are excluded by user direction.
 6. Reopen, export a readable Markdown brief or JSON review packet, inspect input/output/edit history, and archive or restore the task.
 
+Brief and plan drafts may be edited together. Save either form first; the other draft remains visible and uses the confirmed new task revision for its later save. Review, generation, assignment, archive and evidence writes still wait for saved task/plan state. A plan save adopts a server status transition unless the user has deliberately edited the status too. Archived brief/status edits are denied by the API; restore first, then edit.
+
 ## Candidate and mentor journeys
 
 Candidates see assigned tasks with read-only plans. They can enter and edit their own supervised records; their UI has no generation, scope-editing, source or approval controls. Server enforcement remains authoritative. A mentor can comment and review submissions/plans on assigned tasks; only creator or assigned builder can edit scope. A submission edit clears its saved review and preserves earlier versions in history.

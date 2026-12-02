@@ -1,0 +1,7 @@
+{
+  "observed_at": "2026-12-02T17:11:42.829705+00:00",
+  "local_remote_tracking_commit": "aef3023ef1b8fa9d1247dc1756a594c7e49af057",
+  "local_push_record": "aef3023 refs/remotes/origin/feat/foundation-task-workspace@{2026-12-02 16:29:55 +0400}: update by push",
+  "current_live_remote_verified": false,
+  "hosted_ci_verified": false
+}

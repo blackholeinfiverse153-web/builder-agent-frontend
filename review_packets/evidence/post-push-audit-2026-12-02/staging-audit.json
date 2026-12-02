@@ -1,0 +1,8 @@
+{
+  "scanned_at": "2026-12-02T17:12:05.426934+00:00",
+  "staged_files_scanned": 23,
+  "forbidden_paths": [],
+  "high_signal_credential_pattern_hits": [],
+  "source_hashes_verified_against_index": 51,
+  "limit": "Path and selected credential-pattern check, not a vulnerability scan or guarantee of no secrets."
+}

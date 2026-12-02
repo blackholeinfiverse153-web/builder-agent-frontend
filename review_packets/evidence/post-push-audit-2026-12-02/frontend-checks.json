@@ -1,0 +1,25 @@
+[
+  {
+    "check": "vitest",
+    "command": [
+      "npm.cmd",
+      "test",
+      "--",
+      "--reporter=dot"
+    ],
+    "started_at": "2026-12-02T12:49:01.228515+00:00",
+    "completed_at": "2026-12-02T12:49:06.766850+00:00",
+    "exit_code": 0
+  },
+  {
+    "check": "build",
+    "command": [
+      "npm.cmd",
+      "run",
+      "build"
+    ],
+    "started_at": "2026-12-02T12:49:06.768979+00:00",
+    "completed_at": "2026-12-02T12:49:20.987660+00:00",
+    "exit_code": 0
+  }
+]

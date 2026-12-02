@@ -66,11 +66,16 @@ function TaskWorkspace({ id }: { id: string }) {
     (JSON.stringify(draft) !== JSON.stringify(inputOf(task)) || status !== task.status);
   const dirtyPlan = !!task && JSON.stringify(plan) !== JSON.stringify(task.plan || emptyPlan());
   const dirty = dirtyTask || dirtyPlan;
-  const acceptTask = (value: BuilderTask) => {
+  const acceptTask = (value: BuilderTask, preserve?: 'task' | 'plan') => {
     setTask(value);
-    setDraft(inputOf(value));
-    setStatus(value.status);
-    setPlan(value.plan || emptyPlan());
+    if (preserve !== 'task') {
+      setDraft(inputOf(value));
+      setStatus(value.status);
+    } else if (status === task?.status) {
+      // Keep deliberate status edits, but accept server transitions after a plan save.
+      setStatus(value.status);
+    }
+    if (preserve !== 'plan') setPlan(value.plan || emptyPlan());
   };
   const extras = async () => {
     const values = await Promise.all([
@@ -120,14 +125,18 @@ function TaskWorkspace({ id }: { id: string }) {
     return () => window.removeEventListener('beforeunload', before);
   }, [dirty]);
 
-  async function mutate(action: () => Promise<BuilderTask>, message: string) {
+  async function mutate(
+    action: () => Promise<BuilderTask>,
+    message: string,
+    preserve?: 'task' | 'plan',
+  ) {
     setBusy(true);
     setError('');
     setNotice('');
     try {
       const saved = await action();
       if (!live.current) return;
-      acceptTask(saved);
+      acceptTask(saved, preserve);
       setNotice(message);
       try {
         await extras();
@@ -288,6 +297,7 @@ function TaskWorkspace({ id }: { id: string }) {
               void mutate(
                 () => tasksApi.update(task, { ...draft, status, archived: task.archived }),
                 'Task saved. Changes to scope require a fresh review.',
+                dirtyPlan ? 'plan' : undefined,
               );
             }}
           >
@@ -316,7 +326,7 @@ function TaskWorkspace({ id }: { id: string }) {
               <div className="flex flex-wrap gap-3">
                 <Button
                   type="submit"
-                  disabled={locked || dirtyPlan || !draft.module_ids.length}
+                  disabled={locked || !draft.module_ids.length}
                   icon={<Save className="w-4 h-4" />}
                 >
                   Save task
@@ -497,7 +507,11 @@ function TaskWorkspace({ id }: { id: string }) {
                 className="space-y-4"
                 onSubmit={(e) => {
                   e.preventDefault();
-                  void mutate(() => tasksApi.savePlan(task, plan), 'Plan saved for human review.');
+                  void mutate(
+                    () => tasksApi.savePlan(task, plan),
+                    'Plan saved for human review.',
+                    dirtyTask ? 'task' : undefined,
+                  );
                 }}
               >
                 {(Object.entries(PLAN_SECTIONS) as [SectionKey, string][]).map(([key, title]) => (
@@ -523,7 +537,7 @@ function TaskWorkspace({ id }: { id: string }) {
                   <Button
                     type="submit"
                     size="lg"
-                    disabled={locked || dirtyTask}
+                    disabled={locked}
                     icon={<Save className="w-4 h-4" />}
                   >
                     Save plan
