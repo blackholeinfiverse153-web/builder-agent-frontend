@@ -67,7 +67,7 @@ export function TaskFields({
         {registry.modules.map((module) => (
           <label
             key={module.id}
-            className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer ${value.module_ids.includes(module.id) ? 'bg-brand-600/10 border-brand-500/60' : 'border-surface-800'}`}
+            className={`flex items-start gap-3 p-3.5 rounded-lg border cursor-pointer transition-colors ${value.module_ids.includes(module.id) ? 'bg-brand-600/10 border-brand-500/60' : 'border-surface-800 bg-surface-950/40 hover:border-surface-700'}`}
           >
             <input
               type="checkbox"

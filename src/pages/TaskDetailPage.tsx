@@ -26,7 +26,7 @@ const inputOf = (t: BuilderTask): TaskInput => ({
   module_ids: t.module_ids,
   due_date: t.due_date,
 });
-const card = 'rounded-xl border border-surface-800 bg-surface-900/40 p-5 sm:p-6';
+const card = 'rounded-xl border border-surface-800 bg-surface-900/60 p-4 sm:p-6 shadow-sm';
 
 export function TaskDetailPage() {
   const { id } = useParams();
@@ -439,7 +439,7 @@ function TaskWorkspace({ id }: { id: string }) {
         className="min-w-0"
       >
         {tab === 'plan' && (
-          <div className="grid xl:grid-cols-[minmax(0,1fr)_300px] gap-6">
+          <div className="grid lg:grid-cols-[minmax(0,1fr)_320px] gap-6 items-start">
             <div className="space-y-5 min-w-0">
               <div className="flex flex-wrap justify-between items-start gap-4">
                 <div>
@@ -545,7 +545,7 @@ function TaskWorkspace({ id }: { id: string }) {
                 )}
               </form>
             </div>
-            <aside className="space-y-4">
+            <aside className="space-y-4 lg:sticky lg:top-20">
               <div className={card}>
                 <FileCheck2 className="w-6 h-6 text-brand-300 mb-3" />
                 <h2 className="text-lg font-semibold">Human review</h2>

@@ -42,25 +42,24 @@ export const DashboardPage: React.FC = () => {
         </span>
       </Link>
       {/* Welcome & Platform Overview */}
-      <div className="rounded-xl border border-surface-800 bg-gradient-to-r from-surface-900/80 via-surface-900/40 to-surface-950 p-6 shadow-xl relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-brand-600/10 rounded-full blur-3xl -z-10" />
+      <div className="rounded-xl border border-surface-800 bg-surface-900/70 p-5 sm:p-6 shadow-sm">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span className="text-xs font-mono uppercase tracking-wider text-brand-400 bg-brand-500/10 px-2.5 py-0.5 rounded border border-brand-500/20">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2 mb-1.5">
+              <span className="text-xs font-mono uppercase tracking-wider text-brand-300 bg-brand-500/10 px-2.5 py-0.5 rounded border border-brand-500/25">
                 Source review workspace
               </span>
               <span className="text-xs text-surface-400 font-mono">v0.1.0</span>
             </div>
-            <h1 className="text-2xl font-bold text-white tracking-tight">
+            <h1 className="text-xl sm:text-2xl font-semibold text-white tracking-tight">
               BHIV Builder Agent Sandbox
             </h1>
-            <p className="text-surface-400 text-xs sm:text-sm mt-1 max-w-2xl leading-relaxed">
+            <p className="text-surface-400 text-sm mt-1.5 max-w-2xl leading-relaxed">
               Generate bounded source proposals, inspect changes, and record human approval with
               persistent review evidence. Code execution is unavailable in this release.
             </p>
           </div>
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
             <Link to="/projects/new">
               <Button variant="primary" icon={<Plus className="w-4 h-4" />}>
                 New Project
@@ -83,7 +82,7 @@ export const DashboardPage: React.FC = () => {
           subtitle="FastAPI Runtime"
           icon={<Server className="w-4 h-4 text-brand-400" />}
           footer={
-            <div className="flex items-center justify-between font-mono text-[11px]">
+            <div className="flex items-center justify-between font-mono text-xs">
               <span className="text-surface-500">Endpoint:</span>
               <span className="text-surface-400 truncate max-w-[180px]">/api/v1/health</span>
             </div>

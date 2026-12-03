@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { NavLink } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import {
@@ -15,6 +15,7 @@ import {
   ChevronRight,
   ShieldCheck,
   ClipboardList,
+  X,
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -38,6 +39,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onCloseMobile,
 }) => {
   const { user } = useAuth();
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCloseMobile();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileOpen, onCloseMobile]);
   const navItems: NavItem[] = [
     { name: 'Task Workspace', to: '/tasks', icon: <ClipboardList className="w-4 h-4 shrink-0" /> },
     { name: 'Dashboard', to: '/', icon: <LayoutDashboard className="w-4 h-4 shrink-0" /> },
@@ -80,18 +89,28 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 B
               </div>
               <div className="flex flex-col">
-                <span className="font-bold text-sm tracking-tight text-white leading-none">
+                <span className="font-semibold text-sm tracking-tight text-white leading-none">
                   BHIV BUILDER
                 </span>
-                <span className="text-[10px] font-mono text-brand-400 mt-0.5">AGENT SANDBOX</span>
+                <span className="text-xs font-mono text-brand-400 mt-1">AGENT SANDBOX</span>
               </div>
             </div>
           ) : (
-            <div className="w-7 h-7 mx-auto rounded-lg bg-brand-600 flex items-center justify-center text-white font-bold text-xs shadow-md">
+            <div className="w-7 h-7 mx-auto rounded-lg bg-brand-600 flex items-center justify-center text-white font-bold text-xs shadow-sm">
               B
             </div>
           )}
           <button
+            type="button"
+            onClick={onCloseMobile}
+            className="lg:hidden p-2 rounded-lg hover:bg-surface-800 text-surface-400 hover:text-white transition-colors"
+            aria-label="Close navigation menu"
+            title="Close menu"
+          >
+            <X className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
             onClick={onToggleCollapse}
             className="hidden lg:flex p-1.5 rounded-md hover:bg-surface-800 text-surface-400 hover:text-white transition-colors"
             title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
@@ -112,11 +131,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 to={item.to}
                 onClick={onCloseMobile}
                 className={({ isActive }) => `
-                flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-all group
+                flex items-center gap-3 px-3 py-2.5 min-h-[42px] rounded-lg text-sm font-medium transition-colors group
                 ${
                   isActive
                     ? 'bg-brand-600/15 text-brand-300 border border-brand-500/30'
-                    : 'text-surface-400 hover:text-surface-200 hover:bg-surface-900 border border-transparent'
+                    : 'text-surface-400 hover:text-surface-100 hover:bg-surface-900 border border-transparent'
                 }
                 ${collapsed ? 'justify-center px-2' : ''}
               `}
@@ -134,10 +153,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <div className="flex items-center gap-2.5 text-xs">
               <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
               <div className="overflow-hidden">
-                <p className="font-mono text-[11px] text-surface-300 font-medium truncate">
+                <p className="font-mono text-xs text-surface-300 font-medium truncate">
                   Sandbox Guard
                 </p>
-                <p className="text-[10px] text-surface-500 truncate">Approval Enforced</p>
+                <p className="text-xs text-surface-400 truncate">Approval Enforced</p>
               </div>
             </div>
           ) : (

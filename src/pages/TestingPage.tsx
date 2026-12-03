@@ -71,23 +71,23 @@ export const TestingPage: React.FC = () => {
     <div className="space-y-6 max-w-7xl mx-auto">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-bold text-white tracking-tight flex items-center gap-2">
-            <CheckSquare className="w-5 h-5 text-brand-400" />
+        <div className="min-w-0">
+          <h1 className="text-xl sm:text-2xl font-semibold text-white tracking-tight flex items-center gap-2.5">
+            <CheckSquare className="w-5 h-5 text-brand-400 shrink-0" />
             Test Suite & Verification
           </h1>
-          <p className="text-xs text-surface-400 mt-1">
+          <p className="text-sm text-surface-400 mt-1">
             Inspect previously recorded test results. Running generated code is unavailable in this
             release.
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
           {projects.length > 0 && (
             <select
               value={activeProject?.id || ''}
               onChange={(e) => setActiveProjectId(e.target.value)}
-              className="bg-surface-900 border border-surface-800 rounded-lg px-3 py-1.5 text-xs text-surface-200 focus:outline-none focus:border-brand-500 font-mono"
+              className="min-h-[40px] bg-surface-950 border border-surface-700 rounded-lg px-3 py-2 text-sm text-surface-200 focus:outline-none focus:ring-2 focus:ring-brand-400/70 font-mono"
             >
               {projects.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -150,13 +150,45 @@ export const TestingPage: React.FC = () => {
         ) : testResults.length === 0 ? (
           <div className="py-8 text-center font-mono text-xs text-surface-400 space-y-2">
             <p>No test runs recorded for project '{activeProject.name}' in the database yet.</p>
-            <p className="text-[11px] text-surface-500">
+            <p className="text-xs text-surface-400">
               No generated application tests have been run by this release.
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs font-mono">
+          <>
+            <div className="md:hidden space-y-3">
+              {testResults.map((item) => {
+                const isPassed = item.failed_count === 0;
+                return (
+                  <div
+                    key={item.id}
+                    className="rounded-lg border border-surface-800 bg-surface-950/60 p-3.5 space-y-2 font-mono text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-white font-medium break-words">{item.test_suite}</span>
+                      {isPassed ? (
+                        <span className="inline-flex items-center gap-1 text-emerald-400 font-semibold shrink-0">
+                          <CheckCircle2 className="w-3.5 h-3.5" /> PASSED
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-rose-400 font-semibold shrink-0">
+                          <XCircle className="w-3.5 h-3.5" /> FAILED
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-surface-400">
+                      <span>
+                        Passed: <strong className="text-emerald-400">{item.passed_count}</strong> ·
+                        Failed: <strong className="text-rose-400">{item.failed_count}</strong>
+                      </span>
+                      <span>{item.duration_seconds.toFixed(2)}s</span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left text-xs font-mono">
               <thead>
                 <tr className="border-b border-surface-800 text-surface-400">
                   <th className="py-2.5 px-3">Status</th>
@@ -193,7 +225,8 @@ export const TestingPage: React.FC = () => {
                 })}
               </tbody>
             </table>
-          </div>
+            </div>
+          </>
         )}
       </Card>
     </div>

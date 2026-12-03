@@ -53,16 +53,16 @@ export const ProjectsPage: React.FC = () => {
     <div className="space-y-6 max-w-7xl mx-auto">
       {/* Header bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-bold text-white tracking-tight flex items-center gap-2">
-            <FolderGit2 className="w-5 h-5 text-brand-400" />
+        <div className="min-w-0">
+          <h1 className="text-xl sm:text-2xl font-semibold text-white tracking-tight flex items-center gap-2.5">
+            <FolderGit2 className="w-5 h-5 text-brand-400 shrink-0" />
             Software Projects
           </h1>
-          <p className="text-xs text-surface-400 mt-1">
+          <p className="text-sm text-surface-400 mt-1">
             Manage your agent-generated software projects and workspaces.
           </p>
         </div>
-        <Link to="/projects/new">
+        <Link to="/projects/new" className="shrink-0">
           <Button variant="primary" icon={<Plus className="w-4 h-4" />}>
             Create New Project
           </Button>
@@ -71,13 +71,13 @@ export const ProjectsPage: React.FC = () => {
 
       {/* Filter and Search Bar */}
       {(error || actionError) && (
-        <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300 flex items-center gap-2">
+        <div role="alert" className="p-3.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-sm text-rose-200 flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
           <span>{actionError || error}</span>
         </div>
       )}
 
-      <div className="flex flex-col sm:flex-row items-center gap-3">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
         <div className="relative flex-1 w-full">
           <Search className="w-4 h-4 text-surface-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
@@ -85,7 +85,7 @@ export const ProjectsPage: React.FC = () => {
             placeholder="Search projects by name or description..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-surface-900 border border-surface-800 rounded-lg pl-9 pr-4 py-2 text-xs text-surface-100 placeholder-surface-500 focus:outline-none focus:border-brand-500 transition-colors"
+            className="w-full min-h-[40px] bg-surface-950 border border-surface-700 rounded-lg pl-9 pr-4 py-2 text-sm text-surface-100 placeholder-surface-500 focus:outline-none focus:ring-2 focus:ring-brand-400/70 transition-colors"
           />
         </div>
         <div className="flex items-center gap-2 w-full sm:w-auto">
@@ -93,7 +93,7 @@ export const ProjectsPage: React.FC = () => {
           <select
             value={selectedLanguage}
             onChange={(e) => setSelectedLanguage(e.target.value)}
-            className="bg-surface-900 border border-surface-800 rounded-lg px-3 py-2 text-xs text-surface-200 focus:outline-none focus:border-brand-500"
+            className="w-full sm:w-auto min-h-[40px] bg-surface-950 border border-surface-700 rounded-lg px-3 py-2 text-sm text-surface-200 focus:outline-none focus:ring-2 focus:ring-brand-400/70"
           >
             <option value="all">All Languages</option>
             <option value="python">Python</option>

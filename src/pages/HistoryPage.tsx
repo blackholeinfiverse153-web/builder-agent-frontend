@@ -70,22 +70,22 @@ export const HistoryPage: React.FC = () => {
     <div className="space-y-6 max-w-7xl mx-auto">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-bold text-white tracking-tight flex items-center gap-2">
-            <History className="w-5 h-5 text-brand-400" />
+        <div className="min-w-0">
+          <h1 className="text-xl sm:text-2xl font-semibold text-white tracking-tight flex items-center gap-2.5">
+            <History className="w-5 h-5 text-brand-400 shrink-0" />
             Activity & Generation History
           </h1>
-          <p className="text-xs text-surface-400 mt-1">
+          <p className="text-sm text-surface-400 mt-1">
             Chronological audit log of all project generation jobs, prompts, and file modifications in SQLite.
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
           {projects.length > 0 && (
             <select
               value={activeProject?.id || ''}
               onChange={(e) => setActiveProjectId(e.target.value)}
-              className="bg-surface-900 border border-surface-800 rounded-lg px-3 py-1.5 text-xs text-surface-200 focus:outline-none focus:border-brand-500 font-mono"
+              className="min-h-[40px] bg-surface-950 border border-surface-700 rounded-lg px-3 py-2 text-sm text-surface-200 focus:outline-none focus:ring-2 focus:ring-brand-400/70 font-mono"
             >
               {projects.map((p) => (
                 <option key={p.id} value={p.id}>

@@ -45,18 +45,20 @@ export function TasksPage() {
   return (
     <div className="max-w-6xl mx-auto space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="text-sm font-medium text-brand-300 mb-2">FOUNDATION WORKSPACE</p>
-          <h1 className="text-3xl font-semibold tracking-tight text-white">
+        <div className="min-w-0">
+          <p className="text-xs font-mono uppercase tracking-wider text-brand-400 mb-1.5">
+            FOUNDATION WORKSPACE
+          </p>
+          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-white">
             Make the work reviewable.
           </h1>
-          <p className="text-base text-surface-400 mt-3 max-w-2xl">
+          <p className="text-sm sm:text-base text-surface-400 mt-2 max-w-2xl">
             Bring a task, establish its context, and shape a plan you can review, save and hand
             over.
           </p>
         </div>
         {user?.role !== 'candidate' && (
-          <Link to="/tasks/new">
+          <Link to="/tasks/new" className="shrink-0">
             <Button size="lg" icon={<Plus className="w-4 h-4" />}>
               New task
             </Button>
@@ -136,7 +138,7 @@ export function TasksPage() {
             <Link
               key={task.id}
               to={`/tasks/${task.id}`}
-              className="rounded-xl border border-surface-800 bg-surface-900/50 p-5 hover:border-brand-500 focus-visible:outline focus-visible:outline-brand-400 transition-colors"
+              className="rounded-xl border border-surface-800 bg-surface-900/60 p-4 sm:p-5 shadow-sm hover:border-brand-500/70 hover:bg-surface-900/80 focus-visible:outline focus-visible:outline-brand-400 transition-colors min-w-0"
             >
               <div className="flex flex-wrap gap-2 text-sm mb-4">
                 <span className="rounded-md px-2 py-1 bg-surface-800 text-surface-200">

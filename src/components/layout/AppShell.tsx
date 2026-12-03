@@ -43,7 +43,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   };
 
   return (
-    <div className="min-h-screen bg-surface-950 text-slate-100 flex flex-col font-sans antialiased selection:bg-brand-500 selection:text-white">
+    <div className="min-h-screen bg-surface-950 text-slate-100 flex flex-col font-sans antialiased overflow-x-hidden selection:bg-brand-500 selection:text-white">
       <Sidebar
         collapsed={collapsed}
         onToggleCollapse={() => setCollapsed(!collapsed)}
@@ -65,7 +65,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
           onOpenMobileSidebar={() => setMobileOpen(true)}
         />
 
-        <main className="flex-1 min-w-0 p-4 lg:p-6 overflow-y-auto">{children || <Outlet />}</main>
+        <main className="flex-1 min-w-0 p-4 sm:p-5 lg:p-6 overflow-y-auto">{children || <Outlet />}</main>
       </div>
     </div>
   );
