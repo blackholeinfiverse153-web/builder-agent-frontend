@@ -1,0 +1,13 @@
+[
+  {
+    "check": "recovery",
+    "started": "2026-12-03T07:52:47.840124+00:00",
+    "exit_code": 0,
+    "finished": "2026-12-03T07:53:24.776239+00:00",
+    "command": [
+      "node",
+      "tests/browser_smoke.mjs",
+      "--schema-recovery"
+    ]
+  }
+]

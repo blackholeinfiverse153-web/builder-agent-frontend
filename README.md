@@ -28,6 +28,8 @@ npm run preview
 
 ## Recovery behavior
 
+- Settings checks `/ready` independently of `/health` and reports a required database upgrade even when the API responds normally. The database is managed by FastAPI, never by the browser; see the paired backend's `docs/DATABASE.md` for SQLite/PostgreSQL setup.
+- Request deadlines cover both headers and response bodies, including evidence exports. Invalid successful JSON responses remain uncertain failures; guidance retries retain their original request key. Export authentication failures update the current login state, while a late 401 from an older session cannot clear a newer token.
 - Pending proposals and running-job status reconnect from persisted backend state on reload.
 - Uncertain submissions retain a request key in browser session storage; retrying the same instruction/project checks the same job. A known terminal response ends that attempt. New instructions create a new key. Disabled storage falls back to memory and cannot survive a full reload.
 - A 409 on approval means the proposal cannot be applied to the current project state. Reload and, for a changed revision, reject/regenerate it.

@@ -152,67 +152,94 @@ interface RequestOptions extends RequestInit {
 }
 
 export async function apiRequest<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
+  return requestBody<T>(endpoint, options, 'json');
+}
+
+export async function apiBlobRequest(
+  endpoint: string,
+  options: RequestOptions = {},
+): Promise<Blob> {
+  return requestBody<Blob>(endpoint, options, 'blob');
+}
+
+async function requestBody<T>(
+  endpoint: string,
+  options: RequestOptions,
+  bodyType: 'json' | 'blob',
+): Promise<T> {
   const baseUrl = getApiBaseUrl();
   const url = `${baseUrl}${endpoint}`;
 
   const headers = new Headers(options.headers || {});
   headers.set('Accept', 'application/json');
 
-  if (!options.skipAuth) {
-    const token = getAuthToken();
-    if (token) {
-      headers.set('Authorization', `Bearer ${token}`);
-    }
+  const token = options.skipAuth ? null : getAuthToken();
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`);
   }
 
   if (options.body && typeof options.body === 'string' && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
 
-  let response: Response;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), options.timeoutMs ?? 15000);
   const cancel = () => controller.abort();
   if (options.signal?.aborted) controller.abort();
   options.signal?.addEventListener('abort', cancel, { once: true });
   try {
-    response = await fetch(url, { ...options, headers, signal: controller.signal });
-  } catch (err: any) {
+    const response = await fetch(url, { ...options, headers, signal: controller.signal });
+    // An old request must not sign out a user who has since signed in again.
+    if (
+      response.status === 401 &&
+      !options.skipAuth &&
+      token === getAuthToken() &&
+      baseUrl === getApiBaseUrl()
+    ) {
+      clearAuthToken();
+      unauthorizedHandler?.();
+    }
+
+    if (response.status === 204) return undefined as T;
+
+    if (!response.ok) {
+      let data: unknown = null;
+      try {
+        data = await response.json();
+      } catch {
+        // Keep the known HTTP failure, even when a proxy returns HTML or the
+        // error body stalls. A 5xx remains uncertain to idempotent callers.
+      }
+      throw new ApiError(
+        response.status,
+        formatHttpErrorMessage(response.status, response.statusText, data),
+        data,
+      );
+    }
+
+    try {
+      return (bodyType === 'blob' ? await response.blob() : await response.json()) as T;
+    } catch (error) {
+      if (controller.signal.aborted) throw error;
+      throw new ApiError(
+        0,
+        'The server response was incomplete or invalid. The outcome may still be pending; reload before retrying.',
+      );
+    }
+  } catch (err: unknown) {
+    if (err instanceof ApiError) throw err;
     throw new ApiError(
       0,
       controller.signal.aborted
-        ? 'Request timed out. Its outcome may still be pending; reload or retry the same instruction to check it.'
+        ? options.signal?.aborted
+          ? 'Request cancelled. Its outcome may still be pending; reload to check it.'
+          : 'Request timed out. Its outcome may still be pending; reload or retry the same instruction to check it.'
         : 'Network failure. Its outcome may still be pending; reload or retry the same instruction to check it.',
     );
   } finally {
     clearTimeout(timeout);
     options.signal?.removeEventListener('abort', cancel);
   }
-
-  if (response.status === 401 && !options.skipAuth) {
-    clearAuthToken();
-    if (unauthorizedHandler) {
-      unauthorizedHandler();
-    }
-  }
-
-  if (response.status === 204) {
-    return undefined as unknown as T;
-  }
-
-  let responseData: any;
-  try {
-    responseData = await response.json();
-  } catch {
-    responseData = null;
-  }
-
-  if (!response.ok) {
-    const errorMsg = formatHttpErrorMessage(response.status, response.statusText, responseData);
-    throw new ApiError(response.status, errorMsg, responseData);
-  }
-
-  return responseData as T;
 }
 
 // -------------------------------------------------------------
@@ -367,4 +394,12 @@ export const historyApi = {
 
 export async function fetchHealth(): Promise<HealthData> {
   return apiRequest<HealthData>('/health', { skipAuth: true });
+}
+
+export async function fetchReadiness(): Promise<{
+  status: string;
+  database: boolean;
+  code: string;
+}> {
+  return apiRequest('/ready', { skipAuth: true });
 }

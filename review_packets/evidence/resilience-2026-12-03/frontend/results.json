@@ -1,0 +1,29 @@
+[
+  {
+    "check": "unit",
+    "started": "2026-12-03T07:50:36.704054+00:00",
+    "exit_code": 0,
+    "finished": "2026-12-03T07:50:40.448305+00:00",
+    "command": [
+      "cmd.exe",
+      "/d",
+      "/c",
+      "npm.cmd",
+      "test"
+    ]
+  },
+  {
+    "check": "build",
+    "started": "2026-12-03T07:50:40.448305+00:00",
+    "exit_code": 0,
+    "finished": "2026-12-03T07:50:51.771732+00:00",
+    "command": [
+      "cmd.exe",
+      "/d",
+      "/c",
+      "npm.cmd",
+      "run",
+      "build"
+    ]
+  }
+]

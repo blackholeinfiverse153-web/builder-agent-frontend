@@ -229,6 +229,39 @@ try {
   token = await page.evaluate(() => sessionStorage.getItem('bhiv_auth_token'));
   assert.ok(token);
   results.push('browser registration and authenticated session');
+  await page.goto(uiBase + '/#/settings');
+  await waitText('Database ready');
+  results.push('settings confirms readiness against the migrated database');
+  await page.setRequestInterception(true);
+  const unavailableDatabase = (request) => {
+    if (request.url() === apiBase + '/ready') {
+      request.respond({
+        status: 503,
+        contentType: 'application/json',
+        headers: { 'Access-Control-Allow-Origin': uiBase },
+        body: JSON.stringify({
+          status: 'not_ready',
+          database: false,
+          code: 'database_upgrade_required',
+        }),
+      });
+    } else request.continue();
+  };
+  page.on('request', unavailableDatabase);
+  await click('Save & Test');
+  await waitText('Database upgrade required. Contact the service administrator.');
+  await waitText('The API is reachable, but the database is not ready.');
+  results.push(
+    'settings reports an upgrade-required readiness fixture despite healthy API liveness',
+  );
+  page.off('request', unavailableDatabase);
+  await page.setRequestInterception(false);
+  await click('Save & Test');
+  await waitText('Database ready');
+  await waitText('Connected successfully');
+  results.push('settings rechecks the real database after the readiness fixture is removed');
+  await page.goto(uiBase + '/#/projects');
+  await waitText('New Project');
   if (schemaRecovery) {
     await page.screenshot({
       path: path.join(evidenceDir, 'registration-recovered.png'),

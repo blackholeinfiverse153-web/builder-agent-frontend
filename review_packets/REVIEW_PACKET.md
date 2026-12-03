@@ -1,3 +1,21 @@
+# Database readiness and HTTP resilience — 2026-12-03
+
+Base: verified merged frontend `9136040`; paired backend base `2bd8465`. Branch: `feat/database-and-client-resilience`. Ordinary pushes are authorized. New fetches failed to GitHub:443; this packet does not claim remote delivery or hosted CI success. The stack remains React 18, TypeScript, Vite and Tailwind CSS; no Next.js migration was introduced.
+
+`src/services/api.ts` now keeps request deadlines active while reading response bodies. A malformed 200 response is an uncertain error, preserving guidance retry identity. A late 401 only invalidates the session used by that request. `src/services/tasks.ts` uses the shared bounded/authenticated request for evidence exports. Settings checks database readiness separately from API liveness, reports upgrade/unavailable states and rechecks recovery. Existing source review and both task drafts remain intact.
+
+| Evidence | Observed result |
+| --- | --- |
+| [Unit tests](evidence/resilience-2026-12-03/frontend/unit.log) | **52 passed**, including a real loopback HTTP server that sends headers and stalls the body, malformed proxy responses, cancellation, exports and a late unauthorized response. |
+| [Build](evidence/resilience-2026-12-03/frontend/build.log), [commands](evidence/resilience-2026-12-03/frontend/results.json) | TypeScript and Vite production build passed. Existing deferred CodeMirror chunk warning remains. |
+| [Browser workflows](evidence/resilience-2026-12-03/browser/browser-results.json) | **35 passed**, real HTTP and temporary migrated SQLite; AI providers are offline doubles. The Settings upgrade-required response is explicitly intercepted for a display check. |
+| [Recovery workflows](evidence/resilience-2026-12-03/recovery/browser-results.json) | **36 passed**, including a real disposable SQLite backup/migration and registration recovery. |
+| [Source fingerprints](evidence/resilience-2026-12-03/source-manifest.json) | LF-normalized source manifest, verified against the final commit when delivery was recorded. |
+
+Backend checks: 217 passed, 9 PostgreSQL runtime checks skipped; lint passed. The optional PostgreSQL driver/configuration and CI job are implemented, but local PostgreSQL runtime and hosted CI are unverified. Shared Python dependency conflicts remain; see [environment](evidence/resilience-2026-12-03/environment.json) and [pip check](evidence/resilience-2026-12-03/pip-check.log). The paired backend's `docs/DATABASE.md` contains the database decision and operating guide. No user data, live AI configuration, hosted deployment or human acceptance was changed or claimed.
+
+---
+
 # Post-push audit and corrections — 2026-12-02
 
 Base: frontend `aef3023ef1b8fa9d1247dc1756a594c7e49af057`, paired with backend `88b89c3cc97cf4debc30632a432c78c1d33c7e6d`. Local reflogs show the user's successful feature-branch pushes at 16:29 +04:00. Fresh GitHub fetch and public commit-page access failed; remote CI/review/merge remain unverified. The follow-up is committed locally for the user's ordinary push on the same branch.

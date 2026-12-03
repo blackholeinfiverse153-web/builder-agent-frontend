@@ -1,4 +1,4 @@
-import { apiRequest, ApiError, getApiBaseUrl, getAuthToken, clearAuthToken } from './api';
+import { apiRequest, apiBlobRequest, ApiError } from './api';
 import type {
   BuilderTask,
   GuidanceAttempt,
@@ -125,16 +125,9 @@ export const tasksApi = {
       }),
     ),
   async download(id: string, format: 'json' | 'markdown') {
-    const response = await fetch(`${getApiBaseUrl()}${path(id)}/export?format=${format}`, {
-      headers: { Authorization: `Bearer ${getAuthToken() || ''}` },
-      signal: AbortSignal.timeout(20000),
+    const blob = await apiBlobRequest(`${path(id)}/export?format=${format}`, {
+      timeoutMs: 20000,
     });
-    if (response.status === 401) clearAuthToken();
-    if (!response.ok) {
-      const body = await response.json().catch(() => null);
-      throw new Error(body?.detail || 'Export failed. Reload and try again.');
-    }
-    const blob = await response.blob();
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = url;

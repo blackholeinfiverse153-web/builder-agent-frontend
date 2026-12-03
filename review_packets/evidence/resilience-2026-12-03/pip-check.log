@@ -1,0 +1,25 @@
+black 26.5.1 has requirement pathspec>=1.0.0, but you have pathspec 0.12.1.
+google-ai-generativelanguage 0.6.15 has requirement protobuf!=4.21.0,!=4.21.1,!=4.21.2,!=4.21.3,!=4.21.4,!=4.21.5,<6.0.0dev,>=3.20.2, but you have protobuf 6.33.6.
+google-genai 1.57.0 has requirement google-auth[requests]<3.0.0,>=2.46.0, but you have google-auth 2.41.1.
+google-genai 1.57.0 has requirement httpx<1.0.0,>=0.28.1, but you have httpx 0.27.2.
+grpcio-status 1.71.2 has requirement protobuf<6.0dev,>=5.26.1, but you have protobuf 6.33.6.
+grpcio-tools 1.62.3 has requirement protobuf<5.0dev,>=4.21.6, but you have protobuf 6.33.6.
+gruut 2.2.3 has requirement networkx<3.0.0,>=2.5.0, but you have networkx 3.6.1.
+kubernetes 34.1.0 has requirement urllib3<2.4.0,>=1.24.2, but you have urllib3 2.6.3.
+langchain 0.3.13 has requirement langchain-core<0.4.0,>=0.3.26, but you have langchain-core 1.5.1.
+langchain 0.3.13 has requirement langsmith<0.3,>=0.1.17, but you have langsmith 0.10.10.
+langchain-google-genai 2.0.7 has requirement langchain-core<0.4,>=0.3.15, but you have langchain-core 1.5.1.
+langchain-groq 0.2.2 has requirement langchain-core<0.4.0,>=0.3.27, but you have langchain-core 1.5.1.
+langchain-text-splitters 0.3.4 has requirement langchain-core<0.4.0,>=0.3.26, but you have langchain-core 1.5.1.
+langgraph-checkpoint-postgres 2.0.25 has requirement langgraph-checkpoint<3.0.0,>=2.1.2, but you have langgraph-checkpoint 4.1.1.
+mlflow 3.6.0 has requirement cryptography<47,>=43.0.0, but you have cryptography 49.0.0.
+mlflow-skinny 3.6.0 has requirement packaging<26, but you have packaging 26.2.
+mlflow-tracing 3.6.0 has requirement packaging<26, but you have packaging 26.2.
+ortools 9.15.6755 has requirement numpy>=2.0.2, but you have numpy 1.26.4.
+shap 0.51.0 has requirement numpy>=2, but you have numpy 1.26.4.
+sparsediffpy 0.3.0 has requirement numpy>=2.0.0, but you have numpy 1.26.4.
+statsforecast 2.0.3 has requirement llvmlite<0.43.0,>=0.41.0; sys_platform == "win32" and python_version >= "3.10" and python_version < "3.12", but you have llvmlite 0.49.0.
+statsforecast 2.0.3 has requirement numba<0.60.0,>=0.58.0; sys_platform == "win32" and python_version >= "3.10" and python_version < "3.12", but you have numba 0.67.0.
+tensorflow-intel 2.15.0 has requirement protobuf!=4.21.0,!=4.21.1,!=4.21.2,!=4.21.3,!=4.21.4,!=4.21.5,<5.0.0dev,>=3.20.3, but you have protobuf 6.33.6.
+torchaudio 2.10.0+cpu has requirement torch==2.10.0, but you have torch 2.5.1.
+tts 0.22.0 has requirement pandas<2.0,>=1.4, but you have pandas 2.2.3.
