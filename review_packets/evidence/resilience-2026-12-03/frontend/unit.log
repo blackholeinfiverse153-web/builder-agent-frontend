@@ -1,0 +1,18 @@
+
+> builder-agent-frontend@0.1.0 test
+> vitest run
+
+
+ RUN  v2.1.9 C:/Users/acer/Downloads/Agent Sandbox/upstream-frontend
+
+ ✓ src/App.test.ts (15 tests) 11ms
+ ✓ src/reviewIntegrity.test.tsx (8 tests) 32ms
+ ✓ src/taskWorkspace.test.tsx (6 tests) 37ms
+ ✓ src/apiResilience.test.ts (8 tests) 510ms
+   ✓ HTTP response resilience > times out a real streamed body after receiving headers 425ms
+ ✓ src/aiWorkflow.test.tsx (15 tests) 36ms
+
+ Test Files  5 passed (5)
+      Tests  52 passed (52)
+   Start at  11:50:37
+   Duration  2.39s (transform 869ms, setup 0ms, collect 2.16s, tests 626ms, environment 2ms, prepare 4.26s)

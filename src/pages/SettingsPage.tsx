@@ -1,10 +1,10 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Settings, Server, Cpu, Shield, Save } from 'lucide-react';
 import { Card } from '../components/common/Card';
 import { Button } from '../components/common/Button';
 import { Badge } from '../components/common/Badge';
 import { useHealth } from '../hooks/useHealth';
-import { getApiBaseUrl, setApiBaseUrl } from '../services/api';
+import { ApiError, fetchReadiness, getApiBaseUrl, setApiBaseUrl } from '../services/api';
 import { getAiProviderStatus, getApprovalPolicyStatus } from '../utils/aiWorkflow';
 
 export const SettingsPage: React.FC = () => {
@@ -12,6 +12,31 @@ export const SettingsPage: React.FC = () => {
   const [apiUrl, setApiUrl] = useState(getApiBaseUrl());
   const [testingConnection, setTestingConnection] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
+  const [databaseState, setDatabaseState] = useState('Checking database...');
+  const readinessRequest = useRef(0);
+  const checkDatabase = useCallback(async () => {
+    const request = ++readinessRequest.current;
+    setDatabaseState('Checking database...');
+    let message: string;
+    try {
+      const data = await fetchReadiness();
+      message =
+        data.database && data.status === 'ready' ? 'Database ready' : 'Database unavailable';
+    } catch (error) {
+      message =
+        error instanceof ApiError && error.data?.code === 'database_upgrade_required'
+          ? 'Database upgrade required. Contact the service administrator.'
+          : 'Database unavailable. Retry after the service recovers.';
+    }
+    if (request === readinessRequest.current) setDatabaseState(message);
+    return message === 'Database ready';
+  }, []);
+  useEffect(() => {
+    void checkDatabase();
+    return () => {
+      readinessRequest.current += 1;
+    };
+  }, [checkDatabase]);
   const aiStatus = getAiProviderStatus(health, healthLoading, healthError);
   const approvalStatus = getApprovalPolicyStatus(health, healthLoading, healthError);
 
@@ -26,10 +51,10 @@ export const SettingsPage: React.FC = () => {
     setTestingConnection(true);
     setTestResult(null);
 
-    const result = await refetch();
+    const [result, databaseReady] = await Promise.all([refetch(), checkDatabase()]);
     setTestingConnection(false);
 
-    if (result.ok && result.data) {
+    if (result.ok && result.data && databaseReady) {
       setTestResult({
         ok: true,
         message: `Connected successfully to ${result.data.environment} v${result.data.version}.`,
@@ -37,7 +62,7 @@ export const SettingsPage: React.FC = () => {
     } else {
       setTestResult({
         ok: false,
-        message: result.error || 'Failed to connect to API endpoint.',
+        message: result.error || 'The API is reachable, but the database is not ready.',
       });
     }
   };
@@ -51,7 +76,7 @@ export const SettingsPage: React.FC = () => {
           Platform Settings
         </h1>
         <p className="text-xs text-surface-400 mt-1">
-          Configure backend API endpoints, AI provider credentials, and sandbox policies.
+          Test the API connection and check database, AI provider, and approval status.
         </p>
       </div>
 
@@ -109,6 +134,14 @@ export const SettingsPage: React.FC = () => {
             {healthError && (
               <div className="text-[11px] text-rose-400 pt-1 break-all">Error: {healthError}</div>
             )}
+            <div
+              role="status"
+              aria-live="polite"
+              data-testid="database-readiness"
+              className="pt-1 text-surface-300"
+            >
+              {databaseState}
+            </div>
             <div className="flex justify-between">
               <span className="text-surface-500">Python Version:</span>
               <span className="text-surface-300">{health?.python_version || 'Unknown'}</span>

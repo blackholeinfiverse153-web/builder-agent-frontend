@@ -1,0 +1,13 @@
+# Coding workflow review packet - 5 December 2026
+
+The final source-language display is included in the successful 56-test/build run. The backend's final language/recovery changes also passed 34 focused checks, overlapping its 264-test regression below.
+
+The `feat/governed-coding-runtime` branch adds the full local Coding Runtime journey alongside the existing task/source workspaces. React/TypeScript/Vite/Tailwind are preserved. The new route uses only the paired backend's implemented `/api/v1/coding` contract: assignment/model/repository/reviewer selection, structured plan and source diff, exact approval, execution status/raw results, cancellation, revision, distinct review, evidence and feedback exports. Provider secrets remain server-side. Native model, SumScript and external BHIV states remain visibly pending/blocked.
+
+**56 unit tests passed; TypeScript/Vite build passed.** New tests cover uncertain request key/body replay, account/API scoping, escaped proposal/source rendering and exact revision/digest approval. The existing large CodeMirror chunk warning remains. Node syntax checks passed for the expanded browser harness.
+
+**New browser verification is blocked**, not passed. The harness started a real temporary migrated API, but installed Chromium/Chrome startup timed out; a diagnostic reported GPU process OS access errors and fatal GPU startup failure. No new UI screenshot is claimed. The new cases cover success/failure, distinct review, revision, cancellation, inert rendering and 390px layout when Chromium can run. They use real HTTP/Git/workspace writes and labelled model/runner doubles, never actual generated-code execution.
+
+The paired backend passed **264 offline regression tests / 12 infrastructure skips**. Its actual Docker preflight was blocked, new live coding-plan request failed, clean dependency installation failed, and hosted CI/real PostgreSQL remain unverified. Harsha's actual toolchain, BHIV interfaces/native UniGuru model-control evidence, independent PARIKSHAK validation, authorised human acceptance and canonical approvals are outstanding. Do not call this complete end-to-end delivery or sovereignty/RL acceptance.
+
+Read [workflow/setup](../docs/CODING_WORKFLOW.md) and [recorded verification](evidence/coding-2026-12-05/verification.json). The backend's `docs/CODING_INTEGRATION_CONTRACT.md`, `CODING_RUNTIME.md` and `CODING_ACCEPTANCE.md` provide research tradeoffs, API/runtime operation, full requirement mapping and the handoff gates. Apply its additive migration before using this UI. No push or deployment was performed automatically; the user owns the two branch pushes.

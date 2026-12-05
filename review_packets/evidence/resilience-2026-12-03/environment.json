@@ -1,0 +1,19 @@
+{
+  "recorded_at": "2026-12-03T07:56:21.094021+00:00",
+  "python": "3.11.9",
+  "packages": {
+    "fastapi": "0.141.1",
+    "pydantic": "2.13.4",
+    "sqlalchemy": "2.0.35",
+    "alembic": "1.13.3",
+    "httpx": "0.27.2",
+    "google-genai": "1.57.0",
+    "google-auth": "2.41.1",
+    "psycopg": "3.3.4"
+  },
+  "postgres_runtime": "unverified: Docker access denied; PostgreSQL directory has no server binaries",
+  "provider_tests": "offline doubles",
+  "user_database": "not changed",
+  "git_network": "fetch failed to connect to github.com:443 in both repositories",
+  "pip_check_exit": 1
+}

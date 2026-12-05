@@ -1,0 +1,12 @@
+[
+  {
+    "check": "browser",
+    "started": "2026-12-03T07:51:28.137316+00:00",
+    "exit_code": 0,
+    "finished": "2026-12-03T07:52:00.045686+00:00",
+    "command": [
+      "node",
+      "tests/browser_smoke.mjs"
+    ]
+  }
+]

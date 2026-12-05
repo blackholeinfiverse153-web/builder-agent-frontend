@@ -1,5 +1,9 @@
 # Repository working agreement
 
+- Coding mandate (2026-12-05): add the governed Coding Runtime journey against the actual implemented backend contract, preserving existing pages. User requests local commits and push commands. New isolated development execution requires exact-plan approval and distinct final review; old source-only approval still never executes. Display blocked external/SumScript/native-model integrations honestly. Credentials stay server-side. Backend docs/CODING_INTEGRATION_CONTRACT.md is the proposed joint engineering contract, not a human or canonical approval.
+
+- Latest direction (2026-12-03): strengthen both builds, test, commit and push with ordinary pushes using blackholeinfiverse114; this supersedes earlier user-owned push steps. Preserve full-body request deadlines, uncertain-response idempotency, current-session-only 401 handling and Settings' separate database readiness check. See the newest review packet for actual results and push limits.
+
 - Post-push audit (2026-12-02): local reflogs corroborate the user's foundation pushes. Preserve both task and plan drafts when either form saves, keep the confirmed new revision, and accept server status transitions unless explicitly edited. Browser regressions cover both save orders and reopening completed work. Follow-up delivery remains local commits plus user push commands; remote CI and external acceptance are unverified.
 
 - Current delivery (2026-12-02): implement foundation task planning and mentoring/testing UI alongside the existing workspace, test, commit on `feat/foundation-task-workspace`, and provide push commands. User owns pushing; local build and deployment guide only. Preserve existing histories and capabilities.

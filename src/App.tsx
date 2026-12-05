@@ -35,6 +35,7 @@ const HistoryPage = lazy(() =>
 const SettingsPage = lazy(() =>
   import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })),
 );
+const CodingPage = lazy(() => import('./pages/CodingPage').then((m) => ({ default: m.CodingPage })));
 const TasksPage = lazy(() => import('./pages/TasksPage').then((m) => ({ default: m.TasksPage })));
 const NewTaskPage = lazy(() =>
   import('./pages/TasksPage').then((m) => ({ default: m.NewTaskPage })),
@@ -81,6 +82,7 @@ export default function App() {
                 <Route path="/sandbox" element={<SandboxPage />} />
                 <Route path="/testing" element={<TestingPage />} />
                 <Route path="/history" element={<HistoryPage />} />
+                <Route path="/coding" element={<CodingPage />} />
               </Route>
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
