@@ -40,6 +40,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const { user } = useAuth();
   const navItems: NavItem[] = [
     { name: 'Task Workspace', to: '/tasks', icon: <ClipboardList className="w-4 h-4 shrink-0" /> },
+    { name: 'Coding Runtime', to: '/coding', icon: <Code2 className="w-4 h-4 shrink-0" /> },
     { name: 'Dashboard', to: '/', icon: <LayoutDashboard className="w-4 h-4 shrink-0" /> },
     { name: 'Projects', to: '/projects', icon: <FolderGit2 className="w-4 h-4 shrink-0" /> },
     {

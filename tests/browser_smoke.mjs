@@ -9,6 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer-core';
 import { runFoundationWorkflow } from './foundation_workflow.mjs';
+import { runCodingWorkflow } from './coding_workflow.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const backend = path.resolve(
@@ -99,6 +100,9 @@ try {
     GEMINI_API_KEY: 'offline-test-double',
     PROMPT_RATE_LIMIT_SECONDS: '0',
     REQUIRE_HUMAN_APPROVAL: 'true',
+    BHIV_BROWSER_CODING_BASE: temporary,
+    GROQ_API_KEY: '',
+    OPENROUTER_API_KEY: '',
   };
   const startApi = (legacySchema = false) => {
     serverOutput = '';
@@ -433,6 +437,7 @@ try {
     evidenceDir,
     results,
   });
+  await runCodingWorkflow({page, click, waitText, textVisible, until, uiBase, apiBase, evidenceDir, results});
   assert.deepEqual(errors, []);
   results.push('no browser page errors');
   await fs.writeFile(
@@ -443,6 +448,7 @@ try {
         result: 'passed',
         checks: results,
         provider: 'deterministic offline test double',
+        coding_runner: 'explicit offline test double; no real container execution',
         transport: 'real HTTP',
         database: schemaRecovery
           ? 'temporary legacy SQLite upgraded with a verified backup'

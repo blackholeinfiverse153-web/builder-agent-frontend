@@ -1,0 +1,75 @@
+{
+  "recorded_at": "2026-12-05T16:18:19.272740+00:00",
+  "branch": "feat/governed-coding-runtime",
+  "bases": {
+    "backend": "25cb142c384baf9a376764583c7af2b17413a1cd",
+    "frontend": "87ef2172c325ddc2b05c4aa3a01a992127feaf19"
+  },
+  "backend": {
+    "passed": 264,
+    "skipped": 12,
+    "postgres_skipped": 10,
+    "docker_skipped": 2,
+    "raw_result": "backend-junit.xml",
+    "offline_provider_and_runner_doubles": true
+  },
+  "final_backend_scope": {
+    "passed": 34,
+    "overlaps_full_regression": true,
+    "scope": "runtime/recovery including final language detection and per-language test enforcement",
+    "raw_result": "runtime-final-junit.xml"
+  },
+  "frontend": {
+    "unit_tests_passed": 56,
+    "production_build": "passed",
+    "existing_large_editor_chunk_warning": true
+  },
+  "browser": {
+    "status": "blocked",
+    "ui_checks_completed": 0,
+    "fixture_api_migrated_readiness": "passed",
+    "attempts": [
+      "Installed Chromium headless shell: browser launch timed out",
+      "Installed Chrome: browser launch timed out",
+      "Diagnostic Chrome launch: GPU process access errors and fatal GPU startup failure"
+    ],
+    "screenshots_for_new_ui": "not_captured",
+    "model_and_runner_in_harness": "explicit doubles"
+  },
+  "runtime": {
+    "at": "2026-12-05T09:13:20.970037+00:00",
+    "generated_code_executed": false,
+    "status": "blocked",
+    "code": "runtime_unavailable",
+    "detail": "An authorised Linux Docker daemon is unavailable. No host fallback is permitted."
+  },
+  "new_live_coding_plan": {
+    "status": "blocked",
+    "code": "provider_unavailable",
+    "plan_approved": false,
+    "generated_code_executed": false,
+    "provider_mocked": false,
+    "user_database_used": false
+  },
+  "dependencies": {
+    "shared_pip_check": "failed; existing conflicts include google-genai HTTPX/google-auth requirements",
+    "clean_venv_install": "failed at FastAPI resolution",
+    "unconstrained_fastapi_index_query": "No matching distribution found",
+    "clean_install_verified": false,
+    "note": "The pinned FastAPI release exists on PyPI; package index/candidate retrieval in this environment is unresolved. Pins were preserved."
+  },
+  "hosted_ci": "not_verified",
+  "remote_freshness": "fetch/clone unavailable",
+  "pushed": false,
+  "user_database_migrated_this_task": false,
+  "private_env_modified_this_task": false,
+  "sumscript": "blocked pending Harsha's actual handoff",
+  "native_uniguru": "blocked; actual serving and model-control evidence missing",
+  "bhiv_external_integrations": "pending authorised contracts; no live calls claimed",
+  "independent_validation": "pending PARIKSHAK",
+  "human_acceptance": "pending",
+  "canonical_architecture_approval": "pending BCAES/GC/MDU/TMS",
+  "pmc_closure": "not_performed",
+  "rl_training_or_model_promotion": false,
+  "acceptance": "not_accepted: mandatory actual runtime and independent/platform gates remain unproven"
+}

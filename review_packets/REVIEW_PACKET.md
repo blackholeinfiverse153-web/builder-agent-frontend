@@ -1,3 +1,9 @@
+# Latest delivery: governed Coding Runtime - 2026-12-05
+
+Read [CODING_REVIEW_PACKET.md](CODING_REVIEW_PACKET.md) for the current paired workflow, actual unit/build checks and browser/runtime acceptance blockers. Older entries below are historical and do not establish acceptance of the new coding workflow.
+
+---
+
 # Database readiness and HTTP resilience — 2026-12-03
 
 Base: verified merged frontend `9136040`; paired backend base `2bd8465`. Branch: `feat/database-and-client-resilience`. Ordinary pushes are authorized. New fetches failed to GitHub:443; this packet does not claim remote delivery or hosted CI success. The stack remains React 18, TypeScript, Vite and Tailwind CSS; no Next.js migration was introduced.

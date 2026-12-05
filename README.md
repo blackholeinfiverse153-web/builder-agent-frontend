@@ -1,10 +1,12 @@
 # BHIV Builder Agent Frontend
 
+The new **Coding Runtime** at `/#/coding` adds assignment intake, server model selection, pinned source/diffs, plan approval, isolated test results, distinct review, revisions and feedback exports. Read [the workflow guide](docs/CODING_WORKFLOW.md) and [current coding evidence](review_packets/CODING_REVIEW_PACKET.md). Pair this build with the backend coding branch and its additive database migration. Actual runtime and external integration acceptance remain separate from a successful UI build.
+
 The **Task Workspace** at `/#/tasks` implements the foundation brief: task creation/edit/archive, module context, seven-section guidance/editing/review, assignments, candidate-safe testing/evidence records and exports. Existing source-workspace features remain available to builders. See [foundation workflows and setup](docs/FOUNDATION_WORKFLOW.md), [contribution rules](CONTRIBUTING.md) and the current [review packet](review_packets/REVIEW_PACKET.md).
 
 The existing React/TypeScript/Vite workspace, enhanced for versioned source review. Project management, CodeMirror editing, authentication and Gemini proposal review remain. Route loading defers editor code until it is needed.
 
-**Current workflow:** submit an instruction → inspect current/proposed source and static-check scope → approve/reject → download the review packet. Approval saves source only. Code execution, runtime preview and automatic application testing are unavailable; the interface does not show simulated execution approvals.
+**Existing source-review workflow:** submit an instruction → inspect current/proposed source and static-check scope → approve/reject → download the review packet. Approval here saves source only. The new, separately configured Coding Runtime has its own explicit plan approval and isolated test workflow; neither workflow grants production/deployment authority.
 
 ## Setup
 
