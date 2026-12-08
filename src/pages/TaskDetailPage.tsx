@@ -26,7 +26,7 @@ const inputOf = (t: BuilderTask): TaskInput => ({
   module_ids: t.module_ids,
   due_date: t.due_date,
 });
-const card = 'rounded-xl border border-surface-800 bg-surface-900/40 p-5 sm:p-6';
+const card = 'rounded-xl border border-line bg-panel p-5 sm:p-6 shadow-sm';
 
 export function TaskDetailPage() {
   const { id } = useParams();
@@ -188,7 +188,7 @@ function TaskWorkspace({ id }: { id: string }) {
       {error && (
         <p
           role="alert"
-          className="rounded-lg border border-rose-800 bg-rose-950/30 p-4 text-rose-200"
+          className="rounded-lg border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/30 p-4 text-rose-800 dark:text-rose-200"
         >
           {error}
         </p>
@@ -196,7 +196,7 @@ function TaskWorkspace({ id }: { id: string }) {
       {notice && (
         <p
           role="status"
-          className="rounded-lg border border-emerald-800 bg-emerald-950/20 p-4 text-emerald-200"
+          className="rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/20 p-4 text-emerald-800 dark:text-emerald-200"
         >
           {notice}
         </p>
@@ -206,12 +206,12 @@ function TaskWorkspace({ id }: { id: string }) {
   if (!task || !draft || !registry)
     return (
       <div className="max-w-5xl mx-auto space-y-4">
-        <Link to="/tasks" className="text-brand-300">
+        <Link to="/tasks" className="text-brand-700 dark:text-brand-300">
           All tasks
         </Link>
         {messages}
         {busy ? (
-          <p role="status">Loading task workspace…</p>
+          <p role="status" className="text-ink-muted">Loading task workspace…</p>
         ) : (
           <Button onClick={() => void reload()}>Retry task</Button>
         )}
@@ -226,29 +226,33 @@ function TaskWorkspace({ id }: { id: string }) {
           onClick={(e) => {
             if (dirty && !window.confirm('Discard unsaved task or plan edits?')) e.preventDefault();
           }}
-          className="text-brand-300 text-sm hover:underline"
+          className="text-brand-700 dark:text-brand-300 text-sm hover:underline"
         >
           All tasks
         </Link>
-        <span className="text-sm text-surface-400">
+        <span className="text-sm text-ink-muted">
           Revision {task.revision} · Updated {new Date(task.updated_at).toLocaleString()}
         </span>
       </div>
       <header className="flex flex-col xl:flex-row justify-between gap-5">
         <div className="min-w-0">
           <div className="flex flex-wrap gap-2 text-sm mb-3">
-            <span className="bg-surface-800 rounded-md px-2 py-1">
+            <span className="bg-elevated border border-line text-ink-secondary rounded-md px-2 py-1">
               {task.archived ? 'Archived' : task.status.split('_').join(' ')}
             </span>
             <span
               data-testid="plan-review-status"
-              className={`rounded-md px-2 py-1 ${task.review_status === 'approved' ? 'bg-emerald-900/50 text-emerald-200' : 'bg-amber-900/40 text-amber-200'}`}
+              className={`rounded-md px-2 py-1 ${
+                task.review_status === 'approved'
+                  ? 'bg-emerald-50 text-emerald-800 border border-emerald-200 dark:border-transparent dark:bg-emerald-900/50 dark:text-emerald-200'
+                  : 'bg-amber-50 text-amber-800 border border-amber-200 dark:border-transparent dark:bg-amber-900/40 dark:text-amber-200'
+              }`}
             >
               {task.review_status.split('_').join(' ')}
             </span>
           </div>
-          <h1 className="text-3xl font-semibold break-words">{task.title}</h1>
-          <p className="text-surface-400 mt-2">
+          <h1 className="text-3xl font-semibold text-ink break-words">{task.title}</h1>
+          <p className="text-ink-muted mt-2">
             {task.owner} · {task.due_date ? `Due ${task.due_date}` : 'No due date'}
           </p>
         </div>
@@ -277,13 +281,13 @@ function TaskWorkspace({ id }: { id: string }) {
       </header>
       {messages}
       {dirty && (
-        <p role="status" className="text-amber-200 text-sm">
+        <p role="status" className="text-amber-700 dark:text-amber-200 text-sm">
           You have unsaved edits. Save them before generating guidance, reviewing or adding
           evidence. Reload replaces them with the saved version.
         </p>
       )}
       {task.archived && (
-        <p className="text-amber-200">
+        <p className="text-amber-700 dark:text-amber-200">
           This task is archived. Its saved plan, records and exports remain available.
         </p>
       )}
@@ -353,12 +357,12 @@ function TaskWorkspace({ id }: { id: string }) {
             )}
           </form>
           <div className="space-y-4 min-w-0">
-            <h2 className="font-medium text-lg">Access & mentoring</h2>
-            <p className="text-sm text-surface-400">
+            <h2 className="font-medium text-lg text-ink">Access & mentoring</h2>
+            <p className="text-sm text-ink-muted">
               Assign existing approved accounts. Assignment shares this task and its full evidence
               history.
             </p>
-            <p className="text-sm break-all">
+            <p className="text-sm text-ink-secondary break-all">
               Assignee:{' '}
               {task.assignee_id ? `Account ${task.assignee_id.slice(0, 8)}` : 'Not assigned'}
               <br />
@@ -393,7 +397,7 @@ function TaskWorkspace({ id }: { id: string }) {
                     onChange={(e) => setMentor(e.target.value)}
                   />
                 </label>
-                <p className="text-sm text-surface-400">
+                <p className="text-sm text-ink-muted">
                   Enter both desired accounts. A blank field removes that assignment.
                 </p>
                 <Button type="submit" variant="secondary" disabled={locked || dirty}>
@@ -401,7 +405,7 @@ function TaskWorkspace({ id }: { id: string }) {
                 </Button>
               </form>
             )}
-            <p className="text-sm text-surface-400 border-t border-surface-800 pt-4">
+            <p className="text-sm text-ink-muted border-t border-line pt-4">
               Candidate access is supervised. Identity and baseline approval are handled by the
               maintainer before account provisioning.
             </p>
@@ -411,7 +415,7 @@ function TaskWorkspace({ id }: { id: string }) {
       <div
         role="tablist"
         aria-label="Task workspace sections"
-        className="flex flex-wrap gap-2 border-b border-surface-800 pb-3"
+        className="flex flex-wrap gap-2 border-b border-line pb-3"
       >
         {[
           ['plan', 'Plan & review'],
@@ -426,7 +430,11 @@ function TaskWorkspace({ id }: { id: string }) {
             aria-controls={`panel-${key}`}
             id={`tab-${key}`}
             onClick={() => setTab(key)}
-            className={`px-4 py-2.5 rounded-lg text-sm font-medium ${tab === key ? 'bg-brand-600 text-white' : 'bg-surface-900 text-surface-300 hover:bg-surface-800'}`}
+            className={`px-4 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+              tab === key
+                ? 'bg-brand-600 text-white shadow-sm'
+                : 'bg-elevated text-ink-secondary hover:bg-subtle hover:text-ink border border-line'
+            }`}
           >
             {label}
           </button>
@@ -443,8 +451,8 @@ function TaskWorkspace({ id }: { id: string }) {
             <div className="space-y-5 min-w-0">
               <div className="flex flex-wrap justify-between items-start gap-4">
                 <div>
-                  <h2 className="text-xl font-semibold">A plan you can inspect and edit</h2>
-                  <p className="text-surface-400 mt-2">
+                  <h2 className="text-xl font-semibold text-ink">A plan you can inspect and edit</h2>
+                  <p className="text-ink-muted mt-2">
                     Seven required sections. AI output is a draft; check its facts before approval.
                   </p>
                 </div>
@@ -487,18 +495,18 @@ function TaskWorkspace({ id }: { id: string }) {
                 )}
               </div>
               {task.active_generation_id && (
-                <p role="status" className="text-amber-200">
+                <p role="status" className="text-amber-700 dark:text-amber-200">
                   A guidance request is running. Reload to check completion or recover an expired
                   request. Your saved plan remains available.
                 </p>
               )}
               {attempts[0]?.error_message && (
-                <p className="rounded-lg border border-amber-800 p-4 text-amber-200">
+                <p className="rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/20 p-4 text-amber-800 dark:text-amber-200">
                   {attempts[0].error_message}
                 </p>
               )}
               {!task.plan && (
-                <p className="text-surface-400 rounded-lg bg-surface-900 p-4">
+                <p className="text-ink-muted rounded-lg bg-elevated border border-line p-4">
                   No plan saved yet. Generate guidance with a configured provider, or write all
                   seven sections manually.
                 </p>
@@ -516,8 +524,8 @@ function TaskWorkspace({ id }: { id: string }) {
               >
                 {(Object.entries(PLAN_SECTIONS) as [SectionKey, string][]).map(([key, title]) => (
                   <label key={key} className={card + ' block'}>
-                    <span className="flex items-center gap-2 text-base font-medium mb-3">
-                      <BookOpen className="w-4 h-4 text-brand-300" />
+                    <span className="flex items-center gap-2 text-base font-medium text-ink mb-3">
+                      <BookOpen className="w-4 h-4 text-brand-600 dark:text-brand-300" />
                       {title}
                     </span>
                     <textarea
@@ -547,13 +555,13 @@ function TaskWorkspace({ id }: { id: string }) {
             </div>
             <aside className="space-y-4">
               <div className={card}>
-                <FileCheck2 className="w-6 h-6 text-brand-300 mb-3" />
-                <h2 className="text-lg font-semibold">Human review</h2>
-                <p className="text-sm text-surface-400 mt-2">
+                <FileCheck2 className="w-6 h-6 text-brand-600 dark:text-brand-300 mb-3" />
+                <h2 className="text-lg font-semibold text-ink">Human review</h2>
+                <p className="text-sm text-ink-muted mt-2">
                   Approval records a review of the saved plan. It grants no execution, deployment or
                   access authority.
                 </p>
-                <p className="text-sm text-surface-400 mt-3">
+                <p className="text-sm text-ink-muted mt-3">
                   Edits to scope, assignment or plan invalidate approval.
                 </p>
                 {canReview ? (
@@ -607,38 +615,38 @@ function TaskWorkspace({ id }: { id: string }) {
                     </Button>
                   </div>
                 ) : (
-                  <p className="mt-4 text-sm text-amber-200">
+                  <p className="mt-4 text-sm text-amber-700 dark:text-amber-200">
                     The task owner or assigned mentor reviews this plan.
                   </p>
                 )}
               </div>
               <div className={card}>
-                <h3 className="font-medium">Guidance provenance</h3>
+                <h3 className="font-medium text-ink">Guidance provenance</h3>
                 {attempts[0] ? (
                   <dl className="text-sm space-y-3 mt-3 break-words">
                     <div>
-                      <dt className="text-surface-400">Provider / model</dt>
-                      <dd>
+                      <dt className="text-ink-muted">Provider / model</dt>
+                      <dd className="text-ink">
                         {attempts[0].provider} / {attempts[0].model || 'Not configured'}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-surface-400">Schema / template</dt>
-                      <dd>
+                      <dt className="text-ink-muted">Schema / template</dt>
+                      <dd className="text-ink">
                         {attempts[0].schema_version}
                         <br />
                         {attempts[0].template_version}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-surface-400">Latest request</dt>
-                      <dd>
+                      <dt className="text-ink-muted">Latest request</dt>
+                      <dd className="text-ink">
                         {attempts[0].status} · {attempts[0].duration_ms ?? 'Unknown'} ms
                       </dd>
                     </div>
                   </dl>
                 ) : (
-                  <p className="text-sm text-surface-400 mt-2">
+                  <p className="text-sm text-ink-muted mt-2">
                     No AI request recorded. Manual edits are recorded in history.
                   </p>
                 )}
@@ -648,7 +656,7 @@ function TaskWorkspace({ id }: { id: string }) {
         )}
         {tab === 'context' && (
           <div className="space-y-4">
-            <p className="text-surface-400">
+            <p className="text-ink-muted">
               Registry {registry.registry_version}. {registry.scope}
             </p>
             {registry.modules
@@ -656,12 +664,12 @@ function TaskWorkspace({ id }: { id: string }) {
               .map((m) => (
                 <article key={m.id} className={card}>
                   <div className="flex flex-wrap justify-between gap-2">
-                    <h2 className="text-xl font-medium">{m.name}</h2>
-                    <span className="text-amber-200 text-sm">
+                    <h2 className="text-xl font-medium text-ink">{m.name}</h2>
+                    <span className="text-amber-700 dark:text-amber-200 text-sm">
                       {m.current_state.split('_').join(' ')}
                     </span>
                   </div>
-                  <p className="mt-3">{m.purpose}</p>
+                  <p className="mt-3 text-ink-secondary">{m.purpose}</p>
                   <dl className="grid sm:grid-cols-2 gap-5 mt-5">
                     {[
                       ['Verified state', m.verification],
@@ -672,8 +680,8 @@ function TaskWorkspace({ id }: { id: string }) {
                       ['Boundaries', m.boundaries.join('\n')],
                     ].map(([label, value]) => (
                       <div key={label}>
-                        <dt className="text-sm text-surface-400">{label}</dt>
-                        <dd className="mt-1 whitespace-pre-wrap break-words">{value}</dd>
+                        <dt className="text-sm text-ink-muted">{label}</dt>
+                        <dd className="mt-1 whitespace-pre-wrap break-words text-ink">{value}</dd>
                       </div>
                     ))}
                   </dl>
@@ -700,39 +708,41 @@ function TaskWorkspace({ id }: { id: string }) {
         {tab === 'history' && (
           <div className="space-y-6">
             <div className={card}>
-              <h2 className="text-xl font-medium">Guidance attempts</h2>
+              <h2 className="text-xl font-medium text-ink">Guidance attempts</h2>
               {attempts.length === 0 && (
-                <p className="text-surface-400 mt-3">No AI requests recorded.</p>
+                <p className="text-ink-muted mt-3">No AI requests recorded.</p>
               )}
               {attempts.map((a) => (
-                <details key={a.id} className="border-t border-surface-800 mt-4 pt-4">
-                  <summary className="cursor-pointer break-words">
+                <details key={a.id} className="border-t border-line mt-4 pt-4">
+                  <summary className="cursor-pointer break-words text-ink">
                     {a.status} · {a.provider} / {a.model || 'No model'} ·{' '}
                     {new Date(a.created_at).toLocaleString()}
                   </summary>
-                  <p className="text-amber-200 mt-3">{a.error_message}</p>
-                  <pre className="text-sm overflow-auto max-h-96 mt-3 whitespace-pre-wrap break-words">
+                  {a.error_message && (
+                    <p className="text-amber-700 dark:text-amber-200 mt-3">{a.error_message}</p>
+                  )}
+                  <pre className="text-sm overflow-auto max-h-96 mt-3 whitespace-pre-wrap break-words text-ink-secondary">
                     {JSON.stringify(a, null, 2)}
                   </pre>
                 </details>
               ))}
             </div>
             <div className={card}>
-              <h2 className="text-xl font-medium">Saved history</h2>
-              <p className="text-sm text-surface-400 mt-2">
+              <h2 className="text-xl font-medium text-ink">Saved history</h2>
+              <p className="text-sm text-ink-muted mt-2">
                 Actual account IDs, revisions and saved changes. Recorded review is not independent
                 acceptance.
               </p>
               {[...events].reverse().map((e) => (
-                <details key={e.id} className="border-t border-surface-800 mt-4 pt-4">
-                  <summary className="cursor-pointer">
+                <details key={e.id} className="border-t border-line mt-4 pt-4">
+                  <summary className="cursor-pointer text-ink">
                     {e.action.split('_').join(' ')} · revision {e.task_revision}
-                    <span className="block text-sm text-surface-400 mt-1">
+                    <span className="block text-sm text-ink-muted mt-1">
                       {new Date(e.created_at).toLocaleString()} ·{' '}
                       {e.actor_id === user?.id ? 'You' : `Account ${e.actor_id.slice(0, 8)}`}
                     </span>
                   </summary>
-                  <pre className="text-sm whitespace-pre-wrap break-words overflow-auto max-h-96 mt-3">
+                  <pre className="text-sm whitespace-pre-wrap break-words overflow-auto max-h-96 mt-3 text-ink-secondary">
                     {JSON.stringify(e.data, null, 2)}
                   </pre>
                 </details>

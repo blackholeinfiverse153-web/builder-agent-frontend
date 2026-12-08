@@ -71,11 +71,11 @@ export const HistoryPage: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold text-white tracking-tight flex items-center gap-2">
-            <History className="w-5 h-5 text-brand-400" />
+          <h1 className="text-xl font-bold text-ink tracking-tight flex items-center gap-2">
+            <History className="w-5 h-5 text-brand-600 dark:text-brand-400" />
             Activity & Generation History
           </h1>
-          <p className="text-xs text-surface-400 mt-1">
+          <p className="text-xs text-ink-muted mt-1">
             Chronological audit log of all project generation jobs, prompts, and file modifications in SQLite.
           </p>
         </div>
@@ -85,7 +85,7 @@ export const HistoryPage: React.FC = () => {
             <select
               value={activeProject?.id || ''}
               onChange={(e) => setActiveProjectId(e.target.value)}
-              className="bg-surface-900 border border-surface-800 rounded-lg px-3 py-1.5 text-xs text-surface-200 focus:outline-none focus:border-brand-500 font-mono"
+              className="bg-panel border border-line-strong rounded-lg px-3 py-1.5 text-xs text-ink focus:outline-none focus:border-brand-500 font-mono"
             >
               {projects.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -96,11 +96,11 @@ export const HistoryPage: React.FC = () => {
           )}
 
           <div className="flex items-center gap-2">
-            <Filter className="w-3.5 h-3.5 text-surface-400" />
+            <Filter className="w-3.5 h-3.5 text-ink-muted" />
             <select
               value={filterType}
               onChange={(e) => setFilterType(e.target.value)}
-              className="bg-surface-900 border border-surface-800 rounded-lg px-3 py-1.5 text-xs text-surface-200 focus:outline-none focus:border-brand-500 font-mono"
+              className="bg-panel border border-line-strong rounded-lg px-3 py-1.5 text-xs text-ink focus:outline-none focus:border-brand-500 font-mono"
             >
               <option value="all">All Events</option>
               <option value="project_created">Project Initialized</option>
@@ -117,26 +117,26 @@ export const HistoryPage: React.FC = () => {
 
       {/* Error Banner */}
       {error && (
-        <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300 font-mono flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+        <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-xs text-rose-700 dark:text-rose-300 font-mono flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400" />
           <span>{error}</span>
         </div>
       )}
 
       {/* Timeline items */}
       {loading ? (
-        <div className="py-16 flex flex-col items-center justify-center font-mono text-xs text-surface-400 gap-2">
-          <Loader2 className="w-6 h-6 animate-spin text-brand-400" />
+        <div className="py-16 flex flex-col items-center justify-center font-mono text-xs text-ink-muted gap-2">
+          <Loader2 className="w-6 h-6 animate-spin text-brand-500" />
           <p>Loading audit log from backend database...</p>
         </div>
       ) : !activeProject ? (
-        <div className="p-8 rounded-xl border border-surface-800 bg-surface-900/30 text-center text-xs font-mono text-surface-400">
-          <FolderGit2 className="w-8 h-8 text-surface-600 mx-auto mb-2" />
+        <div className="p-8 rounded-xl border border-line bg-panel text-center text-xs font-mono text-ink-muted shadow-sm">
+          <FolderGit2 className="w-8 h-8 text-ink-faint mx-auto mb-2" />
           <p>No project selected. Select or create a project to view its audit history.</p>
         </div>
       ) : filtered.length === 0 ? (
-        <div className="p-8 rounded-xl border border-surface-800 bg-surface-900/30 text-center text-xs font-mono text-surface-400">
-          <Clock className="w-8 h-8 text-surface-600 mx-auto mb-2" />
+        <div className="p-8 rounded-xl border border-line bg-panel text-center text-xs font-mono text-ink-muted shadow-sm">
+          <Clock className="w-8 h-8 text-ink-faint mx-auto mb-2" />
           <p>No activity records recorded for project '{activeProject.name}' under this filter.</p>
         </div>
       ) : (
@@ -144,22 +144,22 @@ export const HistoryPage: React.FC = () => {
           {filtered.map((item) => (
             <div
               key={item.id}
-              className="p-4 rounded-xl border border-surface-800 bg-surface-900/40 flex items-start justify-between gap-4 transition-colors hover:border-surface-700"
+              className="p-4 rounded-xl border border-line bg-panel flex items-start justify-between gap-4 transition-colors hover:border-line-strong shadow-sm"
             >
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-semibold text-white capitalize">
+                  <span className="text-xs font-semibold text-ink capitalize">
                     {item.action_type.replace('_', ' ')}
                   </span>
                   <Badge variant={getBadgeVariant(item.action_type)} size="sm">
                     {item.action_type}
                   </Badge>
                 </div>
-                <p className="text-xs text-surface-400 leading-relaxed font-mono">
+                <p className="text-xs text-ink-muted leading-relaxed font-mono">
                   {item.description}
                 </p>
               </div>
-              <div className="text-[11px] font-mono text-surface-500 shrink-0 flex items-center gap-1">
+              <div className="text-[11px] font-mono text-ink-muted shrink-0 flex items-center gap-1">
                 <Clock className="w-3 h-3" />
                 {new Date(item.created_at).toLocaleTimeString([], {
                   hour: '2-digit',

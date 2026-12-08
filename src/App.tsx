@@ -1,6 +1,7 @@
 import { HashRouter, Routes, Route, Navigate, Outlet } from 'react-router-dom';
 import { lazy, Suspense } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { ThemeProvider } from './context/ThemeContext';
 import { ProtectedRoute } from './components/common/ProtectedRoute';
 import { AppShell } from './components/layout/AppShell';
 
@@ -51,45 +52,47 @@ function BuilderArea() {
 
 export default function App() {
   return (
-    <HashRouter>
-      <AuthProvider>
-        <Suspense
-          fallback={
-            <p role="status" className="p-6 text-surface-300">
-              Loading workspace…
-            </p>
-          }
-        >
-          <Routes>
-            <Route path="/login" element={<LoginPage />} />
-            <Route
-              element={
-                <ProtectedRoute>
-                  <AppShell />
-                </ProtectedRoute>
-              }
-            >
-              <Route path="/tasks" element={<TasksPage />} />
-              <Route path="/tasks/new" element={<NewTaskPage />} />
-              <Route path="/tasks/:id" element={<TaskDetailPage />} />
-              <Route element={<BuilderArea />}>
-                <Route path="/" element={<DashboardPage />} />
-                <Route path="/projects" element={<ProjectsPage />} />
-                <Route path="/projects/new" element={<NewProjectPage />} />
-                <Route path="/workspace" element={<WorkspacePage />} />
-                <Route path="/editor" element={<EditorPage />} />
-                <Route path="/preview" element={<PreviewPage />} />
-                <Route path="/sandbox" element={<SandboxPage />} />
-                <Route path="/testing" element={<TestingPage />} />
-                <Route path="/history" element={<HistoryPage />} />
-                <Route path="/coding" element={<CodingPage />} />
+    <ThemeProvider>
+      <HashRouter>
+        <AuthProvider>
+          <Suspense
+            fallback={
+              <p role="status" className="p-6 text-ink-muted bg-canvas min-h-screen">
+                Loading workspace…
+              </p>
+            }
+          >
+            <Routes>
+              <Route path="/login" element={<LoginPage />} />
+              <Route
+                element={
+                  <ProtectedRoute>
+                    <AppShell />
+                  </ProtectedRoute>
+                }
+              >
+                <Route path="/tasks" element={<TasksPage />} />
+                <Route path="/tasks/new" element={<NewTaskPage />} />
+                <Route path="/tasks/:id" element={<TaskDetailPage />} />
+                <Route element={<BuilderArea />}>
+                  <Route path="/" element={<DashboardPage />} />
+                  <Route path="/projects" element={<ProjectsPage />} />
+                  <Route path="/projects/new" element={<NewProjectPage />} />
+                  <Route path="/workspace" element={<WorkspacePage />} />
+                  <Route path="/editor" element={<EditorPage />} />
+                  <Route path="/preview" element={<PreviewPage />} />
+                  <Route path="/sandbox" element={<SandboxPage />} />
+                  <Route path="/testing" element={<TestingPage />} />
+                  <Route path="/history" element={<HistoryPage />} />
+                  <Route path="/coding" element={<CodingPage />} />
+                </Route>
+                <Route path="/settings" element={<SettingsPage />} />
+                <Route path="*" element={<Navigate to="/" replace />} />
               </Route>
-              <Route path="/settings" element={<SettingsPage />} />
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Route>
-          </Routes>
-        </Suspense>
-      </AuthProvider>
-    </HashRouter>
+            </Routes>
+          </Suspense>
+        </AuthProvider>
+      </HashRouter>
+    </ThemeProvider>
   );
 }

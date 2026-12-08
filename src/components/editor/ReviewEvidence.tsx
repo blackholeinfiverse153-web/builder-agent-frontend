@@ -30,11 +30,11 @@ export function ReviewEvidence({ job }: { job: GenerationJobItem }) {
   return (
     <section
       aria-label="Review evidence"
-      className="rounded-lg border border-surface-800 bg-surface-900/60 px-3 py-2 text-xs text-surface-300 shrink-0"
+      className="rounded-lg border border-line bg-elevated/70 px-3 py-2 text-xs text-ink-secondary shrink-0"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p>
-          <strong>Source review</strong> · {job.status.replace(/_/g, ' ')} ·{' '}
+          <strong className="text-ink">Source review</strong> · {job.status.replace(/_/g, ' ')} ·{' '}
           {versioned
             ? `Based on revision ${job.base_revision}`
             : 'Legacy proposal: regenerate before approval'}
@@ -50,19 +50,19 @@ export function ReviewEvidence({ job }: { job: GenerationJobItem }) {
           Download review packet
         </Button>
       </div>
-      <p className="mt-1">
+      <p className="mt-1 text-ink-muted">
         Checks cover paths, size, action preconditions, and Python/JSON syntax. Other languages need
         manual syntax review. Code has not been executed or functionally tested. Independent
         acceptance is not recorded.
       </p>
       {job.proposal_sha256 && (
         <details className="mt-1">
-          <summary className="cursor-pointer">Proposal fingerprint</summary>
+          <summary className="cursor-pointer text-ink-secondary">Proposal fingerprint</summary>
           <code className="break-all">SHA-256 {job.proposal_sha256}</code>
         </details>
       )}
       {error && (
-        <p role="alert" className="text-rose-300 mt-1">
+        <p role="alert" className="text-rose-700 dark:text-rose-300 mt-1">
           {error}
         </p>
       )}

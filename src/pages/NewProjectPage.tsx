@@ -59,7 +59,7 @@ export const NewProjectPage: React.FC = () => {
       <div>
         <Link
           to="/projects"
-          className="inline-flex items-center gap-1.5 text-xs font-mono text-surface-400 hover:text-white transition-colors"
+          className="inline-flex items-center gap-1.5 text-xs font-mono text-ink-muted hover:text-ink transition-colors"
         >
           <ArrowLeft className="w-3.5 h-3.5" /> Back to Projects Directory
         </Link>
@@ -68,33 +68,33 @@ export const NewProjectPage: React.FC = () => {
       <Card
         title="Create New Project"
         subtitle="Initialize a structured sandbox project with starter files."
-        icon={<FolderPlus className="w-5 h-5 text-brand-400" />}
+        icon={<FolderPlus className="w-5 h-5 text-brand-600 dark:text-brand-400" />}
       >
         {apiError && (
-          <div className="mb-4 p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300 flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+          <div className="mb-4 p-3 rounded-lg bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400" />
             <span>{apiError}</span>
           </div>
         )}
         <form onSubmit={handleSubmit} className="space-y-5">
           {/* Project Name Field */}
           <div>
-            <label className="block text-xs font-medium text-surface-300 mb-1.5">
-              Project Name <span className="text-rose-400">*</span>
+            <label className="block text-xs font-medium text-ink-secondary mb-1.5">
+              Project Name <span className="text-rose-600 dark:text-rose-400">*</span>
             </label>
             <input
               type="text"
               placeholder="e.g. ai-data-pipeline"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className={`w-full bg-surface-900 border rounded-lg px-3.5 py-2 text-xs text-surface-100 placeholder-surface-500 focus:outline-none transition-colors ${
+              className={`w-full bg-elevated border rounded-lg px-3.5 py-2 text-xs text-ink placeholder-ink-faint focus:outline-none transition-colors ${
                 errors.name
-                  ? 'border-rose-500/80 focus:border-rose-500'
-                  : 'border-surface-800 focus:border-brand-500'
+                  ? 'border-rose-500 focus:border-rose-500'
+                  : 'border-line-strong focus:border-brand-500'
               }`}
             />
             {errors.name && (
-              <p className="text-[11px] text-rose-400 mt-1 flex items-center gap-1">
+              <p className="text-[11px] text-rose-600 dark:text-rose-400 mt-1 flex items-center gap-1">
                 <AlertCircle className="w-3 h-3 shrink-0" /> {errors.name}
               </p>
             )}
@@ -102,7 +102,7 @@ export const NewProjectPage: React.FC = () => {
 
           {/* Description Field */}
           <div>
-            <label className="block text-xs font-medium text-surface-300 mb-1.5">
+            <label className="block text-xs font-medium text-ink-secondary mb-1.5">
               Description (Optional)
             </label>
             <textarea
@@ -110,20 +110,20 @@ export const NewProjectPage: React.FC = () => {
               placeholder="Describe the application goals, expected endpoints, or user requirements..."
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full bg-surface-900 border border-surface-800 rounded-lg p-3 text-xs text-surface-100 placeholder-surface-500 focus:outline-none focus:border-brand-500 transition-colors resize-none"
+              className="w-full bg-elevated border border-line-strong rounded-lg p-3 text-xs text-ink placeholder-ink-faint focus:outline-none focus:border-brand-500 transition-colors resize-none"
             />
           </div>
 
           {/* Language Selection */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-medium text-surface-300 mb-1.5">
+              <label className="block text-xs font-medium text-ink-secondary mb-1.5">
                 Programming Language
               </label>
               <select
                 value={language}
                 onChange={(e) => setLanguage(e.target.value as SupportedLanguage)}
-                className="w-full bg-surface-900 border border-surface-800 rounded-lg px-3 py-2 text-xs text-surface-200 focus:outline-none focus:border-brand-500"
+                className="w-full bg-elevated border border-line-strong rounded-lg px-3 py-2 text-xs text-ink focus:outline-none focus:border-brand-500"
               >
                 <option value="python">Python</option>
                 <option value="typescript">TypeScript</option>
@@ -135,13 +135,13 @@ export const NewProjectPage: React.FC = () => {
 
             {/* Framework Selection */}
             <div>
-              <label className="block text-xs font-medium text-surface-300 mb-1.5">
+              <label className="block text-xs font-medium text-ink-secondary mb-1.5">
                 Framework Template
               </label>
               <select
                 value={framework}
                 onChange={(e) => setFramework(e.target.value as SupportedFramework)}
-                className="w-full bg-surface-900 border border-surface-800 rounded-lg px-3 py-2 text-xs text-surface-200 focus:outline-none focus:border-brand-500"
+                className="w-full bg-elevated border border-line-strong rounded-lg px-3 py-2 text-xs text-ink focus:outline-none focus:border-brand-500"
               >
                 <option value="fastapi">FastAPI</option>
                 <option value="react">React</option>
@@ -153,7 +153,7 @@ export const NewProjectPage: React.FC = () => {
           </div>
 
           {/* Action buttons */}
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-surface-800">
+          <div className="flex items-center justify-end gap-3 pt-4 border-t border-line">
             <Button
               type="button"
               variant="outline"

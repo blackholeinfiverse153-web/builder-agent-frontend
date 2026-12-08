@@ -119,14 +119,14 @@ export function TaskRecords({
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-xl font-semibold">Evidence & mentoring</h2>
-        <p className="text-surface-400 mt-2">
+        <h2 className="text-xl font-semibold text-ink">Evidence & mentoring</h2>
+        <p className="text-ink-muted mt-2">
           Keep observed results, defects and submissions with the task. Log only work that actually
           happened.
         </p>
       </div>
       <form
-        className="rounded-xl border border-surface-800 p-5 space-y-4"
+        className="rounded-xl border border-line bg-panel p-5 space-y-4 shadow-sm"
         onSubmit={async (e) => {
           e.preventDefault();
           setError('');
@@ -144,9 +144,11 @@ export function TaskRecords({
           }
         }}
       >
-        <h3 className="font-medium text-lg">{editing ? 'Edit your record' : 'Add a record'}</h3>
+        <h3 className="font-medium text-lg text-ink">
+          {editing ? 'Edit your record' : 'Add a record'}
+        </h3>
         {error && (
-          <p role="alert" className="text-rose-200">
+          <p role="alert" className="text-rose-700 dark:text-rose-200">
             {error}
           </p>
         )}
@@ -258,20 +260,20 @@ export function TaskRecords({
         </select>
       </label>
       {records.filter((r) => filter === 'all' || r.kind === filter).length === 0 && (
-        <p className="text-surface-400 border border-dashed border-surface-700 rounded-xl p-6">
+        <p className="text-ink-muted border border-dashed border-line-strong rounded-xl p-6">
           No records here yet. Add a test case or submission to start the evidence trail.
         </p>
       )}
       {records
         .filter((r) => filter === 'all' || r.kind === filter)
         .map((record) => (
-          <article key={record.id} className="rounded-xl border border-surface-800 p-5 space-y-3">
+          <article key={record.id} className="rounded-xl border border-line bg-panel p-5 space-y-3 shadow-sm">
             <div className="flex flex-wrap justify-between gap-3">
               <div>
-                <p className="text-sm text-brand-300">
+                <p className="text-sm text-brand-700 dark:text-brand-300">
                   {recordDefinitions[record.kind].label} · Revision {record.revision}
                 </p>
-                <h3 className="text-lg font-medium mt-1 break-words">{record.data.title}</h3>
+                <h3 className="text-lg font-medium text-ink mt-1 break-words">{record.data.title}</h3>
               </div>
               {record.author_id === userId && (
                 <Button
@@ -286,25 +288,25 @@ export function TaskRecords({
                 </Button>
               )}
             </div>
-            <p className="text-sm text-surface-400">
+            <p className="text-sm text-ink-muted">
               {record.author_id === userId ? 'You' : `Account ${record.author_id.slice(0, 8)}`} ·{' '}
               {new Date(record.updated_at).toLocaleString()}
             </p>
             <dl className="space-y-3">
               {recordDefinitions[record.kind].fields.map((field) => (
                 <div key={field.key}>
-                  <dt className="text-sm text-surface-400">{field.label}</dt>
-                  <dd className="whitespace-pre-wrap break-words text-base mt-1">
+                  <dt className="text-sm text-ink-muted">{field.label}</dt>
+                  <dd className="whitespace-pre-wrap break-words text-base text-ink mt-1">
                     {String(record.data[field.key] ?? '') || 'Not recorded'}
                   </dd>
                 </div>
               ))}
             </dl>
             {record.kind === 'submission' && (
-              <div className="border-t border-surface-800 pt-4 space-y-3">
-                <p>
+              <div className="border-t border-line pt-4 space-y-3">
+                <p className="text-ink-secondary">
                   Submission review:{' '}
-                  <strong className="text-brand-200">
+                  <strong className="text-brand-700 dark:text-brand-200">
                     {record.review_status.split('_').join(' ')}
                   </strong>
                 </p>

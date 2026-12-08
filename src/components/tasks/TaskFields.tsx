@@ -1,8 +1,8 @@
 import type { Registry, TaskInput } from '../../types/tasks';
 
 export const inputClass =
-  'w-full rounded-lg border border-surface-700 bg-surface-950 px-3 py-2.5 text-base text-white focus:outline-none focus:ring-2 focus:ring-brand-400 disabled:opacity-60';
-export const labelClass = 'flex flex-col gap-2 text-sm font-medium text-surface-300';
+  'w-full rounded-lg border border-line-strong bg-panel px-3 py-2.5 text-base text-ink placeholder:text-ink-faint focus:outline-none focus:ring-2 focus:ring-brand-500/50 focus:border-brand-500 disabled:opacity-60 transition-colors';
+export const labelClass = 'flex flex-col gap-2 text-sm font-medium text-ink-secondary';
 
 export function TaskFields({
   value,
@@ -61,17 +61,21 @@ export function TaskFields({
         </label>
       </div>
       <fieldset className="space-y-3">
-        <legend className="text-sm font-medium text-surface-300 mb-2">
+        <legend className="text-sm font-medium text-ink-secondary mb-2">
           Module context · select at least one
         </legend>
         {registry.modules.map((module) => (
           <label
             key={module.id}
-            className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer ${value.module_ids.includes(module.id) ? 'bg-brand-600/10 border-brand-500/60' : 'border-surface-800'}`}
+            className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
+              value.module_ids.includes(module.id)
+                ? 'bg-brand-50 border-brand-300 dark:bg-brand-600/10 dark:border-brand-500/60'
+                : 'border-line bg-panel hover:bg-elevated/50'
+            }`}
           >
             <input
               type="checkbox"
-              className="mt-1 accent-indigo-500 w-4 h-4"
+              className="mt-1 accent-indigo-600 dark:accent-indigo-500 w-4 h-4"
               checked={value.module_ids.includes(module.id)}
               onChange={(e) =>
                 onChange({
@@ -83,9 +87,9 @@ export function TaskFields({
               }
             />
             <span className="min-w-0">
-              <span className="block text-base text-white">{module.name}</span>
-              <span className="block text-sm text-surface-400 mt-1">{module.purpose}</span>
-              <span className="block text-sm text-amber-300 mt-1">
+              <span className="block text-base text-ink font-medium">{module.name}</span>
+              <span className="block text-sm text-ink-muted mt-1">{module.purpose}</span>
+              <span className="block text-sm text-amber-700 dark:text-amber-300 mt-1">
                 {module.current_state.split('_').join(' ')} · {module.owner}
               </span>
             </span>

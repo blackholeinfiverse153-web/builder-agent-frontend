@@ -46,11 +46,13 @@ export function TasksPage() {
     <div className="max-w-6xl mx-auto space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-sm font-medium text-brand-300 mb-2">FOUNDATION WORKSPACE</p>
-          <h1 className="text-3xl font-semibold tracking-tight text-white">
+          <p className="text-sm font-medium text-brand-700 dark:text-brand-300 mb-2">
+            FOUNDATION WORKSPACE
+          </p>
+          <h1 className="text-3xl font-semibold tracking-tight text-ink">
             Make the work reviewable.
           </h1>
-          <p className="text-base text-surface-400 mt-3 max-w-2xl">
+          <p className="text-base text-ink-muted mt-3 max-w-2xl">
             Bring a task, establish its context, and shape a plan you can review, save and hand
             over.
           </p>
@@ -71,14 +73,14 @@ export function TasksPage() {
         ].map((text) => (
           <div
             key={text}
-            className="border border-surface-800 bg-surface-900/60 rounded-xl p-4 text-sm text-surface-300"
+            className="border border-line bg-panel rounded-xl p-4 text-sm text-ink-secondary shadow-sm"
           >
             {text}
           </div>
         ))}
       </div>
       {user?.role === 'candidate' && (
-        <p className="p-4 border border-brand-500/40 rounded-xl text-brand-200">
+        <p className="p-4 border border-brand-300 dark:border-brand-500/40 bg-brand-50/70 dark:bg-brand-600/10 rounded-xl text-brand-800 dark:text-brand-200">
           Supervised testing: your assigned tasks appear here. Your mentor manages task scope and
           reviews your submissions.
         </p>
@@ -86,7 +88,7 @@ export function TasksPage() {
       <div className="flex flex-wrap items-center gap-3">
         <label className="flex-1 min-w-[180px] relative">
           <span className="sr-only">Search tasks</span>
-          <Search className="absolute left-3 top-3 w-5 h-5 text-surface-400" />
+          <Search className="absolute left-3 top-3 w-5 h-5 text-ink-muted" />
           <input
             className={inputClass + ' pl-10'}
             value={search}
@@ -107,24 +109,24 @@ export function TasksPage() {
       {error && (
         <p
           role="alert"
-          className="text-rose-200 bg-rose-950/30 border border-rose-800 rounded-xl p-4"
+          className="text-rose-700 dark:text-rose-200 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 rounded-xl p-4"
         >
           {error}
         </p>
       )}
       {loading ? (
-        <p role="status">Loading tasks…</p>
+        <p role="status" className="text-ink-muted">Loading tasks…</p>
       ) : !error && filtered.length === 0 ? (
-        <div className="text-center py-16 border border-dashed border-surface-700 rounded-xl">
-          <ClipboardList className="mx-auto w-9 h-9 text-brand-300 mb-4" />
-          <h2 className="text-xl font-medium">
+        <div className="text-center py-16 border border-dashed border-line-strong bg-panel rounded-xl">
+          <ClipboardList className="mx-auto w-9 h-9 text-brand-600 dark:text-brand-300 mb-4" />
+          <h2 className="text-xl font-medium text-ink">
             {search
               ? 'No matching tasks'
               : archived
                 ? 'No archived tasks'
                 : 'Your next task starts here'}
           </h2>
-          <p className="text-surface-400 mt-2">
+          <p className="text-ink-muted mt-2">
             {user?.role === 'candidate'
               ? 'An approved mentor must assign a task to your account.'
               : 'Create a brief with a clear outcome and relevant module context.'}
@@ -136,23 +138,27 @@ export function TasksPage() {
             <Link
               key={task.id}
               to={`/tasks/${task.id}`}
-              className="rounded-xl border border-surface-800 bg-surface-900/50 p-5 hover:border-brand-500 focus-visible:outline focus-visible:outline-brand-400 transition-colors"
+              className="rounded-xl border border-line bg-panel p-5 hover:border-brand-500 focus-visible:outline focus-visible:outline-brand-400 shadow-sm transition-colors"
             >
               <div className="flex flex-wrap gap-2 text-sm mb-4">
-                <span className="rounded-md px-2 py-1 bg-surface-800 text-surface-200">
+                <span className="rounded-md px-2 py-1 bg-elevated text-ink-secondary border border-line">
                   {task.status.split('_').join(' ')}
                 </span>
                 <span
-                  className={`rounded-md px-2 py-1 ${task.review_status === 'approved' ? 'bg-emerald-900/40 text-emerald-200' : 'bg-amber-900/30 text-amber-200'}`}
+                  className={`rounded-md px-2 py-1 ${
+                    task.review_status === 'approved'
+                      ? 'bg-emerald-50 text-emerald-800 border border-emerald-200 dark:border-transparent dark:bg-emerald-900/40 dark:text-emerald-200'
+                      : 'bg-amber-50 text-amber-800 border border-amber-200 dark:border-transparent dark:bg-amber-900/30 dark:text-amber-200'
+                  }`}
                 >
                   {task.review_status.split('_').join(' ')}
                 </span>
               </div>
-              <h2 className="text-xl font-medium text-white break-words">{task.title}</h2>
-              <p className="text-base text-surface-400 mt-2 line-clamp-2 break-words">
+              <h2 className="text-xl font-medium text-ink break-words">{task.title}</h2>
+              <p className="text-base text-ink-muted mt-2 line-clamp-2 break-words">
                 {task.description}
               </p>
-              <div className="text-sm text-surface-400 mt-5 flex flex-wrap justify-between gap-2">
+              <div className="text-sm text-ink-muted mt-5 flex flex-wrap justify-between gap-2">
                 <span>{task.owner}</span>
                 <span>{task.due_date ? `Due ${task.due_date}` : 'No due date'}</span>
               </div>
@@ -229,17 +235,20 @@ export function NewTaskPage() {
     );
   return (
     <div className="max-w-3xl mx-auto space-y-6">
-      <Link className="text-sm text-brand-300 hover:underline" to="/tasks">
+      <Link className="text-sm text-brand-700 dark:text-brand-300 hover:underline" to="/tasks">
         All tasks
       </Link>
       <header>
-        <h1 className="text-3xl font-semibold">Start with a clear brief.</h1>
-        <p className="text-surface-400 mt-2">
+        <h1 className="text-3xl font-semibold text-ink">Start with a clear brief.</h1>
+        <p className="text-ink-muted mt-2">
           Save your task first. Guidance and review follow in the workspace.
         </p>
       </header>
       {error && (
-        <p role="alert" className="p-4 rounded-lg border border-rose-800 text-rose-200">
+        <p
+          role="alert"
+          className="p-4 rounded-lg border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-200"
+        >
           {error}{' '}
           {!registry && (
             <button className="underline" onClick={() => setReload((n) => n + 1)}>
@@ -250,7 +259,7 @@ export function NewTaskPage() {
       )}
       {registry ? (
         <form
-          className="rounded-xl border border-surface-800 bg-surface-900/40 p-5 sm:p-7 space-y-6"
+          className="rounded-xl border border-line bg-panel p-5 sm:p-7 space-y-6 shadow-sm"
           onSubmit={async (e) => {
             e.preventDefault();
             if (!value.module_ids.length) {
@@ -274,11 +283,11 @@ export function NewTaskPage() {
             <Button size="lg" loading={busy} type="submit">
               Create task
             </Button>
-            <span className="text-sm text-surface-400">Saved as a draft for human review.</span>
+            <span className="text-sm text-ink-muted">Saved as a draft for human review.</span>
           </div>
         </form>
       ) : (
-        !error && <p role="status">Loading module registry…</p>
+        !error && <p role="status" className="text-ink-muted">Loading module registry…</p>
       )}
     </div>
   );

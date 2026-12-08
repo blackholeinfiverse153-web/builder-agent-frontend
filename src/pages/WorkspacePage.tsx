@@ -712,15 +712,15 @@ export const WorkspacePage: React.FC = () => {
   return (
     <div className="min-h-[calc(100vh-5rem)] lg:h-[calc(100vh-5rem)] flex flex-col gap-3">
       {/* Workspace Top Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-surface-900/60 border border-surface-800 rounded-lg text-xs shrink-0">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-panel border border-line rounded-lg text-xs shrink-0 shadow-sm">
         <div className="flex items-center gap-3 min-w-0 max-w-full">
-          <span className="font-mono text-surface-400">Project:</span>
+          <span className="font-mono text-ink-muted">Project:</span>
           {projects.length > 0 ? (
             <select
               aria-label="Active project"
               value={activeProject?.id || ''}
               onChange={(e) => setActiveProjectId(e.target.value)}
-              className="min-w-0 max-w-full bg-surface-950 border border-surface-700 rounded px-2.5 py-1 text-xs text-white focus:outline-none focus:border-brand-500 font-mono"
+              className="min-w-0 max-w-full bg-elevated border border-line-strong rounded px-2.5 py-1 text-xs text-ink focus:outline-none focus:border-brand-500 font-mono"
             >
               {projects.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -729,7 +729,7 @@ export const WorkspacePage: React.FC = () => {
               ))}
             </select>
           ) : (
-            <span className="text-amber-400 font-mono">No active project</span>
+            <span className="text-amber-700 dark:text-amber-400 font-mono">No active project</span>
           )}
           {activeProject && (
             <Badge variant="cyan" size="sm">
@@ -742,12 +742,12 @@ export const WorkspacePage: React.FC = () => {
           <span
             className={`hidden sm:inline-flex items-center gap-1 text-[11px] font-mono px-2 py-0.5 rounded border ${
               aiStatus.state === 'gemini'
-                ? 'text-emerald-400 bg-emerald-400/10 border-emerald-400/20'
+                ? 'text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-400/10 border-emerald-200 dark:border-emerald-400/20'
                 : aiStatus.state === 'unavailable'
-                  ? 'text-rose-400 bg-rose-400/10 border-rose-400/20'
+                  ? 'text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-400/10 border-rose-200 dark:border-rose-400/20'
                   : aiStatus.state === 'none'
-                    ? 'text-amber-400 bg-amber-400/10 border-amber-400/20'
-                    : 'text-cyan-400 bg-cyan-400/10 border-cyan-400/20'
+                    ? 'text-amber-800 dark:text-amber-400 bg-amber-50 dark:bg-amber-400/10 border-amber-200 dark:border-amber-400/20'
+                    : 'text-cyan-800 dark:text-cyan-400 bg-cyan-50 dark:bg-cyan-400/10 border-cyan-200 dark:border-cyan-400/20'
             }`}
           >
             {aiStatus.state === 'none' || aiStatus.state === 'unavailable' ? (
@@ -760,10 +760,10 @@ export const WorkspacePage: React.FC = () => {
           <span
             className={`inline-flex items-center gap-1 text-[11px] font-mono px-2 py-0.5 rounded border ${
               approvalStatus.state === 'required'
-                ? 'text-emerald-400 bg-emerald-400/10 border-emerald-400/20'
+                ? 'text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-400/10 border-emerald-200 dark:border-emerald-400/20'
                 : approvalStatus.state === 'unavailable'
-                  ? 'text-rose-400 bg-rose-400/10 border-rose-400/20'
-                  : 'text-amber-400 bg-amber-400/10 border-amber-400/20'
+                  ? 'text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-400/10 border-rose-200 dark:border-rose-400/20'
+                  : 'text-amber-800 dark:text-amber-400 bg-amber-50 dark:bg-amber-400/10 border-amber-200 dark:border-amber-400/20'
             }`}
           >
             <ShieldCheck className="w-3 h-3" /> Human Gate: {approvalStatus.badgeLabel}
@@ -773,7 +773,7 @@ export const WorkspacePage: React.FC = () => {
 
       {reviewJob && <ReviewEvidence key={reviewJob.id} job={reviewJob} />}
       {trackingJobId && (
-        <p role="status" className="text-xs text-amber-300">
+        <p role="status" className="text-xs text-amber-700 dark:text-amber-300">
           Generation is still running. Its recorded status is being checked; source has not been
           changed.
         </p>
@@ -781,33 +781,35 @@ export const WorkspacePage: React.FC = () => {
       {/* Main 3-Column Work Area */}
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3 min-h-0">
         {/* Left Column: File Explorer (3 cols) */}
-        <div className="lg:col-span-3 rounded-lg border border-surface-800 bg-surface-900/40 flex flex-col overflow-hidden">
-          <div className="px-3 py-2 border-b border-surface-800 bg-surface-950/60 flex items-center justify-between text-xs">
-            <span className="font-semibold text-surface-300 font-mono flex items-center gap-1.5">
-              <FolderTree className="w-3.5 h-3.5 text-brand-400" /> Files
+        <div className="lg:col-span-3 rounded-lg border border-line bg-panel flex flex-col overflow-hidden shadow-sm">
+          <div className="px-3 py-2 border-b border-line bg-elevated/60 flex items-center justify-between text-xs">
+            <span className="font-semibold text-ink-secondary font-mono flex items-center gap-1.5">
+              <FolderTree className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400" /> Files
             </span>
             <div className="flex items-center gap-1">
               <button
                 onClick={handleCreateFile}
                 disabled={!activeProject}
-                className="p-1 rounded text-surface-400 hover:text-brand-300 hover:bg-surface-800 transition-colors disabled:opacity-50"
+                className="p-1 rounded text-ink-muted hover:text-brand-600 dark:hover:text-brand-300 hover:bg-subtle transition-colors disabled:opacity-50"
                 title="Create file"
               >
                 <Plus className="w-3.5 h-3.5" />
               </button>
-              <span className="text-[10px] font-mono text-surface-500">
+              <span className="text-[10px] font-mono text-ink-muted">
                 {currentFiles.length} items
               </span>
             </div>
           </div>
           <div className="flex-1 p-2 overflow-y-auto space-y-0.5">
             {filesLoading ? (
-              <div className="p-4 flex items-center justify-center gap-2 text-xs font-mono text-surface-400">
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-brand-400" />
+              <div className="p-4 flex items-center justify-center gap-2 text-xs font-mono text-ink-muted">
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-brand-500" />
                 <span>Loading files...</span>
               </div>
             ) : filesError ? (
-              <p className="text-xs text-rose-400 p-2 font-mono text-center">{filesError}</p>
+              <p className="text-xs text-rose-700 dark:text-rose-400 p-2 font-mono text-center">
+                {filesError}
+              </p>
             ) : currentFiles.length > 0 ? (
               currentFiles.map((f) => {
                 const isSelected = selectedFile?.id === f.id && !selectedProposedFile;
@@ -820,13 +822,15 @@ export const WorkspacePage: React.FC = () => {
                     }}
                     className={`group flex items-center justify-between px-2 py-1 text-xs font-mono rounded cursor-pointer transition-colors ${
                       isSelected
-                        ? 'bg-brand-600/20 text-brand-300 border border-brand-500/30'
-                        : 'text-surface-400 hover:text-surface-200 hover:bg-surface-800/40 border border-transparent'
+                        ? 'bg-brand-50 text-brand-700 border border-brand-200 dark:bg-brand-600/20 dark:text-brand-300 dark:border-brand-500/30'
+                        : 'text-ink-muted hover:text-ink hover:bg-elevated border border-transparent'
                     }`}
                   >
                     <div className="flex items-center gap-1.5 truncate">
                       <FileCode
-                        className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-brand-400' : 'text-surface-500'}`}
+                        className={`w-3.5 h-3.5 shrink-0 ${
+                          isSelected ? 'text-brand-600 dark:text-brand-400' : 'text-ink-faint'
+                        }`}
                       />
                       <span className="truncate">{f.name}</span>
                     </div>
@@ -835,7 +839,7 @@ export const WorkspacePage: React.FC = () => {
                         e.stopPropagation();
                         handleDeleteFile(f.id, f.path);
                       }}
-                      className="opacity-0 group-hover:opacity-100 p-0.5 rounded text-surface-500 hover:text-rose-400 transition-opacity"
+                      className="opacity-0 group-hover:opacity-100 p-0.5 rounded text-ink-muted hover:text-rose-600 dark:hover:text-rose-400 transition-opacity"
                       title="Delete file"
                     >
                       <Trash2 className="w-3 h-3" />
@@ -844,7 +848,7 @@ export const WorkspacePage: React.FC = () => {
                 );
               })
             ) : (
-              <p className="text-xs text-surface-500 p-2 font-mono text-center">
+              <p className="text-xs text-ink-muted p-2 font-mono text-center">
                 No files in project
               </p>
             )}
@@ -852,12 +856,12 @@ export const WorkspacePage: React.FC = () => {
         </div>
 
         {/* Center Column: AI Prompt & Chat Area (5 cols) */}
-        <div className="lg:col-span-5 rounded-lg border border-surface-800 bg-surface-900/40 flex flex-col overflow-hidden">
-          <div className="px-3 py-2 border-b border-surface-800 bg-surface-950/60 flex items-center justify-between text-xs">
-            <span className="font-semibold text-surface-300 font-mono flex items-center gap-1.5">
-              <Terminal className="w-3.5 h-3.5 text-brand-400" /> Agent Conversation
+        <div className="lg:col-span-5 rounded-lg border border-line bg-panel flex flex-col overflow-hidden shadow-sm">
+          <div className="px-3 py-2 border-b border-line bg-elevated/60 flex items-center justify-between text-xs">
+            <span className="font-semibold text-ink-secondary font-mono flex items-center gap-1.5">
+              <Terminal className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400" /> Agent Conversation
             </span>
-            <span className="text-[10px] font-mono text-surface-500">
+            <span className="text-[10px] font-mono text-ink-muted">
               {isSubmittingPrompt
                 ? 'Generating...'
                 : isLoadingPrompts
@@ -870,13 +874,15 @@ export const WorkspacePage: React.FC = () => {
           {(errorMessage || projectsError) && (
             <div
               role="alert"
-              className="p-2.5 mx-3 mt-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs font-mono flex items-start gap-2"
+              className="p-2.5 mx-3 mt-3 rounded-lg bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs font-mono flex items-start gap-2"
             >
-              <AlertTriangle className="w-4 h-4 shrink-0 text-rose-400 mt-0.5" />
+              <AlertTriangle className="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400 mt-0.5" />
               <div className="flex-1 space-y-1">
                 <p>{errorMessage || projectsError}</p>
                 {errorMessage && errorRetryHint && (
-                  <p className="text-[11px] text-rose-200/80">{errorRetryHint}</p>
+                  <p className="text-[11px] text-rose-600 dark:text-rose-200/80">
+                    {errorRetryHint}
+                  </p>
                 )}
               </div>
               {errorMessage && (
@@ -886,7 +892,7 @@ export const WorkspacePage: React.FC = () => {
                     setErrorMessage(null);
                     setErrorRetryHint(null);
                   }}
-                  className="text-surface-500 hover:text-white"
+                  className="text-ink-muted hover:text-ink"
                   aria-label="Dismiss error"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -897,29 +903,29 @@ export const WorkspacePage: React.FC = () => {
 
           {/* Pending Changes Review Card (Phase 6 Human Approval Gate) */}
           {pendingJob && proposedChanges.length > 0 && (
-            <div className="m-3 p-3.5 rounded-xl border border-amber-500/40 bg-amber-950/20 backdrop-blur-md shadow-lg space-y-3 font-mono text-xs">
+            <div className="m-3 p-3.5 rounded-xl border border-amber-300 dark:border-amber-500/40 bg-amber-50/70 dark:bg-amber-950/20 backdrop-blur-md shadow-md space-y-3 font-mono text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <FileDiff className="w-4 h-4 text-amber-400" />
-                  <span className="font-bold text-white">AI Proposed Code Changes</span>
+                  <FileDiff className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                  <span className="font-bold text-ink">AI Proposed Code Changes</span>
                   <Badge variant="warning" size="sm">
                     Pending Approval
                   </Badge>
                 </div>
-                <span className="text-[10px] text-surface-400">
+                <span className="text-[10px] text-ink-muted">
                   Model: {pendingJob.model || 'gemini'}
                 </span>
               </div>
 
               {pendingJob.explanation && (
-                <p className="text-[11px] text-surface-300 bg-surface-950/60 p-2.5 rounded border border-surface-800 leading-relaxed font-sans">
+                <p className="text-[11px] text-ink-secondary bg-panel p-2.5 rounded border border-line leading-relaxed font-sans">
                   {pendingJob.explanation}
                 </p>
               )}
 
               {/* Proposed Files List */}
               <div className="space-y-1">
-                <span className="text-[10px] text-surface-500 uppercase tracking-wider">
+                <span className="text-[10px] text-ink-muted uppercase tracking-wider">
                   Proposed Files ({proposedChanges.length}):
                 </span>
                 <div className="space-y-1">
@@ -929,8 +935,8 @@ export const WorkspacePage: React.FC = () => {
                       onClick={() => setSelectedProposedFile(change)}
                       className={`flex items-center justify-between px-2.5 py-1.5 rounded cursor-pointer transition-colors ${
                         selectedProposedFile?.path === change.path
-                          ? 'bg-amber-500/20 text-amber-200 border border-amber-500/30'
-                          : 'bg-surface-950/40 text-surface-300 hover:bg-surface-900 border border-transparent'
+                          ? 'bg-amber-100 dark:bg-amber-500/20 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-500/30'
+                          : 'bg-panel text-ink-secondary hover:bg-elevated border border-line'
                       }`}
                     >
                       <span className="truncate">{change.path}</span>
@@ -952,7 +958,7 @@ export const WorkspacePage: React.FC = () => {
               </div>
 
               {/* Action Buttons */}
-              <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-surface-800">
+              <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-amber-200 dark:border-surface-800">
                 <Button
                   size="sm"
                   variant="outline"
@@ -989,14 +995,14 @@ export const WorkspacePage: React.FC = () => {
                 key={msg.id}
                 className={`p-3 rounded-lg border ${
                   msg.sender === 'user'
-                    ? 'bg-brand-950/40 border-brand-500/30 text-surface-100 ml-4'
+                    ? 'bg-brand-50 dark:bg-brand-950/40 border-brand-200 dark:border-brand-500/30 text-ink ml-4'
                     : msg.sender === 'system'
-                      ? 'bg-surface-950/60 border-surface-800 text-surface-400'
-                      : 'bg-surface-900 border-surface-800 text-surface-200 mr-4'
+                      ? 'bg-elevated/70 border-line text-ink-muted'
+                      : 'bg-panel border-line text-ink-secondary mr-4'
                 }`}
               >
-                <div className="flex items-center justify-between text-[10px] text-surface-500 mb-1">
-                  <span className="font-bold uppercase tracking-wider text-brand-400">
+                <div className="flex items-center justify-between text-[10px] text-ink-muted mb-1">
+                  <span className="font-bold uppercase tracking-wider text-brand-600 dark:text-brand-400">
                     {msg.sender}
                   </span>
                   <span>{msg.timestamp}</span>
@@ -1007,8 +1013,8 @@ export const WorkspacePage: React.FC = () => {
                     <div
                       className={`text-[10px] flex items-center gap-1 ${
                         msg.metadata?.failureStatus === 'failed'
-                          ? 'text-rose-400'
-                          : 'text-amber-400'
+                          ? 'text-rose-700 dark:text-rose-400'
+                          : 'text-amber-700 dark:text-amber-400'
                       }`}
                     >
                       <AlertTriangle className="w-3 h-3 shrink-0" />
@@ -1019,7 +1025,7 @@ export const WorkspacePage: React.FC = () => {
                       </span>
                     </div>
                     {msg.metadata?.failureHint && (
-                      <p className="text-[10px] text-surface-400 leading-relaxed">
+                      <p className="text-[10px] text-ink-muted leading-relaxed">
                         {msg.metadata.failureHint}
                       </p>
                     )}
@@ -1032,7 +1038,7 @@ export const WorkspacePage: React.FC = () => {
           {/* Prompt input form */}
           <form
             onSubmit={handleSendPrompt}
-            className="p-2 border-t border-surface-800 bg-surface-950/40"
+            className="p-2 border-t border-line bg-elevated/50"
           >
             <div className="flex items-center gap-2">
               <input
@@ -1049,7 +1055,7 @@ export const WorkspacePage: React.FC = () => {
                 disabled={!activeProject || isSubmittingPrompt || !!trackingJobId}
                 value={promptInput}
                 onChange={(e) => setPromptInput(e.target.value)}
-                className="flex-1 min-w-0 bg-surface-900 border border-surface-800 rounded-lg px-3 py-2 text-xs text-surface-100 placeholder-surface-500 focus:outline-none focus:border-brand-500 font-mono disabled:opacity-50"
+                className="flex-1 min-w-0 bg-panel border border-line-strong rounded-lg px-3 py-2 text-xs text-ink placeholder-ink-faint focus:outline-none focus:border-brand-500 font-mono disabled:opacity-50"
               />
               <Button
                 type="submit"
@@ -1068,46 +1074,48 @@ export const WorkspacePage: React.FC = () => {
         </div>
 
         {/* Right Column: Code & Diff Preview Panel (4 cols) */}
-        <div className="lg:col-span-4 rounded-lg border border-surface-800 bg-surface-900/40 flex flex-col overflow-hidden">
-          <div className="px-3 py-2 border-b border-surface-800 bg-surface-950/60 flex items-center justify-between text-xs">
-            <span className="font-semibold text-surface-300 font-mono flex items-center gap-1.5 truncate">
+        <div className="lg:col-span-4 rounded-lg border border-line bg-panel flex flex-col overflow-hidden shadow-sm">
+          <div className="px-3 py-2 border-b border-line bg-elevated/60 flex items-center justify-between text-xs">
+            <span className="font-semibold text-ink-secondary font-mono flex items-center gap-1.5 truncate">
               {selectedProposedFile ? (
                 <>
-                  <FileDiff className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                  <span className="text-amber-300">Proposed: {selectedProposedFile.path}</span>
+                  <FileDiff className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                  <span className="text-amber-700 dark:text-amber-300">
+                    Proposed: {selectedProposedFile.path}
+                  </span>
                 </>
               ) : selectedFile ? (
                 <>
-                  <Eye className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                  <Eye className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400 shrink-0" />
                   <span>{selectedFile.name}</span>
                 </>
               ) : (
                 'Code Preview'
               )}
             </span>
-            <span className="text-[10px] font-mono text-surface-500">
+            <span className="text-[10px] font-mono text-ink-muted">
               {selectedProposedFile
                 ? `${selectedProposedFile.action.toUpperCase()} (${selectedProposedFile.language})`
                 : selectedFile?.language || 'raw'}
             </span>
           </div>
-          <div className="flex-1 p-2 overflow-hidden bg-surface-950">
+          <div className="flex-1 p-2 overflow-hidden bg-panel">
             {selectedProposedFile ? (
               <div className="h-full overflow-y-auto space-y-3 text-xs">
                 <section aria-label="Current source">
-                  <h3 className="text-surface-400 mb-1">Current source</h3>
-                  <pre className="whitespace-pre-wrap break-words rounded border border-surface-800 p-2 text-surface-300">
+                  <h3 className="text-ink-muted mb-1">Current source</h3>
+                  <pre className="whitespace-pre-wrap break-words rounded border border-line bg-elevated p-2 text-ink-secondary">
                     {currentFiles.find((f) => f.path === selectedProposedFile.path)?.content ??
                       '(File does not exist)'}
                   </pre>
                 </section>
                 <section aria-label="Proposed source">
-                  <h3 className="text-amber-300 mb-1">
+                  <h3 className="text-amber-700 dark:text-amber-300 mb-1">
                     {selectedProposedFile.action === 'delete'
                       ? 'Proposed deletion'
                       : 'Proposed source'}
                   </h3>
-                  <pre className="whitespace-pre-wrap break-words rounded border border-amber-500/30 p-2 text-surface-200">
+                  <pre className="whitespace-pre-wrap break-words rounded border border-amber-300 dark:border-amber-500/30 bg-elevated p-2 text-ink">
                     {selectedProposedFile.action === 'delete'
                       ? 'This file will be deleted only after approval.'
                       : selectedProposedFile.content}
@@ -1121,7 +1129,7 @@ export const WorkspacePage: React.FC = () => {
                 readOnly={true}
               />
             ) : (
-              <div className="h-full flex items-center justify-center text-xs font-mono text-surface-500">
+              <div className="h-full flex items-center justify-center text-xs font-mono text-ink-muted">
                 Select a file from the explorer or review proposed AI changes
               </div>
             )}
@@ -1130,16 +1138,16 @@ export const WorkspacePage: React.FC = () => {
       </div>
 
       {/* Bottom Row: Logs & Output Panel */}
-      <div className="h-44 rounded-lg border border-surface-800 bg-surface-900/40 flex flex-col overflow-hidden shrink-0">
+      <div className="h-44 rounded-lg border border-line bg-panel flex flex-col overflow-hidden shrink-0 shadow-sm">
         {/* Tab Header */}
-        <div className="px-3 py-1.5 border-b border-surface-800 bg-surface-950/80 flex items-center justify-between text-xs">
+        <div className="px-3 py-1.5 border-b border-line bg-elevated/60 flex items-center justify-between text-xs">
           <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={() => setBottomTab('logs')}
               className={`px-2.5 py-1 rounded font-mono text-xs transition-colors ${
                 bottomTab === 'logs'
-                  ? 'bg-surface-800 text-white font-medium'
-                  : 'text-surface-400 hover:text-white'
+                  ? 'bg-panel text-ink font-medium shadow-sm border border-line'
+                  : 'text-ink-muted hover:text-ink'
               }`}
             >
               Workspace Logs ({logs.length})
@@ -1148,8 +1156,8 @@ export const WorkspacePage: React.FC = () => {
               onClick={() => setBottomTab('tests')}
               className={`px-2.5 py-1 rounded font-mono text-xs transition-colors ${
                 bottomTab === 'tests'
-                  ? 'bg-surface-800 text-white font-medium'
-                  : 'text-surface-400 hover:text-white'
+                  ? 'bg-panel text-ink font-medium shadow-sm border border-line'
+                  : 'text-ink-muted hover:text-ink'
               }`}
             >
               Test Results ({testResults.length})
@@ -1158,8 +1166,8 @@ export const WorkspacePage: React.FC = () => {
               onClick={() => setBottomTab('audit')}
               className={`px-2.5 py-1 rounded font-mono text-xs transition-colors ${
                 bottomTab === 'audit'
-                  ? 'bg-surface-800 text-white font-medium'
-                  : 'text-surface-400 hover:text-white'
+                  ? 'bg-panel text-ink font-medium shadow-sm border border-line'
+                  : 'text-ink-muted hover:text-ink'
               }`}
             >
               Audit History ({auditHistory.length})
@@ -1167,7 +1175,7 @@ export const WorkspacePage: React.FC = () => {
           </div>
           <button
             onClick={() => setLogs([])}
-            className="p-1 rounded text-surface-500 hover:text-rose-400 transition-colors"
+            className="p-1 rounded text-ink-muted hover:text-rose-600 dark:hover:text-rose-400 transition-colors"
             title="Clear logs"
           >
             <Trash2 className="w-3.5 h-3.5" />
@@ -1175,28 +1183,28 @@ export const WorkspacePage: React.FC = () => {
         </div>
 
         {/* Tab Body */}
-        <div className="flex-1 p-2.5 font-mono text-xs overflow-y-auto space-y-1 bg-surface-950">
+        <div className="flex-1 p-2.5 font-mono text-xs overflow-y-auto space-y-1 bg-panel">
           {bottomTab === 'logs' &&
             (logs.length === 0 ? (
-              <p className="text-surface-500 text-[11px]">No active logs.</p>
+              <p className="text-ink-muted text-[11px]">No active logs.</p>
             ) : (
               logs.map((log) => (
                 <div key={log.id} className="flex items-start gap-2 text-[11px] leading-relaxed">
-                  <span className="text-surface-500 shrink-0">[{log.timestamp}]</span>
+                  <span className="text-ink-muted shrink-0">[{log.timestamp}]</span>
                   <span
                     className={`font-semibold shrink-0 uppercase text-[10px] px-1 rounded ${
                       log.level === 'warn'
-                        ? 'bg-amber-500/20 text-amber-400'
+                        ? 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-400'
                         : log.level === 'error'
-                          ? 'bg-rose-500/20 text-rose-400'
+                          ? 'bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-400'
                           : log.level === 'success'
-                            ? 'bg-emerald-500/20 text-emerald-400'
-                            : 'bg-brand-500/20 text-brand-400'
+                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-400'
+                            : 'bg-brand-100 text-brand-700 dark:bg-brand-500/20 dark:text-brand-400'
                     }`}
                   >
                     {log.level}
                   </span>
-                  <span className="text-surface-300">{log.message}</span>
+                  <span className="text-ink-secondary">{log.message}</span>
                 </div>
               ))
             ))}
@@ -1204,16 +1212,19 @@ export const WorkspacePage: React.FC = () => {
           {bottomTab === 'tests' && (
             <div className="space-y-1 text-[11px]">
               {isLoadingMetadata ? (
-                <p className="text-surface-400 text-[11px] flex items-center gap-1.5">
+                <p className="text-ink-muted text-[11px] flex items-center gap-1.5">
                   <Loader2 className="w-3 h-3 animate-spin" /> Loading test results...
                 </p>
               ) : testResults.length === 0 ? (
-                <p className="text-surface-500 text-[11px]">
+                <p className="text-ink-muted text-[11px]">
                   No test runs recorded for this project in the backend database.
                 </p>
               ) : (
                 testResults.map((r) => (
-                  <div key={r.id} className="flex items-center gap-2 text-emerald-400">
+                  <div
+                    key={r.id}
+                    className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400"
+                  >
                     <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                     <span>
                       {r.test_suite} [Passed: {r.passed_count}, Failed: {r.failed_count}] (
@@ -1226,23 +1237,23 @@ export const WorkspacePage: React.FC = () => {
           )}
 
           {bottomTab === 'audit' && (
-            <div className="text-[11px] text-surface-400 space-y-1">
+            <div className="text-[11px] text-ink-muted space-y-1">
               {isLoadingMetadata ? (
-                <p className="text-surface-400 text-[11px] flex items-center gap-1.5">
+                <p className="text-ink-muted text-[11px] flex items-center gap-1.5">
                   <Loader2 className="w-3 h-3 animate-spin" /> Loading audit history...
                 </p>
               ) : auditHistory.length === 0 ? (
-                <p className="text-surface-500 text-[11px]">No activity history logged yet.</p>
+                <p className="text-ink-muted text-[11px]">No activity history logged yet.</p>
               ) : (
                 auditHistory.map((h) => (
                   <div key={h.id} className="flex items-start gap-2 leading-relaxed">
-                    <span className="text-surface-500 shrink-0">
+                    <span className="text-ink-muted shrink-0">
                       [{new Date(h.created_at).toLocaleTimeString()}]
                     </span>
-                    <span className="text-cyan-400 font-semibold uppercase text-[10px]">
+                    <span className="text-cyan-700 dark:text-cyan-400 font-semibold uppercase text-[10px]">
                       {h.action_type}:
                     </span>
-                    <span className="text-surface-300">{h.description}</span>
+                    <span className="text-ink-secondary">{h.description}</span>
                   </div>
                 ))
               )}
