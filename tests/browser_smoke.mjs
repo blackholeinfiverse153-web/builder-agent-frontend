@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import { createServer as createSocket } from 'node:net';
 import { spawn } from 'node:child_process';
 import { promises as fs } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer-core';
@@ -18,6 +19,9 @@ const backend = path.resolve(
 const cacheRoot = path.join(root, '.cache');
 await fs.mkdir(cacheRoot, { recursive: true });
 const temporary = await fs.mkdtemp(path.join(cacheRoot, 'browser-'));
+// Coding workspaces live outside the project tree: a running Vite dev server watches
+// this folder, and on Windows its directory handles block the atomic workspace rename.
+const codingTemporary = await fs.mkdtemp(path.join(os.tmpdir(), 'bhiv-coding-browser-'));
 const schemaRecovery = process.argv.includes('--schema-recovery');
 const evidenceDir = process.env.BHIV_EVIDENCE_DIR
   ? path.resolve(process.env.BHIV_EVIDENCE_DIR)
@@ -100,7 +104,7 @@ try {
     GEMINI_API_KEY: 'offline-test-double',
     PROMPT_RATE_LIMIT_SECONDS: '0',
     REQUIRE_HUMAN_APPROVAL: 'true',
-    BHIV_BROWSER_CODING_BASE: temporary,
+    BHIV_BROWSER_CODING_BASE: codingTemporary,
     GROQ_API_KEY: '',
     OPENROUTER_API_KEY: '',
   };
@@ -464,6 +468,8 @@ try {
   );
   console.log(JSON.stringify({ result: 'passed', checks: results }, null, 2));
 } catch (error) {
+  // The fixture API's own log (e.g. a server-side traceback) explains UI timeouts.
+  await fs.writeFile(path.join(cacheRoot, 'browser-server.log'), String(serverOutput || '')).catch(() => {});
   if (page) {
     await page
       .screenshot({ path: path.join(cacheRoot, 'browser-failure.png'), fullPage: true })
@@ -494,4 +500,14 @@ try {
   if (!path.resolve(temporary).startsWith(path.resolve(cacheRoot) + path.sep))
     throw new Error('Unsafe temporary path');
   await fs.rm(temporary, { recursive: true, force: true });
+  if (!path.basename(codingTemporary).startsWith('bhiv-coding-browser-') ||
+      !path.resolve(codingTemporary).startsWith(path.resolve(os.tmpdir()) + path.sep))
+    throw new Error('Unsafe coding temporary path');
+  // Workspace files are read-only by design; make them writable before removal.
+  await fs.rm(codingTemporary, { recursive: true, force: true, maxRetries: 3 }).catch(async () => {
+    for (const name of await fs.readdir(codingTemporary, { recursive: true })) {
+      await fs.chmod(path.join(codingTemporary, name), 0o666).catch(() => {});
+    }
+    await fs.rm(codingTemporary, { recursive: true, force: true });
+  });
 }

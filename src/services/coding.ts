@@ -1,5 +1,5 @@
 import { apiRequest, ApiError, getApiBaseUrl } from './api';
-import type { CodingAssignment, CodingCapabilities, CodingRun, CodingRunSummary } from '../types/coding';
+import type { CodingAssignment, CodingCapabilities, CodingFailureDetails, CodingRun, CodingRunSummary } from '../types/coding';
 
 type Pending = { key: string; body: unknown };
 const pending = new Map<string, Pending>();
@@ -55,6 +55,46 @@ export const codingApi = {
   evidence: (run: CodingRun) => apiRequest<unknown>(path(run.id) + '/evidence'),
   dataset: () => apiRequest<unknown>('/coding/evaluation/dataset'),
 };
+
+export function errorText(error: unknown) {
+  if (!(error instanceof Error)) return 'Request failed. Reload to check its outcome.';
+  const code = error instanceof ApiError && typeof error.data?.code === 'string' ? ` (${error.data.code})` : '';
+  return error.message + code;
+}
+
+/** A 4xx is a definitive server answer; only lost or 5xx outcomes may still be pending. */
+export const outcomeUncertain = (error: unknown) => !(error instanceof ApiError && error.status >= 400 && error.status < 500);
+
+const reasons: Record<string, string> = {
+  schema_validation: 'Model output failed the strict plan schema',
+  invalid_json: 'Model output was not complete valid JSON',
+  empty_response: 'Model returned no plan',
+  oversized_response: 'Model output exceeded its size limit',
+  incomplete_response: 'Model stopped before completing the plan',
+  missing_candidate: 'Provider returned no completed candidate',
+  unexpected_tool_output: 'Provider returned tool or non-text output',
+  provider_contract_error: 'Provider response did not match the expected contract',
+  provider_http_error: 'Provider rejected the request',
+  timeout: 'Provider request timed out',
+  network: 'Provider could not be reached',
+  request_failed: 'Provider request failed',
+};
+
+/** Readable lines from bounded failure metadata. Values are already allow-listed by the API. */
+export function describeFailure(details?: CodingFailureDetails): string[] {
+  if (!details) return [];
+  const lines = [`Cause: ${reasons[details.reason] || details.reason.replace(/_/g, ' ')} (${details.reason})`];
+  if (details.fields?.length) lines.push('Fields: ' + details.fields.map(item => `${item.field} — ${item.type.replace(/_/g, ' ')}`).join('; '));
+  if (details.finish_reason) lines.push(`Finish reason: ${details.finish_reason}`);
+  const tokens = [
+    details.output_tokens !== undefined && `output tokens ${details.output_tokens}`,
+    details.thinking_tokens !== undefined && `thinking tokens ${details.thinking_tokens}`,
+  ].filter(Boolean);
+  if (tokens.length) lines.push('Usage: ' + tokens.join(' · '));
+  if (details.http_status) lines.push(`HTTP status: ${details.http_status}${details.provider_status ? ` ${details.provider_status}` : ''}`);
+  if (details.line) lines.push(`JSON position: line ${details.line}, column ${details.column ?? '?'}`);
+  return lines;
+}
 
 export function codingStatus(status: string) {
   const labels: Record<string, string> = {

@@ -1,6 +1,47 @@
-# Latest delivery: governed Coding Runtime - 2026-12-05
+# Coding Agent review packet - frontend - 8 December 2026
 
-Read [CODING_REVIEW_PACKET.md](CODING_REVIEW_PACKET.md) for the current paired workflow, actual unit/build checks and browser/runtime acceptance blockers. Older entries below are historical and do not establish acceptance of the new coding workflow.
+**Entry point and run command.**
+1. From a normal PowerShell terminal, run `powershell -ExecutionPolicy Bypass -File "C:\Users\acer\Downloads\Agent Sandbox\upstream-backend\scripts\start_coding_demo.ps1"`.
+2. Open http://127.0.0.1:5173/#/coding.
+3. Unit tests and build: `npm test` and `npm run build`. Browser checks: `npm run test:browser`.
+
+**Core flow files.**
+- `src/pages/CodingPage.tsx`: intake, actions and review.
+- `src/components/editor/CodingEvidence.tsx`: plan, diff, execution and failure evidence.
+- `src/services/coding.ts`: idempotent API client, status labels and failure descriptions.
+
+**Live flow and sample task.** Follow backend `docs/CODING_RUNTIME.md` steps 1-8: `manual-demo:add-001` as the success run and `manual-demo:fail-001` as the deliberately failing run, each with a distinct reviewer decision.
+
+**What changed in this revision.**
+- Planning failures now show their bounded cause (reason, contract fields, finish reason, tokens, HTTP status).
+- Every model attempt is listed.
+- **Generate** respects the two-attempt budget.
+- Retry hints appear only for uncertain outcomes, and banners include the server code.
+- The capabilities panel shows a per-repository permission summary (task pack A7).
+- The evidence view shows the isolation runtime, policy and prompt-provenance digests, the plan-approval actor and recorded toolchain versions.
+- All new fields are optional, so older runs still render.
+- Not touched: the existing Builder Workspace source-only approval, routing, authentication and the other pages.
+
+**Tests.** `npm test`: **59 passed** (3 new cases: failure explanation and attempt history; approval actor, provenance and toolchain versions; definitive vs uncertain errors). `npm run build` passed with the existing large CodeMirror chunk warning. `npm run test:browser` **passed**, including the coding workflow, which had never run before (Chromium could not launch on 5 Dec). Three pre-existing harness defects were fixed:
+- the account switch now reloads the page;
+- each intake waits for its own new run;
+- coding fixtures live outside the Vite-watched tree.
+
+New screenshots: `evidence/coding-desktop.png` and `evidence/coding-mobile.png` (model and runner doubles, labelled).
+
+**Proof.** The paired backend packet records the live Gemini fix, the actual Docker success/failure runs and a live-model run through the real API into real containers. A UI-driven run with human approval and review in the browser is still the user's step. Local acceptance is not PARIKSHAK validation or SETU closure.
+
+**Limitations and next owners.**
+- Riddhi: capture browser screenshots of the success and failure runs.
+- Hemanth: backend handover.
+- Harsha: SumScript.
+- The authorised reviewer: the human decision.
+
+---
+
+# Earlier delivery: governed Coding Runtime - 2026-12-05
+
+Read [CODING_REVIEW_PACKET.md](CODING_REVIEW_PACKET.md) for the 5 December paired workflow, unit/build checks and the browser/runtime blockers at that time. Older entries below are historical and do not establish acceptance of the new coding workflow.
 
 ---
 

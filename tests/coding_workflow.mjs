@@ -10,7 +10,12 @@ export async function runCodingWorkflow({page, click, waitText, textVisible, unt
     const {access_token: token} = await response.json();
     await page.evaluate(value => sessionStorage.setItem('bhiv_auth_token', value), token);
     await page.goto(uiBase + '/#/coding');
+    // A hash-only goto keeps the same document, so the app would keep the
+    // previously signed-in user. Reload so the session is read for this account.
+    await page.reload();
     await waitText('Available capabilities');
+    const me = await (await fetch(apiBase + '/auth/me', {headers: {Authorization: `Bearer ${token}`}})).json();
+    await waitText(`Your account ID: ${me.id}`);
     return token;
   };
   const field = async (label, value) => {
@@ -38,6 +43,8 @@ export async function runCodingWorkflow({page, click, waitText, textVisible, unt
     deadline.setMinutes(deadline.getMinutes() - deadline.getTimezoneOffset());
     await field('Deadline (your local time)', deadline.toISOString().slice(0,16));
     await click('Inspect approved repository');
+    // Earlier runs may already show "Repository inspected"; wait for this run itself.
+    await until(() => page.evaluate(ref => document.querySelector('[aria-label="Selected coding run"] h2')?.textContent === ref && !document.querySelector('p[role="status"]'), reference), 'inspected run ' + reference);
     await waitText('Repository inspected');
   };
   const planAndRun = async () => {

@@ -14,6 +14,7 @@ export interface CodingRepository {
   reviewer_ids: string[];
   can_create: boolean;
   allow_external_context: boolean;
+  owner_operations?: string[];
   commands: CodingCommand[];
 }
 export interface CodingCapabilities {
@@ -27,6 +28,7 @@ export interface CodingCapabilities {
   integration_status: { component: string; status: string; live_verified: boolean }[];
   blockers: { code: string; message: string }[];
   real_world_execution: false;
+  policy_sha256?: string;
 }
 export interface CodingAssignment {
   mode: 'manual_test';
@@ -61,6 +63,27 @@ export interface CodingResult {
   output_truncated?: boolean;
   output_secret_redacted?: boolean;
 }
+/** Bounded, allow-listed cause metadata; never raw model output or provider text. */
+export interface CodingFailureDetails {
+  reason: string;
+  fields?: { field: string; type: string }[];
+  finish_reason?: string;
+  output_tokens?: number;
+  thinking_tokens?: number;
+  http_status?: number;
+  provider_status?: string;
+  line?: number;
+  column?: number;
+}
+export interface CodingFailure { code: string; message: string; details?: CodingFailureDetails }
+export interface CodingPlanningAttempt {
+  attempt: number | null;
+  at: string;
+  outcome: string;
+  details?: CodingFailureDetails;
+  tokens_used?: number;
+  resolved_model?: string;
+}
 export interface CodingRunSummary {
   id: string;
   revision: number;
@@ -72,7 +95,7 @@ export interface CodingRunSummary {
   task_ref: string;
   repository_id: string;
   goal: string;
-  failure?: { code: string; message: string };
+  failure?: CodingFailure;
 }
 export interface CodingRun extends Omit<CodingRunSummary, 'task_ref' | 'repository_id' | 'goal' | 'failure'> {
   details: {
@@ -87,13 +110,15 @@ export interface CodingRun extends Omit<CodingRunSummary, 'task_ref' | 'reposito
     cost: number | null;
     snapshot: { commit: string; sha256: string; files: Record<string, string>; detected_languages?: Record<string, string>; unclassified_paths?: string[] };
     commands: CodingCommand[];
-    plan?: { summary: string; steps: string[]; risks: string[]; changes: { path: string; content: string; action: string }[] };
+    runtime_class?: string;
+    plan?: { summary: string; steps: string[]; risks: string[]; changes: { path: string; content: string; action: string }[]; instruction_sha256?: string; response_schema_sha256?: string };
     plan_sha256?: string;
-    plan_approval?: { actor_id: string; at: string; plan_sha256: string };
+    plan_approval?: { actor_id: string; at: string; plan_sha256: string; kind?: string };
+    planning_attempts?: CodingPlanningAttempt[];
     diff?: string;
     execution?: { started_at: string; finished_at?: string; commands: CodingResult[]; source_modified: boolean; toolchain_versions: Record<string, string> };
     review?: { decision: string; comment: string; actor_id: string; at: string };
-    failure?: { code: string; message: string };
+    failure?: CodingFailure;
     events: { revision: number; event: string; at: string; status: string }[];
     independent_validation: { authority: string; status: string };
     canonical_evidence: { authority: string; status: string };

@@ -2,12 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '../components/common/Button';
 import { CodingEvidence } from '../components/editor/CodingEvidence';
 import { useAuth } from '../context/AuthContext';
-import { codingApi, codingStatus } from '../services/coding';
+import { codingApi, codingStatus, errorText, outcomeUncertain } from '../services/coding';
 import type { CodingCapabilities, CodingRun, CodingRunSummary } from '../types/coding';
 
 const input = 'w-full rounded-lg border border-surface-700 bg-surface-950 px-3 py-2 text-base text-white focus:outline-none focus:ring-2 focus:ring-brand-500';
 const panel = 'rounded-xl border border-surface-800 bg-surface-900/40 p-5 space-y-4';
-const errorText = (error: unknown) => error instanceof Error ? error.message : 'Request failed. Reload to check its outcome.';
 
 function download(value: unknown, filename: string) {
   const url = URL.createObjectURL(new Blob([JSON.stringify(value, null, 2)], { type: 'application/json' }));
@@ -41,6 +40,7 @@ export function CodingPage() {
   const repository = capabilities?.repositories.find(item => item.id === repositoryId);
   const owner = !!run && run.owner_id === user?.id;
   const reviewer = !!run && run.reviewer_id === user?.id && !owner;
+  const attemptsLeft = !!run && run.details.model_attempts < run.details.assignment.model_attempt_budget;
 
   const load = useCallback(async () => {
     const current = epoch.current;
@@ -95,7 +95,7 @@ export function CodingPage() {
       setRun(next);
       void load();
     } catch (failure) {
-      if (mounted.current && current === epoch.current && action === operation.current) setError(errorText(failure) + ' Reload to confirm the outcome. Retrying plan/run/intake reuses the saved request.');
+      if (mounted.current && current === epoch.current && action === operation.current) setError(errorText(failure) + (outcomeUncertain(failure) ? ' Reload to confirm the outcome. Retrying plan/run/intake reuses the saved request.' : ''));
     } finally {
       if (mounted.current && action === operation.current) setBusy('');
     }
@@ -117,7 +117,10 @@ export function CodingPage() {
     {capabilities && <>
       <section className={panel} aria-label="Runtime configuration">
         <div className="flex flex-wrap justify-between gap-3"><h2 className="text-lg font-semibold text-white">Available capabilities</h2><Button variant="outline" onClick={() => { setError(''); void load(); }}>Refresh capabilities</Button></div>
-        {capabilities.agent && <p>{capabilities.agent.id} · version {capabilities.agent.version} · supervisor {capabilities.agent.supervisor}</p>}
+        {capabilities.agent && <p>{capabilities.agent.id} · version {capabilities.agent.version} · supervisor {capabilities.agent.supervisor} · {capabilities.agent.registry_status.replace(/_/g, ' ')}</p>}
+        {capabilities.repositories.length > 0 && <ul aria-label="Permission summary" className="space-y-1 text-sm">{capabilities.repositories.map(item => <li key={item.id}>
+          <strong>{item.name}</strong> · your role: {item.can_create ? 'owner' : 'reviewer'} · owner operations: {(item.owner_operations || []).join(', ') || 'not reported'} · writable files: {item.write_paths.join(', ')} · fixed commands: {item.commands.length} · external context: {item.allow_external_context ? 'allowed' : 'blocked'}
+        </li>)}</ul>}
         <p>Runtime enabled: {capabilities.enabled ? 'yes' : 'no'}. Toolchain configuration alone does not prove a successful execution.</p>
         {capabilities.blockers.map(item => <p key={item.code} className="text-amber-300">{item.message}</p>)}
         <div className="flex flex-wrap gap-3">{capabilities.toolchains.map(tool => <p key={tool.language} className="rounded border border-surface-700 px-3 py-2 text-sm">{tool.language}: {tool.status.replace(/_/g, ' ')}</p>)}</div>
@@ -159,7 +162,8 @@ export function CodingPage() {
       <p>{run.details.assignment.goal}</p>
       <CodingEvidence run={run} />
       <div className="flex flex-wrap gap-3">
-        {owner && ['inspected', 'planning'].includes(run.status) || owner && run.status === 'blocked' && !run.details.execution ? <Button disabled={!!busy} onClick={() => void act('Generating plan', () => codingApi.plan(user!.id, run))}>Generate implementation plan</Button> : null}
+        {owner && ['inspected', 'planning'].includes(run.status) || owner && run.status === 'blocked' && !run.details.execution && attemptsLeft ? <Button disabled={!!busy} onClick={() => void act('Generating plan', () => codingApi.plan(user!.id, run))}>Generate implementation plan</Button> : null}
+        {owner && run.status === 'blocked' && !run.details.execution && !attemptsLeft && <p className="text-sm text-amber-300">Model-attempt budget used ({run.details.model_attempts}/{run.details.assignment.model_attempt_budget}). Review the recorded cause, then create a new reviewed attempt below.</p>}
         {owner && run.status === 'awaiting_approval' && <Button disabled={!!busy} onClick={() => void act('Approving exact plan', () => codingApi.approve(run))}>Approve this plan and file scope</Button>}
         {owner && ['approved', 'running'].includes(run.status) && <Button disabled={!!busy} onClick={() => void act('Executing commands', () => codingApi.execute(user!.id, run))}>Run approved changes and tests</Button>}
         {['inspected', 'planning', 'awaiting_approval', 'approved', 'running', 'blocked'].includes(run.status) && <Button variant="danger" onClick={() => void act('Cancelling run', () => codingApi.cancel(run))}>Cancel and revoke run</Button>}
