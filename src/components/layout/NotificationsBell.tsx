@@ -122,8 +122,9 @@ export function NotificationsPanel({
   const headingId = `${id}-title`;
   const items = list.status === 'ready' ? list.items : [];
   const unread = (count ?? 0) > 0 || items.some((item) => !item.read_at);
+  // The focus ring sits inside the row, so the scrolling list never clips it.
   const itemClass =
-    'flex w-full items-start gap-3 px-4 py-3 text-left hover:bg-surface-800 focus:bg-surface-800 focus:outline-none';
+    'flex w-full items-start gap-3 px-4 py-3 text-left hover:bg-surface-800 focus-visible:bg-surface-800 focus-visible:-outline-offset-2';
   return (
     <div
       id={id}
@@ -131,7 +132,7 @@ export function NotificationsPanel({
       aria-labelledby={headingId}
       tabIndex={-1}
       data-testid="notifications-panel"
-      className="fixed inset-x-4 top-16 z-50 rounded-xl border border-surface-700 bg-surface-900 shadow-2xl focus:outline-none sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-96"
+      className="fixed inset-x-4 top-16 z-50 rounded-xl border border-surface-700 bg-surface-900 shadow-overlay focus:outline-none sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-96"
     >
       <div className="flex items-center justify-between gap-3 border-b border-surface-800 px-4 py-3">
         <h2 id={headingId} className="text-sm font-semibold text-white">
@@ -164,7 +165,7 @@ export function NotificationsPanel({
             <button
               type="button"
               onClick={onRetry}
-              className="rounded-md border border-surface-700 px-3 py-1.5 font-medium text-surface-200 hover:bg-surface-800"
+              className="rounded-md border border-surface-600 px-3 py-1.5 font-medium text-surface-200 hover:bg-surface-800"
             >
               Retry
             </button>
@@ -182,7 +183,7 @@ export function NotificationsPanel({
               const link = notificationLink(item);
               const body = (
                 <>
-                  <Icon aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-brand-300" />
+                  <Icon aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-surface-400" />
                   <span className="min-w-0 flex-1">
                     <span
                       className={`block break-words text-sm ${item.read_at ? 'text-surface-300' : 'font-semibold text-white'}`}
@@ -361,14 +362,15 @@ export function NotificationsBell() {
         aria-controls={open ? panelId : undefined}
         title="Notifications"
         onClick={toggle}
-        className="relative p-1.5 rounded-lg border border-surface-800 bg-surface-900 text-surface-300 hover:text-white hover:bg-surface-800 transition-colors"
+        className="relative p-1.5 rounded-md border border-surface-700 bg-surface-900 text-surface-300 hover:text-white hover:bg-surface-800 transition-colors"
       >
         <Bell aria-hidden="true" className="w-4 h-4" />
         {!!count && (
+          // Register ink, not red: unread items are mostly "your turn", not errors.
           <span
             aria-hidden="true"
             data-testid="notifications-badge"
-            className="absolute -top-1.5 -right-1.5 min-w-[1.125rem] rounded-full bg-rose-600 px-1 text-center text-xs font-semibold leading-[1.125rem] text-on-accent"
+            className="absolute -top-1.5 -right-1.5 min-w-[1.125rem] rounded-full bg-brand-500 px-1 text-center text-xs font-semibold leading-[1.125rem] text-on-accent"
           >
             {badgeText(count)}
           </span>

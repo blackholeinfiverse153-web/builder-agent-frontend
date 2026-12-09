@@ -5,7 +5,7 @@ import { Button } from '../common/Button';
 import { projectsApi } from '../../services/api';
 import { errorText } from '../../services/coding';
 import { tasksApi } from '../../services/tasks';
-import type { CodingAssignment, CodingCapabilities } from '../../types/coding';
+import type { CodingAssignment, CodingCapabilities, CodingModelProfile } from '../../types/coding';
 import {
   activeAgents, agentScopeNotes, buildAssignment, creatableRepositories, DEFAULT_NON_GOALS, defaultReviewer, LIMITS,
   reviewerOptions, selectableModels, taskPrefill, type TaskPrefill,
@@ -21,6 +21,12 @@ type Prefill =
   | { status: 'error'; taskId: string; message: string };
 
 const taskPath = (id: string) => `/tasks/${encodeURIComponent(id)}`;
+
+/** "gemini / gemini-2.5-flash, version 2.5 (not configured)": a model profile option in plain words. */
+function modelOptionText(model: CodingModelProfile): string {
+  const caveats = [!model.configured && 'not configured', model.native_inference_verified === false && 'native inference not verified'].filter(Boolean);
+  return `${model.provider} / ${model.model}, version ${model.version}${caveats.length ? ` (${caveats.join('; ')})` : ''}`;
+}
 const readOnlyFieldClass = `${fieldClass.replace('bg-surface-950', 'bg-surface-900').replace('text-white', 'text-surface-300')} cursor-not-allowed`;
 
 /**
@@ -29,12 +35,13 @@ const readOnlyFieldClass = `${fieldClass.replace('bg-surface-950', 'bg-surface-9
  * works on the operator-enrolled repository chosen in the form.
  */
 export function LinkedTaskNotice({ linked, projectName, onManualRun }: { linked: Linked; projectName?: string; onManualRun: () => void }) {
-  return <div data-testid="task-prefill" className="space-y-2 rounded-lg border border-brand-700 bg-brand-950/40 p-3 text-sm text-brand-100">
-    <p className="flex items-center gap-2 font-medium text-white"><Link2 aria-hidden="true" className="h-4 w-4 shrink-0" />Linked to an approved task</p>
-    <p className="break-words">{linked.title} · revision {linked.revision}</p>
-    {linked.externalRef && <p className="break-words text-brand-200">SETU PMC/Niyantran ID: <span className="font-mono">{linked.externalRef}</span></p>}
-    <p className="break-words text-brand-200">Project {projectName || <span className="break-all">{linked.projectId}</span>}</p>
-    <p className="text-brand-200">The approved plan prefilled the assignment; edit it as needed. The task and project links are recorded with this run. The run reads and changes only the operator-enrolled repository you choose below; accepted changes are not written into this project.</p>
+  // A record of what the run is linked to: a quiet sheet (the register ink is kept for actions).
+  return <div data-testid="task-prefill" className="space-y-2 rounded-lg border border-surface-700 bg-surface-800/50 p-3 text-sm text-surface-200">
+    <p className="flex items-center gap-2 font-semibold text-white"><Link2 aria-hidden="true" className="h-4 w-4 shrink-0 text-surface-400" />Linked to an approved task</p>
+    <p className="break-words">{linked.title}, revision {linked.revision}</p>
+    {linked.externalRef && <p className="break-words">SETU PMC/Niyantran ID: <span className="font-mono text-[13px] text-white">{linked.externalRef}</span></p>}
+    <p className="break-words">Project {projectName || <span className="break-all font-mono text-[13px]">{linked.projectId}</span>}</p>
+    <p className="text-surface-300">The approved plan prefilled the assignment; edit it as needed. The task and project links are recorded with this run. The run reads and changes only the operator-enrolled repository you choose below; accepted changes are not written into this project.</p>
     <div className="flex flex-wrap gap-3">
       <Link to={taskPath(linked.taskId)} className="text-brand-300 underline-offset-2 hover:underline">Open task</Link>
       <button type="button" onClick={onManualRun} className="text-brand-300 underline-offset-2 hover:underline">Use a manual run instead</button>
@@ -170,11 +177,11 @@ function TaskIntakeForm({ capabilities, userId, busy, feedback, onSubmit, taskPa
       <p className="font-medium">Task “{prefill.value.title}” cannot start a coding run yet.</p>
       <p>{prefill.value.reason}</p>
       <p>You can still start an unlinked manual run below.</p>
-      <Link to={taskPath(prefill.value.taskId)} className="inline-block text-amber-100 underline underline-offset-2">Back to the task</Link>
+      <Link to={taskPath(prefill.value.taskId)} className="inline-block font-medium underline underline-offset-2">Back to the task</Link>
     </div>}
-    {prefill.status === 'error' && <div role="alert" className="space-y-2 rounded-lg border border-rose-700 bg-rose-950/30 p-3 text-sm text-rose-200">
-      <p>Could not load the linked task: {prefill.message}</p>
-      <Link to={taskPath(prefill.taskId)} className="inline-block underline underline-offset-2">Back to the task</Link>
+    {prefill.status === 'error' && <div role="alert" className="space-y-2 rounded-lg border border-rose-800 bg-rose-950/30 p-3 text-sm text-rose-200">
+      <p>Could not load the linked task: {prefill.message}. Reload the page, or start an unlinked manual run below.</p>
+      <Link to={taskPath(prefill.taskId)} className="inline-block font-medium underline underline-offset-2">Back to the task</Link>
     </div>}
 
     <label className={labelClass}>{linked ? 'Linked task reference' : 'Manual test reference'}
@@ -184,12 +191,12 @@ function TaskIntakeForm({ capabilities, userId, busy, feedback, onSubmit, taskPa
     <label className={labelClass}>Agent version
       <select className={fieldClass} value={agentVersionId} onChange={event => chooseAgent(event.target.value)}>
         <option value="">Built-in development agent</option>
-        {agents.map(item => <option key={item.version_id} value={item.version_id}>{item.name} ({item.slug}) · v{item.version_no}</option>)}
+        {agents.map(item => <option key={item.version_id} value={item.version_id}>{item.name} ({item.slug}), version {item.version_no}</option>)}
       </select>
     </label>
     <p className={hintClass}>
-      {agent ? `Builder Studio version · operations: ${agent.operations.join(', ') || 'none'} · not Registry approved.`
-        : capabilities.agent ? `${capabilities.agent.id} · version ${capabilities.agent.version} · not Registry approved.` : 'Server default development agent.'}
+      {agent ? `Builder Studio version (not Registry approved). Operations: ${agent.operations.join(', ') || 'none'}.`
+        : capabilities.agent ? `Built-in agent ${capabilities.agent.id}, version ${capabilities.agent.version} (not Registry approved).` : 'Server default development agent.'}
       {!agents.length && ' No active Builder Studio agent versions are advertised.'}
     </p>
     {agentScopeNotes(agent).map(note => <p key={note} className="text-sm text-amber-300">{note}</p>)}
@@ -203,7 +210,7 @@ function TaskIntakeForm({ capabilities, userId, busy, feedback, onSubmit, taskPa
       <select required className={fieldClass} value={modelId} onChange={event => setModelId(event.target.value)}>
         <option value="">Select provider/model</option>
         {models.map(model => <option key={model.id} value={model.id} disabled={!model.configured}>
-          {model.provider} / {model.model} · {model.version}{model.configured ? '' : ' · not configured'}{model.native_inference_verified === false ? ' · native inference not verified' : ''}
+          {modelOptionText(model)}
         </option>)}
       </select>
     </label>
@@ -220,7 +227,7 @@ function TaskIntakeForm({ capabilities, userId, busy, feedback, onSubmit, taskPa
     {repository && <fieldset className="space-y-2">
       <legend className={labelClass}>Permitted file changes</legend>
       {repository.write_paths.map(name => <label key={name} className="flex min-w-0 items-center gap-3 text-sm text-surface-200">
-        <input type="checkbox" checked={scope.includes(name)} onChange={event => setScope(current => event.target.checked ? [...current, name] : current.filter(item => item !== name))} />
+        <input type="checkbox" className="h-4 w-4 shrink-0 accent-brand-600" checked={scope.includes(name)} onChange={event => setScope(current => event.target.checked ? [...current, name] : current.filter(item => item !== name))} />
         <span className="min-w-0 break-all font-mono text-[13px]">{name}</span>
       </label>)}
     </fieldset>}
@@ -238,8 +245,8 @@ function TaskIntakeForm({ capabilities, userId, busy, feedback, onSubmit, taskPa
     </label>
     <p className={hintClass}>Budget: at most two model calls and 90 seconds of execution, subject to operator caps.</p>
     <div className="space-y-2">
-      <Button type="submit" className="w-full" disabled={busy || !!blockedReason}>Inspect approved repository</Button>
-      {blockedReason && <p className={hintClass}>{blockedReason}</p>}
+      <Button type="submit" className="w-full" disabled={busy || !!blockedReason} aria-describedby={blockedReason ? 'coding-intake-blocked' : undefined}>Inspect approved repository</Button>
+      {blockedReason && <p id="coding-intake-blocked" className={hintClass}>{blockedReason}</p>}
       {feedback}
     </div>
   </form>;

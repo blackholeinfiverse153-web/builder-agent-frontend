@@ -510,7 +510,8 @@ describe('Lifecycle gating', () => {
     expect(versionActions(makeAgent([retired]), retired, AUTHOR).available).toEqual(['new_draft']);
     const suspended = makeVersion({ status: 'suspended' });
     expect(versionActions(makeAgent([suspended]), suspended, AUTHOR).available).toEqual(['retire', 'new_draft']);
-    expect(buttonLabels(actionBar(makeAgent([active]), active, AUTHOR))).toEqual(['Suspend', 'Retire', 'New draft from v1']);
+    // Destructive Suspend and Retire sit apart at the end of the row, after the next steps.
+    expect(buttonLabels(actionBar(makeAgent([active]), active, AUTHOR))).toEqual(['New draft from v1', 'Suspend', 'Retire']);
     // Unsaved editor changes block lifecycle changes.
     const blocked = VersionActionBar({
       agent: makeAgent([active]),
@@ -557,8 +558,8 @@ describe('Version editor', () => {
 
   it('lists model profiles and repositories from capabilities and flags unknown saved IDs', () => {
     const html = render(makeVersion({ model_profile_ids: ['gemini-dev', 'retired-model'] }));
-    expect(html).toContain('gemini / fixture-model · declared');
-    expect(html).toContain('groq / other-model · declared');
+    expect(html).toContain('gemini / fixture-model, version declared');
+    expect(html).toContain('groq / other-model, version declared');
     expect(html).toContain('Credentials are not configured on this server.');
     expect(html).toContain('Native inference is not verified.');
     expect(html.match(/Native inference is not verified\./g)).toHaveLength(1);
@@ -717,8 +718,11 @@ describe('Builder Studio page and states', () => {
       );
     const html = list([withActive, qa]);
     expect(html).toContain('Agents (2)');
-    expect(html).toContain('Software engineering · python-maintenance');
-    expect(html).toContain('Quality assurance · qa-bot');
+    // Slug and role side by side (no middle-dot meta string); the slug is machine text.
+    expect(html).toMatch(/font-mono[^"]*">python-maintenance<\/span><span>Software engineering<\/span>/);
+    expect(html).toMatch(/font-mono[^"]*">qa-bot<\/span><span>Quality assurance<\/span>/);
+    // Lifecycle states are local records, never success colours.
+    expect(html).not.toMatch(/emerald|cyan/);
     expect(html).toContain('v2 active');
     expect(html).toContain('v3 draft');
     expect(html).toContain('v1 tested');
@@ -802,7 +806,12 @@ describe('Builder Studio page and states', () => {
       expect(overview).toContain(`>${label}</button>`);
     expect(overview).toMatch(/id="studio-tab-overview"[^>]*aria-selected="true"/);
     expect(overview).toMatch(/id="studio-panel-editor"[^>]*hidden=""/);
-    expect(overview).toContain('Not registry approved');
+    // The agent keeps its own registry label (a neutral badge, word for word); the lifecycle shows
+    // registry approval as a step outside Builder that is never stamped here.
+    expect(overview).toMatch(/<span data-badge="" class="[^"]*bg-surface-800[^"]*">Not registry approved<\/span>/);
+    expect(overview).not.toMatch(/text-amber-300[^"]*">Not registry approved/);
+    expect(overview).toContain('Registry approval: outside Builder, never requested from here');
+    expect(overview).toContain('data-marker="outside"');
     expect(overview).toContain('No active version.');
     expect(overview).toMatch(/>Export JSON<\/button>/);
     expect(overview).toContain('Edit details');
@@ -819,7 +828,8 @@ describe('Builder Studio page and states', () => {
     ];
     const html = renderToStaticMarkup(<EventList events={events} error="" versions={[v2]} userId={AUTHOR} />);
     expect(html.indexOf('version tested')).toBeLessThan(html.indexOf('agent created'));
-    expect(html).toContain(' · v2 · You · ');
+    expect(html).toContain('</span> (v2) by you, ');
+    expect(html).not.toContain(' · ');
     expect(html).toContain('Account reviewer…');
     expect(html).toContain('&lt;b&gt;passed&lt;/b&gt;');
     expect(renderToStaticMarkup(<EventList events={null} error="Network failure" versions={[]} userId={AUTHOR} />)).toContain(

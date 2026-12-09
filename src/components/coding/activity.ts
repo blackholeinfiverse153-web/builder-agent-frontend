@@ -4,12 +4,14 @@ import type { CodingIntegrity, CodingIntegrityFlag, CodingRun } from '../../type
 export type Tone = 'neutral' | 'success' | 'warning' | 'error';
 export interface TimelineItem { key: string; at: string; title: string; detail: string[]; tone: Tone; kind: 'event' | 'model' }
 
+// Success colours are earned only by a container run or a distinct person's decision; the
+// owner's own plan approval and a model's proposal are recorded steps, so they stay neutral.
 const EVENTS: Record<string, [string, Tone]> = {
   manual_test_intake: ['Intake · pinned files inspected', 'neutral'],
   planning_started: ['Planning started', 'neutral'],
   plan_proposed: ['Plan proposed', 'neutral'],
   planning_blocked: ['Planning blocked', 'error'],
-  plan_approved: ['Plan approved (exact digest)', 'success'],
+  plan_approved: ['Plan approved (exact digest)', 'neutral'],
   execution_started: ['Isolated execution started', 'neutral'],
   execution_finished: ['Execution finished', 'neutral'],
   execution_stopped: ['Execution stopped', 'error'],
@@ -44,7 +46,7 @@ export function timelineItems(run: CodingRun): TimelineItem[] {
     const [title, tone] = EVENTS[event.event] || [humanize(event.event), 'neutral' as Tone];
     const detail: string[] = [];
     if (event.event === 'plan_approved' && details.plan_approval) detail.push(`By account ${details.plan_approval.actor_id} (owner action, not independent review)`);
-    if (event.event === 'human_session_review' && details.review) detail.push(`Decision: ${humanize(details.review.decision)} · account ${details.review.actor_id}`);
+    if (event.event === 'human_session_review' && details.review) detail.push(`Decision: ${humanize(details.review.decision)}, by account ${details.review.actor_id}`);
     if (event.event === 'revoked' && details.cancellation) detail.push(`By account ${details.cancellation.actor_id}`);
     return { key: `event:${event.revision}:${index}`, at: event.at, title, detail, tone, kind: 'event' };
   });
@@ -58,8 +60,9 @@ export function timelineItems(run: CodingRun): TimelineItem[] {
       key: `model:${item.at}:${index}`,
       at: item.at,
       title: `Model call ${item.attempt ?? '?'}: ${humanize(item.outcome)}`,
-      detail: [...(extra.length ? [extra.join(' · ')] : []), ...describeFailure(item.details)],
-      tone: proposed ? 'success' : 'error',
+      detail: [...(extra.length ? [extra.join(', ')] : []), ...describeFailure(item.details)],
+      // A proposal is an AI draft, not an outcome: neutral. A failed call is an error.
+      tone: proposed ? 'neutral' : 'error',
       kind: 'model',
     };
   });
@@ -141,7 +144,7 @@ export function activitySummary(run: CodingRun): string {
     : integrity.state === 'pending' ? 'integrity assessed after a plan'
     : integrity.flags.length ? `${integrity.flags.length} integrity flag${integrity.flags.length === 1 ? '' : 's'}` : 'no integrity flags';
   const events = (run.details.events || []).length;
-  return `${events} event${events === 1 ? '' : 's'} · ${execution} · ${flags} · ${run.details.agent.id}@${run.details.agent.version} (${registryTag(run.details.agent.registry_status)})`;
+  return `${events} event${events === 1 ? '' : 's'}, ${execution}, ${flags}. Agent: ${run.details.agent.id}@${run.details.agent.version} (${registryTag(run.details.agent.registry_status)})`;
 }
 
 /** Human label for the development identity's registry status. */

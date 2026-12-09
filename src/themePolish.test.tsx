@@ -8,6 +8,11 @@ import { EditorView } from '@codemirror/view';
 import { history, undo, undoDepth } from '@codemirror/commands';
 import { Badge } from './components/common/Badge';
 import { Button } from './components/common/Button';
+import { ButtonLink } from './components/common/ButtonLink';
+import { Card } from './components/common/Card';
+import { EmptyState } from './components/common/EmptyState';
+import { StatusIndicator } from './components/common/StatusIndicator';
+import { AppShell, pageTitleFor } from './components/layout/AppShell';
 import { TopNav } from './components/layout/TopNav';
 import { Sidebar } from './components/layout/Sidebar';
 import { LoginPage } from './pages/LoginPage';
@@ -16,6 +21,7 @@ import { ThemeProvider } from './context/ThemeContext';
 import { editorTheme, themeSwitch } from './components/editor/CodeMirrorEditor';
 import { getAiProviderStatus, getApprovalPolicyStatus } from './utils/aiWorkflow';
 import type { HealthData } from './types';
+import { BRAND, INK, SURFACE } from '../palette.js';
 
 const mockUseHealth = vi.fn();
 const mockUseAuth = vi.fn();
@@ -71,7 +77,8 @@ function elements(node: ReactNode): ReactElement[] {
   return [node, ...elements((node.props as { children?: ReactNode }).children)];
 }
 
-const ACCENTS = { brand: colors.indigo, emerald: colors.emerald, amber: colors.amber, rose: colors.rose, cyan: colors.cyan };
+// brand is the register-ink ramp from palette.js; the status families stay Tailwind's defaults.
+const ACCENTS = { brand: BRAND, emerald: colors.emerald, amber: colors.amber, rose: colors.rose, cyan: colors.cyan };
 
 describe('Light-mode accent contrast (VISUAL F4)', () => {
   it('maps the light-mode accent text steps 200/300/400 to the 900/800/700 shades; dark mode keeps the original values', async () => {
@@ -90,16 +97,69 @@ describe('Light-mode accent contrast (VISUAL F4)', () => {
     const themes = await paletteVariables();
     for (const [theme, variables] of Object.entries(themes)) {
       const page = fromVariable(variables, 'surface-950');
-      const pill = fromVariable(variables, 'surface-900');
-      const card = blend(pill, 0.4, page); // Card: bg-surface-900/40 on the page
-      for (const name of Object.keys(ACCENTS)) {
-        const text = fromVariable(variables, `${name}-300`);
-        const tint = blend(fromVariable(variables, `${name}-500`), 0.15, card); // Badge: bg-X-500/15
-        expect(contrast(text, tint), `${theme} ${name} badge`).toBeGreaterThanOrEqual(4.5);
-        expect(contrast(text, pill), `${theme} ${name} top-bar status`).toBeGreaterThanOrEqual(4.5);
-      }
-      for (const surface of [page, pill, card])
+      const pill = fromVariable(variables, 'surface-900'); // top-bar pills and sheets (Card, .ide-panel)
+      const translucent = blend(pill, 0.4, page); // pages that still tint with bg-surface-900/40
+      for (const [where, card] of [['sheet', pill], ['page', page], ['sheet/40', translucent]] as const)
+        for (const name of Object.keys(ACCENTS)) {
+          const text = fromVariable(variables, `${name}-300`);
+          const tint = blend(fromVariable(variables, `${name}-500`), 0.15, card); // Badge: bg-X-500/15
+          expect(contrast(text, tint), `${theme} ${name} badge on ${where}`).toBeGreaterThanOrEqual(4.5);
+          expect(contrast(text, card), `${theme} ${name} status text on ${where}`).toBeGreaterThanOrEqual(4.5);
+        }
+      for (const surface of [page, pill, translucent])
         expect(contrast(fromVariable(variables, 'surface-400'), surface), `${theme} secondary text`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('reads the surface ramps and the ink from palette.js: desk and white sheets (light), graphite (dark)', async () => {
+    const { dark, light } = await paletteVariables();
+    for (const step of ['50', '100', '200', '300', '400', '500', '600', '700', '800', '900', '950'] as const) {
+      expect(fromVariable(dark, `surface-${step}`), `dark surface-${step}`).toEqual(fromHex(SURFACE.dark[step]));
+      expect(fromVariable(light, `surface-${step}`), `light surface-${step}`).toEqual(fromHex(SURFACE.light[step]));
+      // slate-* is the same neutral (index.html, the shell and .ide-terminal still name it).
+      expect(fromVariable(dark, `slate-${step}`)).toEqual(fromVariable(dark, `surface-${step}`));
+      expect(fromVariable(light, `slate-${step}`)).toEqual(fromVariable(light, `surface-${step}`));
+    }
+    expect(fromVariable(dark, 'white')).toEqual(fromHex(INK.dark));
+    expect(fromVariable(light, 'white')).toEqual(fromHex(INK.light));
+    expect(light['--c-surface-950']).toBe('237 240 242'); // desk #EDF0F2
+    expect(light['--c-surface-900']).toBe('255 255 255'); // white sheet
+    expect(dark['--c-surface-950']).toBe('21 25 29'); // graphite #15191D
+  });
+
+  it('meets the Hand to hand floors in both themes: ink, field edges, focus, links, markers and the turn band', async () => {
+    for (const [theme, variables] of Object.entries(await paletteVariables())) {
+      const page = fromVariable(variables, 'surface-950');
+      const sheet = fromVariable(variables, 'surface-900');
+      const ink = fromVariable(variables, 'white');
+      const white: Rgb = [255, 255, 255];
+      for (const [where, surface] of [['page', page], ['sheet', sheet]] as const) {
+        const at = (label: string) => `${theme} ${label} on ${where}`;
+        expect(contrast(ink, surface), at('ink')).toBeGreaterThanOrEqual(7);
+        expect(contrast(fromVariable(variables, 'surface-500'), surface), at('surface-500 hint text')).toBeGreaterThanOrEqual(4.5);
+        // WCAG 1.4.11: a field's edge needs 3:1 (before: 1.42:1 light, 1.95:1 dark with surface-700).
+        expect(contrast(fromVariable(variables, 'surface-600'), surface), at('field edge')).toBeGreaterThanOrEqual(3);
+        expect(contrast(fromVariable(variables, 'brand-400'), surface), at('focus ring')).toBeGreaterThanOrEqual(3);
+        expect(contrast(fromVariable(variables, 'brand-300'), surface), at('link')).toBeGreaterThanOrEqual(4.5);
+        // Route markers (non-text 3:1): your turn, sent back, outside Builder, their turn.
+        expect(contrast(fromVariable(variables, 'brand-500'), surface), at('your-turn marker')).toBeGreaterThanOrEqual(3);
+        expect(contrast(fromVariable(variables, 'rose-500'), surface), at('correction ring')).toBeGreaterThanOrEqual(3);
+        expect(contrast(fromVariable(variables, 'surface-400'), surface), at('outside-Builder ring')).toBeGreaterThanOrEqual(3);
+        expect(contrast(fromVariable(variables, 'amber-400'), surface), at('self-approval ring')).toBeGreaterThanOrEqual(3);
+      }
+      // Text on solid register ink (primary button, hover, marker initials, notification count).
+      expect(contrast(white, fromVariable(variables, 'brand-600')), `${theme} primary label`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(white, fromVariable(variables, 'brand-500')), `${theme} hover label and marker initials`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(white, fromVariable(variables, 'rose-600')), `${theme} danger label`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(white, fromVariable(variables, 'rose-700')), `${theme} danger hover label`).toBeGreaterThanOrEqual(4.5);
+      // Recorded stamps: an ink check on the ink-grey disc.
+      expect(contrast(ink, fromVariable(variables, 'surface-800')), `${theme} stamp check`).toBeGreaterThanOrEqual(4.5);
+      // The your-turn band: register ink at 10% over the sheet, its title and body text.
+      const band = blend(fromVariable(variables, 'brand-500'), 0.1, sheet);
+      expect(contrast(fromVariable(variables, 'brand-200'), band), `${theme} band title`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(fromVariable(variables, 'surface-200'), band), `${theme} band text`).toBeGreaterThanOrEqual(4.5);
+      // The marker in the band sits on a sheet-coloured halo, so it is measured against the sheet.
+      expect(contrast(fromVariable(variables, 'brand-500'), sheet), `${theme} band marker on its halo`).toBeGreaterThanOrEqual(3);
     }
   });
 
@@ -130,8 +190,13 @@ describe('Light-mode accent contrast (VISUAL F4)', () => {
     ];
     const classes = [...providers.flatMap((p) => [p.gateTextClass, p.navTextClass]), ...approvals.map((a) => a.textClass)];
     for (const value of classes) expect(value).not.toMatch(/text-(rose|amber|emerald|cyan)-400/);
-    expect(getAiProviderStatus(health, false, null).navTextClass).toContain('text-emerald-300');
-    expect(getApprovalPolicyStatus(health, false, null).textClass).toBe('text-emerald-300');
+    // The top bar no longer pins success green for configured states (see the App shell tests):
+    // a configured provider or approval policy is a setting, not a verified outcome, so the
+    // helpers themselves return ink for it (never emerald), whichever page uses them.
+    const configured = [providers[3], providers[4]];
+    for (const value of [...configured.flatMap((p) => [p.gateTextClass, p.navTextClass]), approvals[2].textClass])
+      expect(value).toMatch(/^text-surface-100\b/);
+    for (const value of classes) expect(value).not.toContain('emerald');
   });
 });
 
@@ -153,11 +218,21 @@ describe('Disabled buttons stay legible (VISUAL L1)', () => {
   it('keeps the disabled label contrast at or above 4.5:1 (solid) and 3:1 (outline) in both themes', async () => {
     for (const [theme, variables] of Object.entries(await paletteVariables())) {
       const page = fromVariable(variables, 'surface-950');
-      const panel = blend(fromVariable(variables, 'surface-900'), 0.6, page);
+      const sheet = fromVariable(variables, 'surface-900'); // .ide-panel and Card are opaque sheets
+      const panel = blend(sheet, 0.6, page); // pages that still use bg-surface-900/60
       const solid = contrast(fromVariable(variables, 'surface-400'), fromVariable(variables, 'surface-800'));
       expect(solid, `${theme} solid`).toBeGreaterThanOrEqual(4.5);
       // Before: 2.3:1 (primary) and 2.6:1 (outline) in light mode.
-      expect(contrast(fromVariable(variables, 'surface-500'), panel), `${theme} outline`).toBeGreaterThanOrEqual(3.9);
+      for (const surface of [sheet, panel, page])
+        expect(contrast(fromVariable(variables, 'surface-500'), surface), `${theme} outline`).toBeGreaterThanOrEqual(3.9);
+    }
+  });
+
+  it('keeps the global focus ring: no shared control removes the outline or uses a faint 50% ring', () => {
+    for (const variant of ['primary', 'secondary', 'outline', 'danger', 'danger-outline', 'ghost'] as const) {
+      const html = renderToStaticMarkup(<Button variant={variant}>Save plan</Button>);
+      expect(html).not.toMatch(/focus:outline-none|focus:ring-brand-500\/50|focus:ring-2/);
+      expect(html).toMatch(/>Save plan<\/button>$/);
     }
   });
 });
@@ -186,17 +261,66 @@ describe('App shell text and top bar (VISUAL L3, L4, L7)', () => {
     expect(header).not.toMatch(/bg-surface-950\/|backdrop-blur/);
     expect(html).toMatch(/class="[^"]*text-sm[^"]*"[^>]*>builder@example.com</);
     expect(html).not.toMatch(/text-\[1[01]px\]/);
-    expect(html).toContain('text-emerald-300'); // AI: Gemini and Approval: Strict
+    // Gemini configured and approval strict are settings, not verified outcomes: ink, not green.
+    expect(html).toContain('AI:');
+    expect(html).toContain('Gemini');
+    expect(html).toContain('Approval: Strict');
+    expect(html).toContain('API connected');
+    expect(html).not.toContain('text-emerald-');
+    expect(html).not.toMatch(/animate-(ping|pulse)/);
+    expect(html).not.toContain('font-mono');
+  });
+
+  it('marks the top-bar states that need someone in amber and failed requests in rose, never green', () => {
+    const off = renderToStaticMarkup(
+      <TopNav
+        pageTitle="Settings"
+        health={{ ...health, ai_provider: 'none', require_human_approval: false }}
+        healthLoading={false}
+        healthError={null}
+        onOpenMobileSidebar={vi.fn()}
+      />,
+    );
+    expect(off).toMatch(/text-amber-300[^"]*">none \(clean\)</);
+    expect(off).toMatch(/text-amber-300[^>]*>.*Approval: Config Off/);
+    const down = renderToStaticMarkup(
+      <TopNav pageTitle="Settings" health={null} healthLoading={false} healthError="Network failure" onOpenMobileSidebar={vi.fn()} />,
+    );
+    expect(down).toContain('API Disconnected');
+    expect(down).toContain('The API did not answer: Network failure');
+    expect(down).not.toContain('text-emerald-');
   });
 
   it('renders the sidebar and sign-in page without 10px/11px text or surface-500 copy', () => {
-    const sidebar = renderToStaticMarkup(
-      <StaticRouter location="/tasks">
-        <Sidebar collapsed={false} onToggleCollapse={vi.fn()} mobileOpen={false} onCloseMobile={vi.fn()} />
-      </StaticRouter>,
-    );
+    // The sidebar reads the approval setting from /health (passed down by AppShell), so the
+    // footer only says "Approval Enforced" when the server reports it, and never in green.
+    const sidebarWith = (props: { health?: HealthData | null; healthLoading?: boolean; healthError?: string | null }) =>
+      renderToStaticMarkup(
+        <StaticRouter location="/tasks">
+          <Sidebar collapsed={false} onToggleCollapse={vi.fn()} mobileOpen={false} onCloseMobile={vi.fn()} {...props} />
+        </StaticRouter>,
+      );
+    const sidebar = sidebarWith({ health, healthLoading: false, healthError: null });
     expect(sidebar).not.toMatch(/text-\[1[01]px\]/);
     expect(sidebar).toMatch(/class="text-sm text-surface-400[^"]*">Approval Enforced</);
+    expect(sidebar).toContain('Human approval');
+    expect(sidebar).not.toContain('Sandbox Guard');
+    expect(sidebar).not.toContain('text-emerald-');
+    expect(sidebar).not.toContain('font-mono');
+    const off = sidebarWith({ health: { ...health, require_human_approval: false }, healthLoading: false, healthError: null });
+    expect(off).not.toContain('Approval Enforced');
+    expect(off).toMatch(/text-amber-300[^"]*">Not enforced \(server setting\)</);
+    for (const unknown of [
+      sidebarWith({ health: null, healthLoading: false, healthError: 'Network failure' }),
+      sidebarWith({ health: null, healthLoading: true, healthError: null }),
+      sidebarWith({}),
+    ])
+      expect(unknown).not.toContain('Approval Enforced');
+    // The current page is marked by ink weight and a bar, never by the register-ink tint.
+    expect(sidebar).toMatch(/aria-current="page" class="[^"]*font-semibold text-white[^"]*before:bg-current/);
+    expect(sidebar).not.toMatch(/aria-current="page" class="[^"]*brand-/);
+    expect(sidebar).toContain('Your work');
+    expect(sidebar).toContain('Tools and records');
     const login = renderToStaticMarkup(
       <StaticRouter location="/login">
         <LoginPage />
@@ -206,7 +330,102 @@ describe('App shell text and top bar (VISUAL L3, L4, L7)', () => {
     expect(login).not.toContain('placeholder-surface-600');
     expect(login.match(/placeholder:text-surface-400/g)).toHaveLength(2); // email and password
     expect(login).toMatch(/text-surface-400 hover:text-surface-200[^"]*">Create Account</);
-    expect(login).toMatch(/text-sm font-mono text-surface-400[^"]*"><span[^>]*>.*JWT Token Guard/);
+    // Sign-in (Hand to hand): labelled fields, a real tablist, and no implementation details
+    // (JWT, bcrypt) presented as assurances, no mono labels and no tracked caps.
+    expect(login).toMatch(/<label for="login-email"[^>]*>Email<\/label><input id="login-email"/);
+    expect(login).toMatch(/<label for="login-password"[^>]*>Password<\/label><input id="login-password"/);
+    expect(login).toMatch(/role="tablist"/);
+    expect(login).toMatch(/role="tab" aria-selected="true"[^>]*>Sign in<\/button>/);
+    expect(login).toMatch(/role="tab" aria-selected="false"[^>]*>Create Account<\/button>/);
+    expect(login).not.toMatch(/JWT|Bcrypt|font-mono|uppercase|tracking-/);
+  });
+});
+
+describe('Shared components: quiet sheets, sans labels, one focus ring (Hand to hand)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockUseHealth.mockReturnValue({ health, loading: false, error: null, refetch: vi.fn() });
+    mockUseAuth.mockReturnValue({ user: { id: 'u1', email: 'builder@example.com', role: 'builder' }, logout: vi.fn() });
+  });
+
+  it('renders Badge in the UI face with a data-badge marker, never mono', () => {
+    const html = renderToStaticMarkup(<Badge variant="warning">Not registry approved</Badge>);
+    expect(html).toMatch(/^<span data-badge="" class="[^"]*text-xs/);
+    expect(html).not.toContain('font-mono');
+    expect(html).not.toMatch(/uppercase|tracking-/);
+  });
+
+  it('renders Card as a flat sheet: no shadow, blur or gradient', () => {
+    const html = renderToStaticMarkup(
+      <Card title="Delivery project" subtitle="Linked to this task" footer="Updated today">
+        Body
+      </Card>,
+    );
+    expect(html).toMatch(/^<div class="rounded-lg border border-surface-800 bg-surface-900/);
+    expect(html).not.toMatch(/shadow|backdrop-blur|gradient|rounded-xl/);
+    expect(html).toContain('<h3 class="text-base font-semibold text-white">Delivery project</h3>');
+    expect(html).not.toMatch(/text-xs|text-\[1[01]px\]/);
+  });
+
+  it('makes a link look like a button without nesting a button in a link', () => {
+    const routed = renderToStaticMarkup(
+      <StaticRouter location="/tasks">
+        <ButtonLink to="/tasks/new">New task</ButtonLink>
+      </StaticRouter>,
+    );
+    expect(routed).toMatch(/^<a class="[^"]*bg-brand-600[^"]*text-on-accent[^"]*" href="\/tasks\/new">New task<\/a>$/);
+    expect(routed).not.toContain('<button');
+    // Outside a router it is still a working link for the hash router.
+    expect(renderToStaticMarkup(<ButtonLink to="/projects/new" variant="outline">New Project</ButtonLink>)).toMatch(
+      /^<a href="#\/projects\/new" class="[^"]*border-surface-600[^"]*">New Project<\/a>$/,
+    );
+  });
+
+  it('turns an empty list into an invitation: what is missing and the next step', () => {
+    const html = renderToStaticMarkup(
+      <EmptyState title="No projects yet" description="Create a project to hold the files a task is delivered in." actionLabel="Create New Project" onAction={vi.fn()} />,
+    );
+    expect(html).toContain('No projects yet');
+    expect(html).toMatch(/<button class="[^"]*bg-brand-600[^"]*">Create New Project<\/button>/);
+    expect(html).not.toMatch(/text-center|items-center justify-center text-center|text-xs/);
+    const withLink = renderToStaticMarkup(
+      <StaticRouter location="/projects">
+        <EmptyState title="No tasks yet" description="Start with a brief." action={<ButtonLink to="/tasks/new">New task</ButtonLink>} />
+      </StaticRouter>,
+    );
+    expect(withLink).toContain('href="/tasks/new"');
+  });
+
+  it('shows status dots without ambient motion, and a reachable API in ink rather than success green', () => {
+    for (const status of ['online', 'offline', 'warning', 'idle'] as const) {
+      const html = renderToStaticMarkup(<StatusIndicator status={status} label="API connected" />);
+      expect(html).not.toMatch(/animate-|emerald|shadow-\[/);
+    }
+  });
+
+  it('gives each page one h1 (the top-bar title, named like its sidebar link) and a skip control that is a button', () => {
+    for (const [pathname, title] of [
+      ['/tasks/abc', 'Task Workspace'],
+      ['/', 'Dashboard'],
+      ['/projects', 'Projects'],
+      ['/projects/new', 'New project'],
+      ['/coding', 'Coding Runtime'],
+      ['/studio', 'Builder Studio'],
+      ['/settings', 'Settings'],
+    ]) {
+      expect(pageTitleFor(pathname)).toBe(title);
+      const html = renderToStaticMarkup(
+        <StaticRouter location={pathname}>
+          <AppShell />
+        </StaticRouter>,
+      );
+      expect(html.match(/<h1[ >]/g)).toHaveLength(1);
+      expect(html).toMatch(new RegExp(`<h1[^>]*>${title}</h1>`));
+      expect(html).toMatch(/<button type="button" class="sr-only focus:not-sr-only[^"]*">Skip to main content<\/button>/);
+      expect(html).toMatch(/<main tabindex="-1"/);
+      // No link wraps a button anywhere in the shell.
+      expect(html).not.toMatch(/<a [^>]*>(?:(?!<\/a>).)*<button/);
+    }
   });
 });
 

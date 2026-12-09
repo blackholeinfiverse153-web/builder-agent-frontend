@@ -8,6 +8,7 @@ import {
   codingRunsFailure,
   DeliveryProjectPanel,
   DeliveryProjectPanelProps,
+  hiddenRunsText,
   recordedProjectName,
   runDate,
   runTime,
@@ -232,6 +233,12 @@ describe('Start coding gating', () => {
     });
     expect(html).toContain('href="/coding?task=task%2F1"');
     expect(html).not.toContain('start-coding-blockers');
+    // One link styled as a button (one tab stop), never a button nested in a link.
+    expect(html).not.toMatch(/<a [^>]*>(?:(?!<\/a>).)*<button/);
+    // The station heading is the route's jump target.
+    expect(html).toMatch(/^<section aria-labelledby="station-project"/);
+    // A space keeps "4 Delivery project" apart in the heading text (the flex gap lays it out).
+    expect(html).toMatch(/<h2 id="station-project"[^>]*><span[^>]*>4<\/span> <span[^>]*>Delivery project<\/span><\/h2>/);
   });
 
   it('shows why coding is unavailable instead of a working control', () => {
@@ -310,21 +317,64 @@ describe('Coding runs on the task page', () => {
       status: 'ready',
       runs: [run(), run({ id: 'second', status: 'awaiting_approval', attempt_number: 1, review_decision: null, task_revision: null })],
     });
+    const fact = (label: string, value: string) =>
+      new RegExp(`<dt[^>]*>${label}</dt><dd[^>]*>${value}</dd>`);
     expect(html).toContain('href="/coding?run=run%2F0001-aaaa-bbbb"');
     expect(html).toContain('Accepted in local review · BHIV validation pending');
-    expect(html).toContain('Attempt 2 · Review: accepted · Plan of task revision 5 · Updated');
-    expect(html).toContain(new Date('2026-12-09T04:47:37.694Z').toLocaleString());
-    expect(html).toContain('href="/coding?run=second"');
-    expect(html).toContain('Plan approval required');
-    expect(html).toContain('Attempt 1 · Review: not yet reviewed · Updated');
+    // Labelled facts instead of one middle-dot string.
+    const [first, second] = html.split('href="/coding?run=second"');
+    expect(first).toMatch(fact('Attempt', '2'));
+    expect(first).toMatch(fact('Review', 'accepted'));
+    expect(first).toMatch(fact('Plan of task revision', '5'));
+    const updated = new Date('2026-12-09T04:47:37.694Z');
+    expect(first).toMatch(
+      fact(
+        'Updated',
+        `${updated.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })} at ${updated.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}`,
+      ),
+    );
+    expect(html).not.toContain('Attempt 2 · Review');
+    expect(second).toContain('Plan approval required');
+    expect(second).toMatch(fact('Attempt', '1'));
+    expect(second).toMatch(fact('Review', 'not yet reviewed'));
+    expect(second).not.toContain('Plan of task revision');
     expect(html).toContain('Run run/0001');
+    // Without a viewer, no turn line is guessed.
+    expect(html).not.toContain('Your turn');
+  });
+
+  it('says whose turn each run is for the viewer, by name', () => {
+    const html = text(
+      renderToStaticMarkup(
+        <StaticRouter location="/tasks/task-1">
+          <TaskCodingRuns
+            state={{
+              status: 'ready',
+              runs: [
+                run({ id: 'mine', status: 'awaiting_approval', review_decision: null }),
+                run({ id: 'theirs', status: 'completed_pending_review', review_decision: null }),
+              ],
+            }}
+            onRefresh={() => {}}
+            viewerId="owner"
+            nameOf={(id) => (id === 'reviewer' ? 'Riya Reviewer <riya@example.com>' : null)}
+          />
+        </StaticRouter>,
+      ),
+    );
+    const [mine, theirs] = html.split('href="/coding?run=theirs"');
+    expect(mine).toContain('Your turn</p>');
+    expect(theirs).toContain('With Riya Reviewer</p>');
+    expect(theirs).not.toContain('riya@example.com');
   });
 
   it('renders loading, empty, unconfigured and failed states as text', () => {
     expect(render({ status: 'loading' })).toContain('Loading coding runs…');
-    expect(render({ status: 'ready', runs: [] })).toContain(
-      'No coding runs have been started from this task yet.',
-    );
+    // GET /coding/runs lists only runs the viewer owns or reviews: an empty list says exactly that.
+    const empty = render({ status: 'ready', runs: [] });
+    expect(empty).toContain('No coding runs that you own or review yet.');
+    expect(empty).toContain('Runs owned and reviewed by other people are not listed here.');
+    expect(empty).not.toContain('No coding runs have been started from this task yet.');
     const unconfigured = codingRunsFailure(
       new ApiError(503, 'The private runtime policy is missing or invalid.', { code: 'setup_failed' }),
     );
@@ -336,6 +386,47 @@ describe('Coding runs on the task page', () => {
     expect(render(failed)).toMatch(/role="alert"[^>]*>Coding runs could not load: Network failure\./);
     // A disabled runtime with a manifest still lists runs; other 503s are real errors.
     expect(codingRunsFailure(new ApiError(503, 'Busy', { code: 'storage_unavailable' })).status).toBe('error');
+  });
+
+  it('says when the history records runs the viewer cannot list', () => {
+    const one = text(
+      renderToStaticMarkup(
+        <StaticRouter location="/tasks/task-1">
+          <TaskCodingRuns state={{ status: 'ready', runs: [] }} onRefresh={() => {}} hidden={1} />
+        </StaticRouter>,
+      ),
+    );
+    expect(one).toContain('No coding runs that you own or review yet.');
+    expect(one).toContain(
+      "This task&#x27;s history records a coding run that you neither own nor review. Only its owner and reviewer can open it.",
+    );
+    expect(hiddenRunsText(3)).toBe(
+      "This task's history records 3 coding runs that you neither own nor review. Only their owners and reviewers can open them.",
+    );
+    expect(hiddenRunsText(0)).toBeNull();
+  });
+
+  it('keeps the coding runs under the route station heading for jumps', () => {
+    const html = render({ status: 'ready', runs: [] });
+    expect(html).toMatch(/^<section aria-labelledby="station-coding" data-testid="task-coding-runs"/);
+    expect(html).toMatch(/<h2 id="station-coding"[^>]*><span[^>]*>5<\/span> <span[^>]*>Coding runs<\/span><\/h2>/);
+  });
+
+  it('marks a run started for an earlier version of the plan', () => {
+    const html = text(
+      renderToStaticMarkup(
+        <StaticRouter location="/tasks/task-1">
+          <TaskCodingRuns
+            state={{ status: 'ready', runs: [run({ id: 'old' }), run({ id: 'new', task_revision: 9 })] }}
+            onRefresh={() => {}}
+            earlierPlan={new Set(['old'])}
+          />
+        </StaticRouter>,
+      ),
+    );
+    const [old, current] = html.split('href="/coding?run=new"');
+    expect(old).toContain('Started for an earlier version of the plan, so it doesn’t count for the current one.');
+    expect(current).not.toContain('earlier version of the plan');
   });
 
   it('reads offset-less run times as UTC and keeps explicit offsets', () => {
@@ -429,6 +520,18 @@ describe('Delivery project panel', () => {
     expect(panel({ message: { kind: 'notice', text: 'Delivery project linked.' } })).not.toContain(
       'Reload task',
     );
+  });
+
+  it('says why linking waits when no project is chosen yet', () => {
+    // No project shares words with the task, so nothing is preselected.
+    const html = text(panel({ projects: [zeta, billing] }));
+    expect(buttonTag(html, 'Link selected project')).toContain('disabled=""');
+    expect(buttonTag(html, 'Link selected project')).toContain('aria-describedby="link-project-reason"');
+    expect(html).toMatch(/<p id="link-project-reason" class="[^"]*">Choose a project above to link it\.<\/p>/);
+    // A suggestion is preselected, so the button is ready and has nothing to explain.
+    const ready = text(panel());
+    expect(buttonTag(ready, 'Link selected project')).not.toContain('disabled=""');
+    expect(ready).not.toContain('link-project-reason');
   });
 
   it('locks link, create and unlink while edits are unsaved', () => {

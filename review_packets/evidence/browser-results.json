@@ -1,5 +1,5 @@
 {
-  "run_at": "2026-12-09T11:22:21.863Z",
+  "run_at": "2026-12-09T18:07:17.079Z",
   "result": "passed",
   "checks": [
     "migrated SQLite readiness",

@@ -103,7 +103,9 @@ describe('Account options', () => {
     for (const reason of ['you', 'already assignee', 'not a builder', 'inactive'])
       expect(html).toContain(`Unavailable: ${reason}`);
     expect(html).toContain('Alice Example &lt;alice@example.com&gt;');
-    expect(html).toContain('Candidate account · Unavailable: not a builder');
+    // One fact per line: the account's detail, then why it can't be chosen.
+    expect(html).toMatch(/<span class="block[^"]*">Candidate account<\/span> <span class="block[^"]*">Unavailable: not a builder<\/span>/);
+    expect(html).not.toContain(' · ');
     // The chosen value is aria-selected; option ids feed aria-activedescendant.
     expect(html).toMatch(/id="picker-listbox-option-2" role="option" aria-selected="true"/);
     expect(html).toMatch(/id="picker-listbox-option-0" role="option" aria-selected="false"/);

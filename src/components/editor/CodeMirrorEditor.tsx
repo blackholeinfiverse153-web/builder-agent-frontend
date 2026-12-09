@@ -118,13 +118,17 @@ export const CodeMirrorEditor: React.FC<CodeMirrorEditorProps> = ({
           '&': {
             height: '100%',
             fontSize: '13px',
-            fontFamily: '"JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
           },
+          // The app's self-hosted mono (src/main.tsx), which keeps 0/O and 1/l/I apart. It goes on
+          // .cm-scroller: CodeMirror's base theme sets `font-family: monospace` there, which would
+          // otherwise win over a font set on the editor wrapper (Courier New on Windows).
           '.cm-scroller': {
             overflow: 'auto',
+            fontFamily: '"Atkinson Hyperlegible Mono Variable", ui-monospace, "Cascadia Mono", Consolas, monospace',
           },
+          // The focus colour of the theme (brand-400): 7.8:1 on the light editor, 4.3:1 on One Dark.
           '&.cm-focused .cm-cursor': {
-            borderLeftColor: '#6366f1',
+            borderLeftColor: 'rgb(var(--c-brand-400))',
           },
         }),
       ],

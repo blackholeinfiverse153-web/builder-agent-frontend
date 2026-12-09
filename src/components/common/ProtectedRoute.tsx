@@ -9,9 +9,9 @@ export const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ childr
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-surface-950 flex flex-col items-center justify-center font-mono text-xs text-surface-400">
-        <Loader2 className="w-8 h-8 animate-spin text-brand-400 mb-3" />
-        <p>Verifying developer session...</p>
+      <div role="status" className="min-h-screen bg-surface-950 flex flex-col items-center justify-center gap-3 text-sm text-surface-300">
+        <Loader2 aria-hidden="true" className="w-6 h-6 motion-safe:animate-spin text-surface-400" />
+        <p>Checking your session…</p>
       </div>
     );
   }

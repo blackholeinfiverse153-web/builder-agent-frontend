@@ -64,16 +64,28 @@ export const dueText = (value: string | null | undefined) => {
   return day ? `Due ${day}` : 'No due date';
 };
 
-/** One line describing a Niyantran task: ID, status, priority, due date and department. */
-export function myTaskFacts(task: NiyantranMyTask): string {
+/** A Niyantran task's status, priority, due date and department as label/value pairs. */
+export function myTaskFacts(task: NiyantranMyTask): [string, string][] {
   return [
-    `Status ${task.status}`,
-    task.priority ? `Priority ${task.priority}` : null,
-    dueText(task.due_date),
-    task.department,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+    ['Status', task.status],
+    task.priority ? ['Priority', task.priority] : null,
+    ['Due', niyantranDate(task.due_date) ?? 'No due date'],
+    task.department ? ['Department', task.department] : null,
+  ].filter((fact): fact is [string, string] => !!fact);
+}
+
+/** The facts of a Niyantran task, each a label and its value (no middle-dot strings). */
+function TaskFacts({ task }: { task: NiyantranMyTask }) {
+  return (
+    <dl className="flex flex-wrap gap-x-4 gap-y-0.5">
+      {myTaskFacts(task).map(([label, value]) => (
+        <div key={label} className="flex min-w-0 gap-1.5">
+          <dt className="text-surface-400">{label}</dt>
+          <dd className="break-words text-surface-200">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
 }
 
 /**
@@ -83,9 +95,9 @@ export function myTaskFacts(task: NiyantranMyTask): string {
 export function submissionFacts(task: NiyantranMyTask): string | null {
   const submission = task.latest_submission;
   if (!submission) return null;
-  return `Latest submission: ${submission.status ?? 'status not recorded'}${
+  return `Latest submission: ${submission.status ?? 'status not recorded'}.${
     submission.parikshak_status
-      ? ` · ${verdictPhrase(submission.parikshak_status, null, !!submission.parikshak_standin)}`
+      ? ` Review: ${verdictPhrase(submission.parikshak_status, null, !!submission.parikshak_standin)}.`
       : ''
   }`;
 }
@@ -140,12 +152,11 @@ export function MyTasksList({
         const submission = submissionFacts(task);
         return (
           <li key={task.external_id} className="flex flex-wrap items-start justify-between gap-3 p-3 text-sm">
-            <div className="min-w-0 flex-1 basis-64 space-y-0.5">
+            <div className="min-w-0 flex-1 basis-64 space-y-1">
               <p className="break-words text-base font-medium text-white">{task.title}</p>
-              <p className="break-words text-surface-400">
-                <span className="font-mono text-surface-200">{task.display_id}</span> · {myTaskFacts(task)}
-              </p>
-              {submission && <p className="break-words text-surface-400">{submission}</p>}
+              <p className="break-all font-mono text-surface-200">{task.display_id}</p>
+              <TaskFacts task={task} />
+              {submission && <p className="break-words text-surface-300">{submission}</p>}
               {safeWebLink(task.web_link) && (
                 <a
                   href={safeWebLink(task.web_link) ?? undefined}
@@ -251,11 +262,10 @@ export function ImportTaskForm({
         if (!busy) onSubmit();
       }}
     >
-      <section aria-label="Niyantran task" className="space-y-1 rounded-lg border border-surface-800 bg-surface-950/60 p-3 text-sm">
+      <section aria-label="Niyantran task" className="space-y-1 rounded-md border border-surface-800 bg-surface-950 p-3 text-sm">
         <p className="break-words text-base font-medium text-white">{task.title}</p>
-        <p className="break-words text-surface-400">
-          <span className="font-mono text-surface-200">{task.display_id}</span> · {myTaskFacts(task)}
-        </p>
+        <p className="break-all font-mono text-surface-200">{task.display_id}</p>
+        <TaskFacts task={task} />
         {task.assignee && (
           <p className="break-words text-surface-400">
             Niyantran assignee: {task.assignee.name ?? 'not recorded'}

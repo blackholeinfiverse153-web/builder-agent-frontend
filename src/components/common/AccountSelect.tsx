@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { Check, ChevronDown, X } from 'lucide-react';
 import { personLabel } from '../../services/users';
+import { FIELD_CLASS, FIELD_LABEL_CLASS } from './fieldStyles';
 import type { DirectoryAccount } from '../../types/users';
 
 /**
@@ -301,7 +302,6 @@ export function AccountListbox({
     <ul id={id} role="listbox" aria-labelledby={labelledBy} className="max-h-64 overflow-y-auto py-1">
       {options.map((option, index) => {
         const selected = isSelected(option, value, valueKey);
-        const secondary = [option.detail, option.reason && `Unavailable: ${option.reason}`].filter(Boolean).join(' · ');
         return (
           <li
             key={option.account?.id ?? 'none'}
@@ -324,9 +324,13 @@ export function AccountListbox({
               aria-hidden="true"
               className={`mt-0.5 h-4 w-4 shrink-0 ${selected ? 'text-brand-300' : 'invisible'}`}
             />
+            {/* One fact per line: the account's detail, then why it can't be chosen. */}
             <span className="min-w-0">
-              <span className="block break-words">{option.label}</span>
-              {secondary && <span className="block break-words text-sm text-surface-400">{secondary}</span>}
+              <span className="block break-words">{option.label}</span>{' '}
+              {option.detail && <span className="block break-words text-sm text-surface-400">{option.detail}</span>}{' '}
+              {option.reason && (
+                <span className="block break-words text-sm text-surface-400">Unavailable: {option.reason}</span>
+              )}
             </span>
           </li>
         );
@@ -362,9 +366,9 @@ export interface AccountSelectProps {
   debounceMs?: number;
 }
 
-const DEFAULT_LABEL = 'block text-sm font-medium text-surface-300';
-const DEFAULT_INPUT =
-  'w-full rounded-lg border border-surface-700 bg-surface-950 px-3 py-2.5 text-sm text-white placeholder:text-surface-400 focus:outline-none focus:ring-2 focus:ring-brand-400 disabled:opacity-60';
+const DEFAULT_LABEL = FIELD_LABEL_CLASS;
+/** The shared field style: a 3:1 field edge (surface-600) and the global focus ring. */
+const DEFAULT_INPUT = `${FIELD_CLASS} py-2.5`;
 
 export function AccountSelect({
   label,
@@ -544,7 +548,7 @@ export function AccountSelect({
                 title={noneLabel}
                 onMouseDown={prevent}
                 onClick={clear}
-                className="rounded p-1.5 text-surface-400 hover:bg-surface-800 hover:text-white"
+                className="rounded-md p-1.5 text-surface-400 hover:bg-surface-800 hover:text-white"
               >
                 <X aria-hidden="true" className="h-4 w-4" />
               </button>
@@ -561,7 +565,7 @@ export function AccountSelect({
                 if (combo.open) dispatch({ type: 'close' });
                 else openList();
               }}
-              className="rounded p-1.5 text-surface-400 hover:bg-surface-800 hover:text-white"
+              className="rounded-md p-1.5 text-surface-400 hover:bg-surface-800 hover:text-white"
             >
               <ChevronDown aria-hidden="true" className="h-4 w-4" />
             </button>
@@ -571,7 +575,7 @@ export function AccountSelect({
           hidden={!combo.open}
           onMouseDown={prevent}
           data-testid="account-select-popup"
-          className="absolute left-0 right-0 top-full z-40 mt-1 overflow-hidden rounded-lg border border-surface-700 bg-surface-900 shadow-xl"
+          className="absolute left-0 right-0 top-full z-40 mt-1 overflow-hidden rounded-xl border border-surface-700 bg-surface-900 shadow-overlay"
         >
           <AccountListbox
             id={listId}

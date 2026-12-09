@@ -65,6 +65,7 @@ import {
   staleText,
   statusFailure,
   submittedText,
+  verdictTone,
   writeFailureText,
   type NiyantranPanelViewProps,
 } from './components/niyantran/NiyantranPanel';
@@ -808,10 +809,19 @@ describe('Import from Niyantran: mapping and list', () => {
     expect(isNiyantranRef('niyantran:')).toBe(false);
     expect(niyantranDate('2026-12-17T00:00:00.000Z')).toBe('2026-12-17');
     expect(dueText(null)).toBe('No due date');
-    expect(myTaskFacts(myTask())).toBe('Status Approved · Priority High · Due 2026-12-17 · Builder Demo Engineering');
+    expect(myTaskFacts(myTask())).toEqual([
+      ['Status', 'Approved'],
+      ['Priority', 'High'],
+      ['Due', '2026-12-17'],
+      ['Department', 'Builder Demo Engineering'],
+    ]);
+    expect(myTaskFacts(myTask({ priority: null, department: null, due_date: null }))).toEqual([
+      ['Status', 'Approved'],
+      ['Due', 'No due date'],
+    ]);
     expect(submissionFacts(myTask())).toBeNull();
     expect(submissionFacts(myTask({ latest_submission: { id: 's', status: 'Rejected', parikshak_status: 'PARTIAL', parikshak_state: 'revisions_requested' } }))).toBe(
-      'Latest submission: Rejected · Parikshak PARTIAL',
+      'Latest submission: Rejected. Review: Parikshak PARTIAL.',
     );
     expect(safeWebLink('http://127.0.0.1:5174/tasks/x')).toBe('http://127.0.0.1:5174/tasks/x');
     expect(safeWebLink('javascript:alert(1)')).toBeNull();
@@ -837,7 +847,11 @@ describe('Import from Niyantran: mapping and list', () => {
     );
     expect(html).toContain('aria-label="Your Niyantran tasks"');
     expect(html).toContain('Fix arithmetic addition in the calculator module');
-    expect(html).toContain('Status Approved · Priority High · Due 2026-12-17');
+    // Labelled facts instead of "Status Approved · Priority High · Due …".
+    expect(html).toMatch(/<dt[^>]*>Status<\/dt><dd[^>]*>Approved<\/dd>/);
+    expect(html).toMatch(/<dt[^>]*>Priority<\/dt><dd[^>]*>High<\/dd>/);
+    expect(html).toMatch(/<dt[^>]*>Due<\/dt><dd[^>]*>2026-12-17<\/dd>/);
+    expect(html).not.toContain(' · ');
     expect(html).toContain('aria-label="Import T-TSK-MXH28Z2J-7Q2D: Fix arithmetic addition in the calculator module"');
     expect(html).toContain('href="/tasks/builder-task-2"');
     expect(html).toContain('Already imported');
@@ -929,10 +943,14 @@ describe('TaskDetail Niyantran panel view', () => {
   it('shows the Niyantran ID with a link to the local Niyantran, the observed status and the actions', () => {
     const props = viewProps();
     const html = text(renderToStaticMarkup(<NiyantranPanelView {...props} />));
-    expect(html).toContain('<h2 id="niyantran-panel-title"');
+    // An h3: the panel sits under the task page's "Hand-over" station heading (h2).
+    expect(html).toContain('<h3 id="niyantran-panel-title"');
     expect(html).toContain('T-TSK-MXH28Z2J-7Q2D');
     expect(html).toMatch(/href="http:\/\/127.0.0.1:5174\/tasks\/6b190cd6f6509e5e910625d1" target="_blank" rel="noopener noreferrer"[^>]*>Open in local Niyantran/);
-    expect(html).toContain('In Progress · progress 40%');
+    // Labelled facts instead of a middle-dot string.
+    expect(html).toMatch(/<dt[^>]*>Niyantran status \(last observed\)<\/dt><dd[^>]*>In Progress<\/dd>/);
+    expect(html).toMatch(/<dt[^>]*>Progress in Niyantran<\/dt><dd[^>]*>40%<\/dd>/);
+    expect(html).not.toContain(' · ');
     expect(html).toContain('Not submitted to Niyantran yet.');
     expect(html).toMatch(/>Refresh status<\/button>/);
     expect(html).toMatch(/<button[^>]*>Post progress note<\/button>/);
@@ -951,10 +969,19 @@ describe('TaskDetail Niyantran panel view', () => {
     expect(html).toContain('Approved in Niyantran: local Parikshak stand-in PASS (score 100/100) — not an independent review.');
     expect(html).toContain(`>${STAND_IN_LABEL}</span>`);
     expect(html).toContain('LOCAL PARIKSHAK STAND-IN — not an independent review.');
+    // A stand-in PASS is not a verdict: neutral ink, never the success green, and a graphite badge.
+    expect(html).toMatch(/data-testid="niyantran-verdict" class="[^"]*text-surface-100"/);
+    expect(html).not.toContain('emerald');
+    expect(html).toMatch(new RegExp(`<span data-badge="" class="[^"]*bg-surface-800[^"]*">${STAND_IN_LABEL}</span>`));
+    expect(verdictTone('success', true)).toBe('neutral');
+    expect(verdictTone('error', true)).toBe('neutral');
+    expect(verdictTone('success', false)).toBe('success');
     const independent = render({ status: ready(statusView(rejectedObs)) });
     expect(independent).not.toContain(STAND_IN_LABEL);
     expect(independent).toContain('as reported by Niyantran');
     expect(independent).toContain('Rejected in Niyantran: Parikshak PARTIAL (score 69/100). Rework, then resubmit.');
+    // A real Parikshak outcome keeps its colour.
+    expect(independent).toMatch(/data-testid="niyantran-verdict" class="[^"]*text-rose-300"/);
     expect(isStandInReview('Parikshak Assessment: PASS\nSummary:\nLOCAL PARIKSHAK STAND-IN — not an independent review.')).toBe(true);
     expect(isStandInReview('Parikshak Assessment: PASS', false, 'Production Ready')).toBe(false);
     expect(isStandInReview(null, true)).toBe(true);
@@ -1076,10 +1103,15 @@ describe('Settings: Connected accounts', () => {
   it('shows the linked account with Unlink, and asks to link again when the token expired', () => {
     const linked = view({ state: { status: 'ready', value: linkedStatus } });
     expect(linked.html).toContain('Demo Developer &lt;niyantran.dev903@localhost.invalid&gt;');
-    expect(linked.html).toContain('Role User · Niyantran user ID');
+    // Labelled facts instead of "Role User · Niyantran user ID …".
+    expect(linked.html).toMatch(/<dt[^>]*>Role<\/dt><dd[^>]*>User<\/dd>/);
+    expect(linked.html).toMatch(/<dt[^>]*>Niyantran user ID<\/dt><dd class="[^"]*font-mono[^"]*">/);
     expect(linked.html).toContain('Builder uses this link until');
     expect(linked.html).not.toContain(LINK_WARNING);
     expect(linked.html).toContain('>Linked</span>');
+    // A link is a configured state, not an outcome: never the success green.
+    expect(connectionBadge({ status: 'ready', value: linkedStatus })).toEqual({ label: 'Linked', variant: 'neutral' });
+    expect(linked.html).not.toContain('emerald');
     (findButton(linked.tree, 'Unlink')?.props.onClick as () => void)();
     expect(linked.props.onUnlink).toHaveBeenCalled();
     const expired = view({ state: { status: 'ready', value: { ...linkedStatus, account: { ...linkedStatus.account!, relink_required: true } } } });
@@ -1090,7 +1122,10 @@ describe('Settings: Connected accounts', () => {
   });
 
   it('explains off, not configured, loading, unavailable and failed states', () => {
-    expect(view({ state: { status: 'ready', value: OFF_STATUS } }).html).toContain('The Niyantran integration is off on this server, so nothing is sent to Niyantran.');
+    const off = view({ state: { status: 'ready', value: OFF_STATUS } }).html;
+    expect(off).toContain('The Niyantran integration is off on this server, so nothing is sent to Niyantran.');
+    // The server setting is operator detail, behind a disclosure.
+    expect(off).toMatch(/<details><summary[^>]*>For operators<\/summary><p[^>]*>The operator turns it on for a local test stack with <code[^>]*>NIYANTRAN_MODE=local_test_account<\/code>/);
     const unconfigured = view({ state: { status: 'ready', value: { ...linkedStatus, linked: false, account: null, configured: false, configuration_error: 'niyantran_token_key_missing' } } }).html;
     expect(unconfigured).toContain('NIYANTRAN_TOKEN_KEY (a Fernet key) is not set.');
     expect(unconfigured).not.toContain(LINK_WARNING);

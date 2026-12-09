@@ -207,8 +207,10 @@ export interface CodingRunSummary {
   failure?: CodingFailure;
   task_id?: string | null;
   project_id?: string | null;
+  /** For task-linked runs: the task revision whose approved plan the run implements. */
+  task_revision?: number | null;
 }
-export interface CodingRun extends Omit<CodingRunSummary, 'task_ref' | 'repository_id' | 'goal' | 'failure' | 'task_id' | 'project_id'> {
+export interface CodingRun extends Omit<CodingRunSummary, 'task_ref' | 'repository_id' | 'goal' | 'failure' | 'task_id' | 'project_id' | 'task_revision'> {
   details: {
     assignment: CodingAssignment;
     attempt_number: number;

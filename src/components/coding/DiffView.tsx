@@ -23,7 +23,7 @@ export function DiffCounts({ additions, deletions }: { additions: number; deleti
 
 /** Unified source diff rendered as inert text with +/− markers, colouring and per-file counts. */
 export function DiffView({ diff }: { diff?: string }) {
-  if (!diff) return <p className="text-sm text-surface-400">No diff recorded.</p>;
+  if (!diff) return <p className="text-sm text-surface-300">No diff recorded.</p>;
   const files = parseUnifiedDiff(diff);
   return <div className="space-y-4">
     {files.length > 1 && <ul aria-label="Changed files" className="space-y-1 text-sm">

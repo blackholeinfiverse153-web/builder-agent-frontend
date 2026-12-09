@@ -162,6 +162,25 @@ describe('Assignment form (TaskDetail preselect and no clearing)', () => {
     expect(assignmentChanged({ assignee: '', mentor: 'mona@example.com' }, people)).toBe(true);
   });
 
+  it('says why Update assignment waits, one reason at a time, linked to the button', () => {
+    const changed = { assignee: 'cara@example.com', mentor: 'max@example.com' };
+    const reason = (props: Partial<TaskPeoplePanelProps>) => {
+      const view = panel(props);
+      return { describedBy: view.submit?.props['aria-describedby'], html: view.html };
+    };
+    const unchanged = reason({});
+    expect(unchanged.describedBy).toBe('assignment-reason');
+    expect(unchanged.html).toContain('Change the assignee or the mentor to update the assignment.');
+    expect(reason({ draft: changed, dirty: true }).html).toContain('Save or reload your unsaved edits first.');
+    expect(reason({ draft: changed, locked: true, task: { ...task(), archived: true } }).html).toContain('Restore the archived task first.');
+    expect(reason({ draft: changed, people: { status: 'ready', people, refreshing: true } }).html).toContain(
+      'Waiting for the current assignment to load.',
+    );
+    // A valid change has nothing to explain; a mentor clash is explained on the Mentor field.
+    expect(reason({ draft: changed }).describedBy).toBeUndefined();
+    expect(reason({ draft: { assignee: 'mona@example.com', mentor: 'mona@example.com' } }).describedBy).toBeUndefined();
+  });
+
   it('mirrors the server mentor rule with a visible error', () => {
     expect(mentorProblem({ assignee: 'a@x.com', mentor: 'a@x.com' }, 'o@x.com')).toContain('other than the assignee');
     expect(mentorProblem({ assignee: '', mentor: 'O@x.com' }, 'o@x.com')).toContain('other than the task creator');

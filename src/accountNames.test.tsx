@@ -59,9 +59,12 @@ describe('Evidence and mentoring record authors', () => {
         />,
       ),
     );
-    expect(html).toContain('Mira Mentor &lt;mentor@example.com&gt; · ');
-    expect(html).toContain('Account unknown0 · ');
-    expect(html).toContain('You · ');
+    // A label/value fact, not a middle-dot meta string.
+    const author = (name: string) => new RegExp(`<dt[^>]*>Recorded by</dt><dd[^>]*>${name}</dd>`);
+    expect(html).toMatch(author('Mira Mentor &lt;mentor@example.com&gt;'));
+    expect(html).toMatch(author('Account unknown0'));
+    expect(html).toMatch(author('You'));
+    expect(html).not.toContain(' · ');
     expect(html).not.toContain('Account mentor-1');
   });
 
@@ -161,7 +164,8 @@ describe('Builder Studio account names', () => {
     expect(bar).toContain('Only the supervisor (Lena Lead &lt;lead@example.com&gt;) can activate v1.');
     expect(versionActions(detail, detail.versions[0], ME, events).notes[0]).toBe('Only the supervisor (Account supervis…) can activate v1.');
     const list = text(renderToStaticMarkup(<EventList events={events} error="" versions={detail.versions} userId={ME} nameOf={nameOf} />));
-    expect(list).toContain(' · v1 · Lena Lead &lt;lead@example.com&gt; · ');
+    expect(list).toContain('</span> (v1) by Lena Lead &lt;lead@example.com&gt;, ');
+    expect(list).not.toContain(' · ');
     expect(list).toContain('Account unknown0…');
   });
 });

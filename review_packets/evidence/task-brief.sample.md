@@ -126,9 +126,9 @@ Offline browser fixture: Suggested AI-Augmented Workflow. Verify this synthetic 
     ],
     "due_date": null,
     "external_ref": null,
-    "id": "4f40a175-703f-461e-ae10-6e0e07cfc26d",
-    "creator_id": "d7f8f9df-6e83-47d7-8d95-3ca42c2ce764",
-    "assignee_id": "b81f09ef-28de-41bf-8a15-647943873d3d",
+    "id": "eca04927-1c0c-41f4-a134-5059e881387a",
+    "creator_id": "e7b90d1b-e1ac-41a2-9484-12f3e82f0db5",
+    "assignee_id": "25b60489-eaab-486c-8891-5967e6a077cd",
     "mentor_id": null,
     "status": "in_progress",
     "archived": false,
@@ -146,8 +146,8 @@ Offline browser fixture: Suggested AI-Augmented Workflow. Verify this synthetic 
     "review_status": "pending_review",
     "active_generation_id": null,
     "project_id": null,
-    "created_at": "2026-12-09T11:21:44.432688Z",
-    "updated_at": "2026-12-09T11:21:55.283289Z"
+    "created_at": "2026-12-09T18:06:42.242381Z",
+    "updated_at": "2026-12-09T18:06:54.861049Z"
   },
   "module_context": {
     "registry_version": "2026-12-02.1",
@@ -185,9 +185,9 @@ Offline browser fixture: Suggested AI-Augmented Workflow. Verify this synthetic 
   },
   "guidance_attempts": [
     {
-      "id": "330261d9-1fa6-4e08-8914-aa980aad5730",
-      "task_id": "4f40a175-703f-461e-ae10-6e0e07cfc26d",
-      "actor_id": "d7f8f9df-6e83-47d7-8d95-3ca42c2ce764",
+      "id": "4e33c148-4885-476e-a063-654ff354be4e",
+      "task_id": "eca04927-1c0c-41f4-a134-5059e881387a",
+      "actor_id": "e7b90d1b-e1ac-41a2-9484-12f3e82f0db5",
       "base_revision": 1,
       "status": "succeeded",
       "provider": "offline-test-double",
@@ -247,16 +247,16 @@ Offline browser fixture: Suggested AI-Augmented Workflow. Verify this synthetic 
       "output_sha256": "dbfa792eb8adc20389d2f51a6fab607fefb59c43b08709be81139dadf2ccdf0e",
       "error_code": null,
       "error_message": null,
-      "duration_ms": 7,
+      "duration_ms": 8,
       "tokens_used": 150,
-      "created_at": "2026-12-09T11:21:44.670298Z",
-      "completed_at": "2026-12-09T11:21:44.682000Z",
-      "lease_until": "2026-12-09T11:22:59.663229Z"
+      "created_at": "2026-12-09T18:06:42.476918Z",
+      "completed_at": "2026-12-09T18:06:42.493508Z",
+      "lease_until": "2026-12-09T18:07:57.463907Z"
     },
     {
-      "id": "c2537b22-8bf4-4682-8fb3-7b0c7caf3111",
-      "task_id": "4f40a175-703f-461e-ae10-6e0e07cfc26d",
-      "actor_id": "d7f8f9df-6e83-47d7-8d95-3ca42c2ce764",
+      "id": "c0220b00-fab4-4f7f-adf7-645829dbc2e1",
+      "task_id": "eca04927-1c0c-41f4-a134-5059e881387a",
+      "actor_id": "e7b90d1b-e1ac-41a2-9484-12f3e82f0db5",
       "base_revision": 16,
       "status": "failed",
       "provider": "offline-test-double",
@@ -309,14 +309,14 @@ Offline browser fixture: Suggested AI-Augmented Workflow. Verify this synthetic 
       "error_message": "The AI response did not match the seven-section schema. No plan was changed.",
       "duration_ms": 5,
       "tokens_used": null,
-      "created_at": "2026-12-09T11:21:50.832782Z",
-      "completed_at": "2026-12-09T11:21:50.843821Z",
-      "lease_until": "2026-12-09T11:23:05.822924Z"
+      "created_at": "2026-12-09T18:06:50.186922Z",
+      "completed_at": "2026-12-09T18:06:50.194116Z",
+      "lease_until": "2026-12-09T18:08:05.181279Z"
     },
     {
-      "id": "bfb66049-d9be-4340-91d5-ea89937fe984",
-      "task_id": "4f40a175-703f-461e-ae10-6e0e07cfc26d",
-      "actor_id": "d7f8f9df-6e83-47d7-8d95-3ca42c2ce764",
+      "id": "1375ce35-2f61-4913-bbac-20d3646e1bf5",
+      "task_id": "eca04927-1c0c-41f4-a134-5059e881387a",
+      "actor_id": "e7b90d1b-e1ac-41a2-9484-12f3e82f0db5",
       "base_revision": 19,
       "status": "failed",
       "provider": "offline-test-double",
@@ -367,18 +367,18 @@ Offline browser fixture: Suggested AI-Augmented Workflow. Verify this synthetic 
       "output_sha256": null,
       "error_code": "provider_unavailable",
       "error_message": "Offline test fixture: guidance provider unavailable.",
-      "duration_ms": 5,
+      "duration_ms": 4,
       "tokens_used": null,
-      "created_at": "2026-12-09T11:21:51.252881Z",
-      "completed_at": "2026-12-09T11:21:51.265412Z",
-      "lease_until": "2026-12-09T11:23:06.244845Z"
+      "created_at": "2026-12-09T18:06:50.561757Z",
+      "completed_at": "2026-12-09T18:06:50.569957Z",
+      "lease_until": "2026-12-09T18:08:05.558988Z"
     }
   ],
   "records": [
     {
-      "id": "adb4ad5b-36e2-44dc-989d-19efd9c769d3",
-      "task_id": "4f40a175-703f-461e-ae10-6e0e07cfc26d",
-      "author_id": "d7f8f9df-6e83-47d7-8d95-3ca42c2ce764",
+      "id": "0a521c97-e630-494d-a3f2-6e66e5941886",
+      "task_id": "eca04927-1c0c-41f4-a134-5059e881387a",
+      "author_id": "e7b90d1b-e1ac-41a2-9484-12f3e82f0db5",
       "kind": "test_case",
       "data": {
         "kind": "test_case",
@@ -391,13 +391,13 @@ Offline browser fixture: Suggested AI-Augmented Workflow. Verify this synthetic 
       },
       "revision": 2,
       "review_status": "unreviewed",
-      "created_at": "2026-12-09T11:21:52.123753Z",
-      "updated_at": "2026-12-09T11:21:52.563089Z"
+      "created_at": "2026-12-09T18:06:51.447859Z",
+      "updated_at": "2026-12-09T18:06:51.871069Z"
     },
     {
-      "id": "78ed0b69-8cf8-4009-90aa-4b23c481bf82",
-      "task_id": "4f40a175-703f-461e-ae10-6e0e07cfc26d",
-      "author_id": "d7f8f9df-6e83-47d7-8d95-3ca42c2ce764",
+      "id": "0ffc7d78-4bab-48fd-8743-0ae641420b3c",
+      "task_id": "eca04927-1c0c-41f4-a134-5059e881387a",
+      "author_id": "e7b90d1b-e1ac-41a2-9484-12f3e82f0db5",
       "kind": "defect",
       "data": {
         "kind": "defect",
@@ -411,13 +411,13 @@ Offline browser fixture: Suggested AI-Augmented Workflow. Verify this synthetic 
       },
       "revision": 1,
       "review_status": "unreviewed",
-      "created_at": "2026-12-09T11:21:53.260889Z",
-      "updated_at": "2026-12-09T11:21:53.260889Z"
+      "created_at": "2026-12-09T18:06:52.708479Z",
+      "updated_at": "2026-12-09T18:06:52.708479Z"
     },
     {
-      "id": "2c2c032a-07ef-4281-89ba-f831360d18c2",
-      "task_id": "4f40a175-703f-461e-ae10-6e0e07cfc26d",
-      "author_id": "b81f09ef-28de-41bf-8a15-647943873d3d",
+      "id": "235e075b-9187-4f0a-9ff3-53875037fd57",
+      "task_id": "eca04927-1c0c-41f4-a134-5059e881387a",
+      "author_id": "25b60489-eaab-486c-8891-5967e6a077cd",
       "kind": "submission",
       "data": {
         "kind": "submission",
@@ -427,14 +427,14 @@ Offline browser fixture: Suggested AI-Augmented Workflow. Verify this synthetic 
       },
       "revision": 2,
       "review_status": "approved",
-      "created_at": "2026-12-09T11:21:54.986603Z",
-      "updated_at": "2026-12-09T11:21:55.284837Z"
+      "created_at": "2026-12-09T18:06:54.509984Z",
+      "updated_at": "2026-12-09T18:06:54.862047Z"
     }
   ],
   "events": [
     {
-      "id": "ee69bd21-4bfe-45a0-a228-a45077c64a35",
-      "actor_id": "d7f8f9df-6e83-47d7-8d95-3ca42c2ce764",
+      "id": "097de472-b976-4d62-bd99-fd212ecee246",
+      "actor_id": "e7b90d1b-e1ac-41a2-9484-12f3e82f0db5",
       "action": "task_created",
       "task_revision": 1,
       "data": {
@@ -446,8 +446,8 @@ Offline browser fixture: Suggested AI-Augmented Workflow. Verify this synthetic 
         ],
         "due_date": null,
         "external_ref": null,
-        "id": "4f40a175-703f-461e-ae10-6e0e07cfc26d",
-        "creator_id": "d7f8f9df-6e83-47d7-8d95-3ca42c2ce764",
+        "id": "eca04927-1c0c-41f4-a134-5059e881387a",
+        "creator_id": "e7b90d1b-e1ac-41a2-9484-12f3e82f0db5",
         "assignee_id": null,
         "mentor_id": null,
         "status": "draft",
@@ -457,36 +457,36 @@ Offline browser fixture: Suggested AI-Augmented Workflow. Verify this synthetic 
         "review_status": "draft",
         "active_generation_id": null,
         "project_id": null,
-        "created_at": "2026-12-09T11:21:44.432688Z",
-        "updated_at": "2026-12-09T11:21:44.432688Z"
+        "created_at": "2026-12-09T18:06:42.242381Z",
+        "updated_at": "2026-12-09T18:06:42.242381Z"
       },
-      "created_at": "2026-12-09T11:21:44.440208+00:00"
+      "created_at": "2026-12-09T18:06:42.245943+00:00"
     },
     {
-      "id": "04765a15-fa2b-4a8d-9907-7c235d1dbda4",
-      "actor_id": "d7f8f9df-6e83-47d7-8d95-3ca42c2ce764",
+      "id": "4556c2a7-05e3-4123-a25f-0984b06632b1",
+      "actor_id": "e7b90d1b-e1ac-41a2-9484-12f3e82f0db5",
       "action": "guidance_requested",
       "task_revision": 2,
       "data": {
-        "attempt_id": "330261d9-1fa6-4e08-8914-aa980aad5730"
+        "attempt_id": "4e33c148-4885-476e-a063-654ff354be4e"
       },
-      "created_at": "2026-12-09T11:21:44.670298+00:00"
+      "created_at": "2026-12-09T18:06:42.478359+00:00"
     },
     {
-      "id": "d6a413d8-18fb-42c8-8e5f-1a376dbed1fc",
-      "actor_id": "d7f8f9df-6e83-47d7-8d95-3ca42c2ce764",
+      "id": "488835be-3f0c-498f-ba56-ac9a1847c011",
+      "actor_id": "e7b90d1b-e1ac-41a2-9484-12f3e82f0db5",
       "action": "guidance_completed",
       "task_revision": 3,
       "data": {
-        "attempt_id": "330261d9-1fa6-4e08-8914-aa980aad5730",
+        "attempt_id": "4e33c148-4885-476e-a063-654ff354be4e",
         "status": "succeeded",
         "error_code": null
       },
-      "created_at": "2026-12-09T11:21:44.684015+00:00"
+      "created_at": "2026-12-09T18:06:42.494555+00:00"
     },
     {
-      "id": "505a7720-a3d1-4e8a-93cd-9f6dc922cab3",
-      "actor_id": "d7f8f9df-6e83-47d7-8d95-3ca42c2ce764",
+      "id": "62104eed-850b-4699-9c8d-32070e06bea6",
+      "actor_id": "e7b90d1b-e1ac-41a2-9484-12f3e82f0db5",
       "action": "plan_edited",
       "task_revision": 4,
       "data": {
@@ -502,11 +502,11 @@ Offline browser fixture: Suggested AI-Augmented Workflow. Verify this synthetic 
         },
         "schema_version": "builder-guidance/1.0"
       },
-      "created_at": "2026-12-09T11:21:45.136777+00:00"
+      "created_at": "2026-12-09T18:06:43.032747+00:00"
     },
     {
-      "id": "f171b91f-fd3e-4955-ae03-04edd943c94a",
-      "actor_id": "d7f8f9df-6e83-47d7-8d95-3ca42c2ce764",
+      "id": "9d751bc2-56ce-4357-a87a-24dfa71b15f8",
+      "actor_id": "e7b90d1b-e1ac-41a2-9484-12f3e82f0db5",
       "action": "plan_reviewed",
       "task_revision": 5,
       "data": {
@@ -525,13 +525,13 @@ Offline browser fixture: Suggested AI-Augmented Workflow. Verify this synthetic 
         "independent_acceptance": false,
         "reviewer_role": "creator",
         "self_review": true,
-        "plan_author_id": "d7f8f9df-6e83-47d7-8d95-3ca42c2ce764"
+        "plan_author_id": "e7b90d1b-e1ac-41a2-9484-12f3e82f0db5"
       },
-      "created_at": "2026-12-09T11:21:45.523261+00:00"
+      "created_at": "2026-12-09T18:06:43.659193+00:00"
     },
     {
-      "id": "ff06d23d-62de-4106-93bf-5ce93b8613c8",
-      "actor_id": "d7f8f9df-6e83-47d7-8d95-3ca42c2ce764",
+      "id": "f602204d-8c0a-48c4-b812-4622e151e1ad",
+      "actor_id": "e7b90d1b-e1ac-41a2-9484-12f3e82f0db5",
       "action": "task_updated",
       "task_revision": 6,
       "data": {
@@ -543,8 +543,8 @@ Offline browser fixture: Suggested AI-Augmented Workflow. Verify this synthetic 
         ],
         "due_date": null,
         "external_ref": null,
-        "id": "4f40a175-703f-461e-ae10-6e0e07cfc26d",
-        "creator_id": "d7f8f9df-6e83-47d7-8d95-3ca42c2ce764",
+        "id": "eca04927-1c0c-41f4-a134-5059e881387a",
+        "creator_id": "e7b90d1b-e1ac-41a2-9484-12f3e82f0db5",
         "assignee_id": null,
         "mentor_id": null,
         "status": "in_progress",
@@ -563,14 +563,14 @@ Offline browser fixture: Suggested AI-Augmented Workflow. Verify this synthetic 
         "review_status": "pending_review",
         "active_generation_id": null,
         "project_id": null,
-        "created_at": "2026-12-09T11:21:44.432688Z",
-        "updated_at": "2026-12-09T11:21:46.473215Z"
+        "created_at": "2026-12-09T18:06:42.242381Z",
+        "updated_at": "2026-12-09T18:06:44.896636Z"
       },
-      "created_at": "2026-12-09T11:21:46.480167+00:00"
+      "created_at": "2026-12-09T18:06:44.899426+00:00"
     },
     {
-      "id": "9a7ba692-e727-4ed4-84fe-d607ab7d5c32",
-      "actor_id": "d7f8f9df-6e83-47d7-8d95-3ca42c2ce764",
+      "id": "a01682ea-9652-4d83-88ca-ad6b442ee36a",
+      "actor_id": "e7b90d1b-e1ac-41a2-9484-12f3e82f0db5",
       "action": "task_updated",
       "task_revision": 7,
       "data": {
@@ -582,8 +582,8 @@ Offline browser fixture: Suggested AI-Augmented Workflow. Verify this synthetic 
         ],
         "due_date": null,
         "external_ref": null,
-        "id": "4f40a175-703f-461e-ae10-6e0e07cfc26d",
-        "creator_id": "d7f8f9df-6e83-47d7-8d95-3ca42c2ce764",
+        "id": "eca04927-1c0c-41f4-a134-5059e881387a",
+        "creator_id": "e7b90d1b-e1ac-41a2-9484-12f3e82f0db5",
         "assignee_id": null,
         "mentor_id": null,
         "status": "in_progress",
@@ -602,14 +602,14 @@ Offline browser fixture: Suggested AI-Augmented Workflow. Verify this synthetic 
         "review_status": "pending_review",
         "active_generation_id": null,
         "project_id": null,
-        "created_at": "2026-12-09T11:21:44.432688Z",
-        "updated_at": "2026-12-09T11:21:47.290928Z"
+        "created_at": "2026-12-09T18:06:42.242381Z",
+        "updated_at": "2026-12-09T18:06:45.856852Z"
       },
-      "created_at": "2026-12-09T11:21:47.295787+00:00"
+      "created_at": "2026-12-09T18:06:45.864655+00:00"
     },
     {
-      "id": "1dc8ce04-31ac-43a6-b90b-595abf6ddc13",
-      "actor_id": "d7f8f9df-6e83-47d7-8d95-3ca42c2ce764",
+      "id": "859e5858-2306-4073-9707-0fed9220fce2",
+      "actor_id": "e7b90d1b-e1ac-41a2-9484-12f3e82f0db5",
       "action": "plan_edited",
       "task_revision": 8,
       "data": {
@@ -625,11 +625,11 @@ Offline browser fixture: Suggested AI-Augmented Workflow. Verify this synthetic 
         },
         "schema_version": "builder-guidance/1.0"
       },
-      "created_at": "2026-12-09T11:21:47.439891+00:00"
+      "created_at": "2026-12-09T18:06:46.013557+00:00"
     },
     {
-      "id": "6de35d76-a11b-4c1f-acba-8124554f41cb",
-      "actor_id": "d7f8f9df-6e83-47d7-8d95-3ca42c2ce764",
+      "id": "69bddd5a-4fc5-4745-810e-bb56ab929863",
+      "actor_id": "e7b90d1b-e1ac-41a2-9484-12f3e82f0db5",
       "action": "plan_edited",
       "task_revision": 9,
       "data": {
@@ -645,11 +645,11 @@ Offline browser fixture: Suggested AI-Augmented Workflow. Verify this synthetic 
         },
         "schema_version": "builder-guidance/1.0"
       },
-      "created_at": "2026-12-09T11:21:48.191751+00:00"
+      "created_at": "2026-12-09T18:06:47.156074+00:00"
     },
     {
-      "id": "61d3d55c-4b67-4c59-a08c-42ec595b5a70",
-      "actor_id": "d7f8f9df-6e83-47d7-8d95-3ca42c2ce764",
+      "id": "757e5d95-a33a-4900-9900-ebddfeb48a67",
+      "actor_id": "e7b90d1b-e1ac-41a2-9484-12f3e82f0db5",
       "action": "task_updated",
       "task_revision": 10,
       "data": {
@@ -661,8 +661,8 @@ Offline browser fixture: Suggested AI-Augmented Workflow. Verify this synthetic 
         ],
         "due_date": null,
         "external_ref": null,
-        "id": "4f40a175-703f-461e-ae10-6e0e07cfc26d",
-        "creator_id": "d7f8f9df-6e83-47d7-8d95-3ca42c2ce764",
+        "id": "eca04927-1c0c-41f4-a134-5059e881387a",
+        "creator_id": "e7b90d1b-e1ac-41a2-9484-12f3e82f0db5",
         "assignee_id": null,
         "mentor_id": null,
         "status": "in_progress",
@@ -681,14 +681,14 @@ Offline browser fixture: Suggested AI-Augmented Workflow. Verify this synthetic 
         "review_status": "pending_review",
         "active_generation_id": null,
         "project_id": null,
-        "created_at": "2026-12-09T11:21:44.432688Z",
-        "updated_at": "2026-12-09T11:21:48.333309Z"
+        "created_at": "2026-12-09T18:06:42.242381Z",
+        "updated_at": "2026-12-09T18:06:47.271588Z"
       },
-      "created_at": "2026-12-09T11:21:48.340636+00:00"
+      "created_at": "2026-12-09T18:06:47.274874+00:00"
     },
     {
-      "id": "0baf8e54-acc1-40a7-aa2a-29f2159e6047",
-      "actor_id": "d7f8f9df-6e83-47d7-8d95-3ca42c2ce764",
+      "id": "131b5a92-5630-43a9-a511-5ac96fca9aec",
+      "actor_id": "e7b90d1b-e1ac-41a2-9484-12f3e82f0db5",
       "action": "plan_reviewed",
       "task_revision": 11,
       "data": {
@@ -707,13 +707,13 @@ Offline browser fixture: Suggested AI-Augmented Workflow. Verify this synthetic 
         "independent_acceptance": false,
         "reviewer_role": "creator",
         "self_review": true,
-        "plan_author_id": "d7f8f9df-6e83-47d7-8d95-3ca42c2ce764"
+        "plan_author_id": "e7b90d1b-e1ac-41a2-9484-12f3e82f0db5"
       },
-      "created_at": "2026-12-09T11:21:48.849352+00:00"
+      "created_at": "2026-12-09T18:06:47.880886+00:00"
     },
     {
-      "id": "54aae70b-9196-4ec1-9c7d-c4766467b33d",
-      "actor_id": "d7f8f9df-6e83-47d7-8d95-3ca42c2ce764",
+      "id": "a4485fa1-a299-484c-93f1-228ceb3038e9",
+      "actor_id": "e7b90d1b-e1ac-41a2-9484-12f3e82f0db5",
       "action": "task_updated",
       "task_revision": 12,
       "data": {
@@ -725,8 +725,8 @@ Offline browser fixture: Suggested AI-Augmented Workflow. Verify this synthetic 
         ],
         "due_date": null,
         "external_ref": null,
-        "id": "4f40a175-703f-461e-ae10-6e0e07cfc26d",
-        "creator_id": "d7f8f9df-6e83-47d7-8d95-3ca42c2ce764",
+        "id": "eca04927-1c0c-41f4-a134-5059e881387a",
+        "creator_id": "e7b90d1b-e1ac-41a2-9484-12f3e82f0db5",
         "assignee_id": null,
         "mentor_id": null,
         "status": "done",
@@ -745,14 +745,14 @@ Offline browser fixture: Suggested AI-Augmented Workflow. Verify this synthetic 
         "review_status": "approved",
         "active_generation_id": null,
         "project_id": null,
-        "created_at": "2026-12-09T11:21:44.432688Z",
-        "updated_at": "2026-12-09T11:21:49.007814Z"
+        "created_at": "2026-12-09T18:06:42.242381Z",
+        "updated_at": "2026-12-09T18:06:48.028174Z"
       },
-      "created_at": "2026-12-09T11:21:49.013038+00:00"
+      "created_at": "2026-12-09T18:06:48.032525+00:00"
     },
     {
-      "id": "5fadb7d1-f08d-4f88-90bb-aab8f7bafe27",
-      "actor_id": "d7f8f9df-6e83-47d7-8d95-3ca42c2ce764",
+      "id": "105d31ee-914c-4839-9bd1-dcd4afca6831",
+      "actor_id": "e7b90d1b-e1ac-41a2-9484-12f3e82f0db5",
       "action": "plan_edited",
       "task_revision": 13,
       "data": {
@@ -768,11 +768,11 @@ Offline browser fixture: Suggested AI-Augmented Workflow. Verify this synthetic 
         },
         "schema_version": "builder-guidance/1.0"
       },
-      "created_at": "2026-12-09T11:21:49.812531+00:00"
+      "created_at": "2026-12-09T18:06:49.055583+00:00"
     },
     {
-      "id": "7469af44-8e5a-4f37-8147-e55360ececc2",
-      "actor_id": "d7f8f9df-6e83-47d7-8d95-3ca42c2ce764",
+      "id": "944d4ef7-f739-4cc0-8817-941f9648a47d",
+      "actor_id": "e7b90d1b-e1ac-41a2-9484-12f3e82f0db5",
       "action": "task_updated",
       "task_revision": 14,
       "data": {
@@ -784,8 +784,8 @@ Offline browser fixture: Suggested AI-Augmented Workflow. Verify this synthetic 
         ],
         "due_date": null,
         "external_ref": null,
-        "id": "4f40a175-703f-461e-ae10-6e0e07cfc26d",
-        "creator_id": "d7f8f9df-6e83-47d7-8d95-3ca42c2ce764",
+        "id": "eca04927-1c0c-41f4-a134-5059e881387a",
+        "creator_id": "e7b90d1b-e1ac-41a2-9484-12f3e82f0db5",
         "assignee_id": null,
         "mentor_id": null,
         "status": "in_progress",
@@ -804,14 +804,14 @@ Offline browser fixture: Suggested AI-Augmented Workflow. Verify this synthetic 
         "review_status": "pending_review",
         "active_generation_id": null,
         "project_id": null,
-        "created_at": "2026-12-09T11:21:44.432688Z",
-        "updated_at": "2026-12-09T11:21:49.976130Z"
+        "created_at": "2026-12-09T18:06:42.242381Z",
+        "updated_at": "2026-12-09T18:06:49.180411Z"
       },
-      "created_at": "2026-12-09T11:21:49.982761+00:00"
+      "created_at": "2026-12-09T18:06:49.183620+00:00"
     },
     {
-      "id": "80f704cf-9971-4013-b402-f7a2d77f0731",
-      "actor_id": "d7f8f9df-6e83-47d7-8d95-3ca42c2ce764",
+      "id": "6e635c93-0cab-47e0-9fbd-bdb37a71131d",
+      "actor_id": "e7b90d1b-e1ac-41a2-9484-12f3e82f0db5",
       "action": "task_updated",
       "task_revision": 15,
       "data": {
@@ -823,8 +823,8 @@ Offline browser fixture: Suggested AI-Augmented Workflow. Verify this synthetic 
         ],
         "due_date": null,
         "external_ref": null,
-        "id": "4f40a175-703f-461e-ae10-6e0e07cfc26d",
-        "creator_id": "d7f8f9df-6e83-47d7-8d95-3ca42c2ce764",
+        "id": "eca04927-1c0c-41f4-a134-5059e881387a",
+        "creator_id": "e7b90d1b-e1ac-41a2-9484-12f3e82f0db5",
         "assignee_id": null,
         "mentor_id": null,
         "status": "in_progress",
@@ -843,14 +843,14 @@ Offline browser fixture: Suggested AI-Augmented Workflow. Verify this synthetic 
         "review_status": "pending_review",
         "active_generation_id": null,
         "project_id": null,
-        "created_at": "2026-12-09T11:21:44.432688Z",
-        "updated_at": "2026-12-09T11:21:50.112404Z"
+        "created_at": "2026-12-09T18:06:42.242381Z",
+        "updated_at": "2026-12-09T18:06:49.313770Z"
       },
-      "created_at": "2026-12-09T11:21:50.120103+00:00"
+      "created_at": "2026-12-09T18:06:49.316009+00:00"
     },
     {
-      "id": "61128840-56af-4b35-b910-3497971d643f",
-      "actor_id": "d7f8f9df-6e83-47d7-8d95-3ca42c2ce764",
+      "id": "e403702a-59a5-4814-ba4d-2ecd3b8eed11",
+      "actor_id": "e7b90d1b-e1ac-41a2-9484-12f3e82f0db5",
       "action": "task_updated",
       "task_revision": 16,
       "data": {
@@ -862,8 +862,8 @@ Offline browser fixture: Suggested AI-Augmented Workflow. Verify this synthetic 
         ],
         "due_date": null,
         "external_ref": null,
-        "id": "4f40a175-703f-461e-ae10-6e0e07cfc26d",
-        "creator_id": "d7f8f9df-6e83-47d7-8d95-3ca42c2ce764",
+        "id": "eca04927-1c0c-41f4-a134-5059e881387a",
+        "creator_id": "e7b90d1b-e1ac-41a2-9484-12f3e82f0db5",
         "assignee_id": null,
         "mentor_id": null,
         "status": "in_progress",
@@ -882,36 +882,36 @@ Offline browser fixture: Suggested AI-Augmented Workflow. Verify this synthetic 
         "review_status": "pending_review",
         "active_generation_id": null,
         "project_id": null,
-        "created_at": "2026-12-09T11:21:44.432688Z",
-        "updated_at": "2026-12-09T11:21:50.704740Z"
+        "created_at": "2026-12-09T18:06:42.242381Z",
+        "updated_at": "2026-12-09T18:06:49.890887Z"
       },
-      "created_at": "2026-12-09T11:21:50.709703+00:00"
+      "created_at": "2026-12-09T18:06:49.893664+00:00"
     },
     {
-      "id": "e8bb7a2b-5b1f-4bf9-9302-b6ebce8df1cd",
-      "actor_id": "d7f8f9df-6e83-47d7-8d95-3ca42c2ce764",
+      "id": "172b9f98-ec0e-41cb-9c12-e4f74e0e9c94",
+      "actor_id": "e7b90d1b-e1ac-41a2-9484-12f3e82f0db5",
       "action": "guidance_requested",
       "task_revision": 17,
       "data": {
-        "attempt_id": "c2537b22-8bf4-4682-8fb3-7b0c7caf3111"
+        "attempt_id": "c0220b00-fab4-4f7f-adf7-645829dbc2e1"
       },
-      "created_at": "2026-12-09T11:21:50.832782+00:00"
+      "created_at": "2026-12-09T18:06:50.186922+00:00"
     },
     {
-      "id": "39abcc4f-cb2f-438e-a786-01d108bc232f",
-      "actor_id": "d7f8f9df-6e83-47d7-8d95-3ca42c2ce764",
+      "id": "a1234c22-3b25-43d1-a675-e11654dae5d3",
+      "actor_id": "e7b90d1b-e1ac-41a2-9484-12f3e82f0db5",
       "action": "guidance_completed",
       "task_revision": 18,
       "data": {
-        "attempt_id": "c2537b22-8bf4-4682-8fb3-7b0c7caf3111",
+        "attempt_id": "c0220b00-fab4-4f7f-adf7-645829dbc2e1",
         "status": "failed",
         "error_code": "invalid_output"
       },
-      "created_at": "2026-12-09T11:21:50.845846+00:00"
+      "created_at": "2026-12-09T18:06:50.195938+00:00"
     },
     {
-      "id": "87654b05-c9a5-4500-a278-b0704754300c",
-      "actor_id": "d7f8f9df-6e83-47d7-8d95-3ca42c2ce764",
+      "id": "7e801bf8-d704-4514-84a8-cdc65c37aa57",
+      "actor_id": "e7b90d1b-e1ac-41a2-9484-12f3e82f0db5",
       "action": "task_updated",
       "task_revision": 19,
       "data": {
@@ -923,8 +923,8 @@ Offline browser fixture: Suggested AI-Augmented Workflow. Verify this synthetic 
         ],
         "due_date": null,
         "external_ref": null,
-        "id": "4f40a175-703f-461e-ae10-6e0e07cfc26d",
-        "creator_id": "d7f8f9df-6e83-47d7-8d95-3ca42c2ce764",
+        "id": "eca04927-1c0c-41f4-a134-5059e881387a",
+        "creator_id": "e7b90d1b-e1ac-41a2-9484-12f3e82f0db5",
         "assignee_id": null,
         "mentor_id": null,
         "status": "in_progress",
@@ -943,36 +943,36 @@ Offline browser fixture: Suggested AI-Augmented Workflow. Verify this synthetic 
         "review_status": "pending_review",
         "active_generation_id": null,
         "project_id": null,
-        "created_at": "2026-12-09T11:21:44.432688Z",
-        "updated_at": "2026-12-09T11:21:51.115367Z"
+        "created_at": "2026-12-09T18:06:42.242381Z",
+        "updated_at": "2026-12-09T18:06:50.443490Z"
       },
-      "created_at": "2026-12-09T11:21:51.120034+00:00"
+      "created_at": "2026-12-09T18:06:50.446181+00:00"
     },
     {
-      "id": "9b64b604-5f39-4897-aadc-8ed475150966",
-      "actor_id": "d7f8f9df-6e83-47d7-8d95-3ca42c2ce764",
+      "id": "fe8ca995-c668-4cf0-82ff-c71b19401ed5",
+      "actor_id": "e7b90d1b-e1ac-41a2-9484-12f3e82f0db5",
       "action": "guidance_requested",
       "task_revision": 20,
       "data": {
-        "attempt_id": "bfb66049-d9be-4340-91d5-ea89937fe984"
+        "attempt_id": "1375ce35-2f61-4913-bbac-20d3646e1bf5"
       },
-      "created_at": "2026-12-09T11:21:51.252881+00:00"
+      "created_at": "2026-12-09T18:06:50.561757+00:00"
     },
     {
-      "id": "3d18d370-69c4-4ce8-8508-1f5532c4fa64",
-      "actor_id": "d7f8f9df-6e83-47d7-8d95-3ca42c2ce764",
+      "id": "70525e4f-2bb7-450f-8d44-582da83f4103",
+      "actor_id": "e7b90d1b-e1ac-41a2-9484-12f3e82f0db5",
       "action": "guidance_completed",
       "task_revision": 21,
       "data": {
-        "attempt_id": "bfb66049-d9be-4340-91d5-ea89937fe984",
+        "attempt_id": "1375ce35-2f61-4913-bbac-20d3646e1bf5",
         "status": "failed",
         "error_code": "provider_unavailable"
       },
-      "created_at": "2026-12-09T11:21:51.267095+00:00"
+      "created_at": "2026-12-09T18:06:50.571584+00:00"
     },
     {
-      "id": "d581aec4-1670-4fe7-9bc7-721acbb0389f",
-      "actor_id": "d7f8f9df-6e83-47d7-8d95-3ca42c2ce764",
+      "id": "fa144666-a8d1-4fc1-8d90-4630a8265ea7",
+      "actor_id": "e7b90d1b-e1ac-41a2-9484-12f3e82f0db5",
       "action": "task_updated",
       "task_revision": 22,
       "data": {
@@ -984,8 +984,8 @@ Offline browser fixture: Suggested AI-Augmented Workflow. Verify this synthetic 
         ],
         "due_date": null,
         "external_ref": null,
-        "id": "4f40a175-703f-461e-ae10-6e0e07cfc26d",
-        "creator_id": "d7f8f9df-6e83-47d7-8d95-3ca42c2ce764",
+        "id": "eca04927-1c0c-41f4-a134-5059e881387a",
+        "creator_id": "e7b90d1b-e1ac-41a2-9484-12f3e82f0db5",
         "assignee_id": null,
         "mentor_id": null,
         "status": "in_progress",
@@ -1004,20 +1004,20 @@ Offline browser fixture: Suggested AI-Augmented Workflow. Verify this synthetic 
         "review_status": "pending_review",
         "active_generation_id": null,
         "project_id": null,
-        "created_at": "2026-12-09T11:21:44.432688Z",
-        "updated_at": "2026-12-09T11:21:51.595466Z"
+        "created_at": "2026-12-09T18:06:42.242381Z",
+        "updated_at": "2026-12-09T18:06:51.038720Z"
       },
-      "created_at": "2026-12-09T11:21:51.597742+00:00"
+      "created_at": "2026-12-09T18:06:51.043006+00:00"
     },
     {
-      "id": "801dba33-c5c2-4cf0-875c-6f47e713d4c4",
-      "actor_id": "d7f8f9df-6e83-47d7-8d95-3ca42c2ce764",
+      "id": "ee82e48a-c84a-4bc3-906b-efc2b97b78d3",
+      "actor_id": "e7b90d1b-e1ac-41a2-9484-12f3e82f0db5",
       "action": "record_created",
       "task_revision": 23,
       "data": {
-        "id": "adb4ad5b-36e2-44dc-989d-19efd9c769d3",
-        "task_id": "4f40a175-703f-461e-ae10-6e0e07cfc26d",
-        "author_id": "d7f8f9df-6e83-47d7-8d95-3ca42c2ce764",
+        "id": "0a521c97-e630-494d-a3f2-6e66e5941886",
+        "task_id": "eca04927-1c0c-41f4-a134-5059e881387a",
+        "author_id": "e7b90d1b-e1ac-41a2-9484-12f3e82f0db5",
         "kind": "test_case",
         "data": {
           "kind": "test_case",
@@ -1030,20 +1030,20 @@ Offline browser fixture: Suggested AI-Augmented Workflow. Verify this synthetic 
         },
         "revision": 1,
         "review_status": "unreviewed",
-        "created_at": "2026-12-09T11:21:52.123753Z",
-        "updated_at": "2026-12-09T11:21:52.123753Z"
+        "created_at": "2026-12-09T18:06:51.447859Z",
+        "updated_at": "2026-12-09T18:06:51.447859Z"
       },
-      "created_at": "2026-12-09T11:21:52.125762+00:00"
+      "created_at": "2026-12-09T18:06:51.448983+00:00"
     },
     {
-      "id": "4d468dad-8030-4784-8445-1ae7bda60315",
-      "actor_id": "d7f8f9df-6e83-47d7-8d95-3ca42c2ce764",
+      "id": "2008fb73-1504-48b0-8b4c-8edfe6bbb073",
+      "actor_id": "e7b90d1b-e1ac-41a2-9484-12f3e82f0db5",
       "action": "record_updated",
       "task_revision": 24,
       "data": {
-        "id": "adb4ad5b-36e2-44dc-989d-19efd9c769d3",
-        "task_id": "4f40a175-703f-461e-ae10-6e0e07cfc26d",
-        "author_id": "d7f8f9df-6e83-47d7-8d95-3ca42c2ce764",
+        "id": "0a521c97-e630-494d-a3f2-6e66e5941886",
+        "task_id": "eca04927-1c0c-41f4-a134-5059e881387a",
+        "author_id": "e7b90d1b-e1ac-41a2-9484-12f3e82f0db5",
         "kind": "test_case",
         "data": {
           "kind": "test_case",
@@ -1056,20 +1056,20 @@ Offline browser fixture: Suggested AI-Augmented Workflow. Verify this synthetic 
         },
         "revision": 2,
         "review_status": "unreviewed",
-        "created_at": "2026-12-09T11:21:52.123753Z",
-        "updated_at": "2026-12-09T11:21:52.563089Z"
+        "created_at": "2026-12-09T18:06:51.447859Z",
+        "updated_at": "2026-12-09T18:06:51.871069Z"
       },
-      "created_at": "2026-12-09T11:21:52.563089+00:00"
+      "created_at": "2026-12-09T18:06:51.875410+00:00"
     },
     {
-      "id": "2956962a-464a-426f-8d75-b64a5b336167",
-      "actor_id": "d7f8f9df-6e83-47d7-8d95-3ca42c2ce764",
+      "id": "8cd9438a-e96c-4136-8a93-1fe06ec25d5c",
+      "actor_id": "e7b90d1b-e1ac-41a2-9484-12f3e82f0db5",
       "action": "record_created",
       "task_revision": 25,
       "data": {
-        "id": "78ed0b69-8cf8-4009-90aa-4b23c481bf82",
-        "task_id": "4f40a175-703f-461e-ae10-6e0e07cfc26d",
-        "author_id": "d7f8f9df-6e83-47d7-8d95-3ca42c2ce764",
+        "id": "0ffc7d78-4bab-48fd-8743-0ae641420b3c",
+        "task_id": "eca04927-1c0c-41f4-a134-5059e881387a",
+        "author_id": "e7b90d1b-e1ac-41a2-9484-12f3e82f0db5",
         "kind": "defect",
         "data": {
           "kind": "defect",
@@ -1083,31 +1083,31 @@ Offline browser fixture: Suggested AI-Augmented Workflow. Verify this synthetic 
         },
         "revision": 1,
         "review_status": "unreviewed",
-        "created_at": "2026-12-09T11:21:53.260889Z",
-        "updated_at": "2026-12-09T11:21:53.260889Z"
+        "created_at": "2026-12-09T18:06:52.708479Z",
+        "updated_at": "2026-12-09T18:06:52.708479Z"
       },
-      "created_at": "2026-12-09T11:21:53.262532+00:00"
+      "created_at": "2026-12-09T18:06:52.709587+00:00"
     },
     {
-      "id": "0c1ae0e9-5673-4679-a616-2f9f0a65b1aa",
-      "actor_id": "d7f8f9df-6e83-47d7-8d95-3ca42c2ce764",
+      "id": "272adb73-99a8-479d-9088-06dc6487924d",
+      "actor_id": "e7b90d1b-e1ac-41a2-9484-12f3e82f0db5",
       "action": "task_assignment_changed",
       "task_revision": 26,
       "data": {
-        "assignee_id": "b81f09ef-28de-41bf-8a15-647943873d3d",
+        "assignee_id": "25b60489-eaab-486c-8891-5967e6a077cd",
         "mentor_id": null
       },
-      "created_at": "2026-12-09T11:21:53.983947+00:00"
+      "created_at": "2026-12-09T18:06:53.609479+00:00"
     },
     {
-      "id": "0a3bd398-28be-4bb6-a7ad-1d1fe341ab16",
-      "actor_id": "b81f09ef-28de-41bf-8a15-647943873d3d",
+      "id": "dd012e0f-e9ed-4c43-8bf1-1f7b6a912ad8",
+      "actor_id": "25b60489-eaab-486c-8891-5967e6a077cd",
       "action": "record_created",
       "task_revision": 27,
       "data": {
-        "id": "2c2c032a-07ef-4281-89ba-f831360d18c2",
-        "task_id": "4f40a175-703f-461e-ae10-6e0e07cfc26d",
-        "author_id": "b81f09ef-28de-41bf-8a15-647943873d3d",
+        "id": "235e075b-9187-4f0a-9ff3-53875037fd57",
+        "task_id": "eca04927-1c0c-41f4-a134-5059e881387a",
+        "author_id": "25b60489-eaab-486c-8891-5967e6a077cd",
         "kind": "submission",
         "data": {
           "kind": "submission",
@@ -1117,27 +1117,27 @@ Offline browser fixture: Suggested AI-Augmented Workflow. Verify this synthetic 
         },
         "revision": 1,
         "review_status": "unreviewed",
-        "created_at": "2026-12-09T11:21:54.986603Z",
-        "updated_at": "2026-12-09T11:21:54.986603Z"
+        "created_at": "2026-12-09T18:06:54.509984Z",
+        "updated_at": "2026-12-09T18:06:54.509984Z"
       },
-      "created_at": "2026-12-09T11:21:54.987656+00:00"
+      "created_at": "2026-12-09T18:06:54.509984+00:00"
     },
     {
-      "id": "2c163c22-04d9-456b-9167-ef1ce343c61d",
-      "actor_id": "d7f8f9df-6e83-47d7-8d95-3ca42c2ce764",
+      "id": "e94328a5-144d-4f05-83bb-2966c8e9d0b4",
+      "actor_id": "e7b90d1b-e1ac-41a2-9484-12f3e82f0db5",
       "action": "submission_reviewed",
       "task_revision": 28,
       "data": {
-        "record_id": "2c2c032a-07ef-4281-89ba-f831360d18c2",
+        "record_id": "235e075b-9187-4f0a-9ff3-53875037fd57",
         "decision": "approved",
         "comment": "Synthetic evidence reviewed for this test.",
         "record_revision": 2,
         "independent_acceptance": false
       },
-      "created_at": "2026-12-09T11:21:55.286409+00:00"
+      "created_at": "2026-12-09T18:06:54.864803+00:00"
     }
   ],
-  "exported_at": "2026-12-09T11:21:56.036804+00:00",
+  "exported_at": "2026-12-09T18:06:55.658719+00:00",
   "limits": [
     "Advisory text only; no code execution or deployment",
     "Schema validation does not verify factual accuracy",

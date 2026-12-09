@@ -1,3 +1,172 @@
+# Review packet - frontend - 9 December 2026 (night): design evidence retaken on the final tree
+
+**Overall status: PARTIAL**, not an accepted delivery. A third local commit on `feat/governed-coding-runtime`, on top of `65c7a9e`. It changes evidence and documentation only, no source.
+
+- **Why:** the 16 screenshots and `design-checks.json` in `review_packets/evidence/design-2026-12-09/` came from `ace1d5a`, before the review fixes. Those fixes changed visible text, for example the Tasks dot key and the Coding activity line.
+- **What:** the same scratch tour (64 views) retook them from `65c7a9e` between 18:15:06 and 18:16:45 UTC. It ran on a fresh build of that commit (1,362,212 bytes), the same size as the build that passed the browser suite at 18:07:17 UTC. Three captures were byte-identical and are unchanged.
+- **Results:**
+  - On each of the 64 views: no horizontal overflow, one `h1` and no skipped heading level.
+  - No text below WCAG AA among 7,272 elements, and no enabled field edge below 3:1.
+  - None of the 688 route markers is below 3:1.
+  - All 296 focus stops have a 2px outline at 3:1 or more.
+  - No animation runs under reduced motion.
+  - Fonts come only from the app's own files.
+  - The sticky task page, the sign-in tab keys, the Coding tab-content heights and the Studio first screen measure the same as before.
+- **Not covered:** the same limits as the entries below: no screen reader, zoom or high-contrast pass, no hosted CI, and no independent acceptance.
+
+# Review packet - frontend - 9 December 2026 (night, follow-up): review fixes for the hand-to-hand design
+
+**Overall status: PARTIAL**, not an accepted delivery. A second local commit on `feat/governed-coding-runtime`, on top of `ace1d5a` (the design commit below). Neither is pushed. Independent acceptance, a screen-reader pass and hosted CI are still pending.
+
+**What the review found, and what changed.** An adversarial review of `ace1d5a` reported 15 findings (R1 to R15). All are fixed except R15, which is kept and documented.
+- **R1, a run for an earlier plan.** A coding run counts only for the plan it started from, as the server's `accepted_run()` and `task_unchanged()` require.
+  - On the task page, the history decides: a run is set aside when a plan was saved after it started and the plan differs from the one it started with. Coding then asks for a new run, and the band says why. The run stays listed, marked *Started for an earlier version of the plan*.
+  - Lists and the Dashboard have no history. There, a run counts only while at most one write followed its start with the plan approved; otherwise Coding reads *not known*. No server field was added: the backend is outside this change.
+- **R2, R5, archived and done tasks.** `taskRoute` now settles both: no turn markers, holders or next steps, and the stamps stay. The rail, strip, dots and band agree. Only the task owner or the assigned builder is asked to restore or reopen; everyone else reads that only they can. The task page and the list now treat a done task the same way.
+- **R3.** A correction that is someone else's to fix starts with who holds it, for example *With coding-owner-fixture (run owner): start a revised attempt. You asked for a revision.*
+- **R4.** Without the history, an editor's empty run list proves nothing while the other editor (the task owner or a builder assignee) may start runs. Coding then reads *not known* and names that person.
+- **R6.** On a stopped run (tests failed, timed out, blocked) the reviewer gets the turn at Review: *Reject this attempt or request a revision*. This matches the Coding page, the reviewer's lane and the Dashboard.
+- **R7.** A local Parikshak stand-in rejection is a neutral turn (rework, then resubmit) that keeps its stand-in label. It is never a red correction. A real Parikshak or reviewer decision stays a correction.
+- **R8.** Without the history, an approval with no mentor is flagged as a self-approval. With a mentor, the list cannot tell who approved, so it shows a plain record.
+- **R9.** The task page does not poll, so it says *Reload to see the outcome* (and, for a run, *Follow it on the Coding page*). It no longer promises to update by itself.
+- **R10.** The Review of a hidden run reads *Not known here: the run is visible only to its owner and reviewer.*, not "not loaded".
+- **R11.** Recorded names are never capitalised. Sentences no longer start with a name, for example *The reviewer, coding-reviewer-fixture, asked for a revision*. The band says *Your comment* when the viewer wrote it.
+- **R12.** Screen-reader text and the dots' summary say *self-approval*. Station headings and rail buttons have a real space after the number (*4 Delivery project*, *4 Project*), and Chromium's accessibility tree names them that way.
+- **R13.** Band jumps to Restore task, Task status or the assignment open the brief first, then focus that control below the top bar.
+- **R14.** The remaining middle-dot meta strings are now label/value facts or plain phrases: the intake agent, model options and hint, record authors, the activity summary, Studio model labels and events, and the account picker's unavailable reason.
+- **R15, kept and documented.** The rail sits beside the stations from 1280px (xl), not 1024px. At 1024px the 256px sidebar leaves 720px, and an 18rem rail would squeeze the plan and project forms to about 390px. Below xl, the strip and the turn band carry the route, and each station's section keeps its own notes, for example the self-approval warning in Mentor sign-off.
+- Also: the list's dot key now explains the *self-approval* ring and the *not known* dot.
+
+**Deliberate test edits** (every other pinned label is unchanged)
+- `route`:
+  - the run fixture carries the `task_revision` the server always sends;
+  - the expectations follow R6, R7, R9 and R11;
+  - an editor's empty list without the history is *not known* when a second editor exists (R4);
+  - the rail-button markup has its space (R12);
+  - new cases cover R1 to R12.
+- `pagesWork`:
+  - the run fixture carries `task_revision`;
+  - a correction row starts with who holds it (R3);
+  - a done task's route is settled at its source (R5);
+  - new cases cover R1, R2, R3, R4, R6 and R8, plus the dot key.
+- `taskWorkspace` and `taskProjectLink`: the heading markup has its space (R12), and new page cases cover R1, R2, R5, R6, R9, R10, R11 and R13 and the earlier-plan note.
+- R14 copy:
+  - `accountNames`: record authors as facts and Studio events without dots;
+  - `accountSelect`: the reason on its own line;
+  - `builderStudio`: model labels and events;
+  - `codingWorkflow`: the agent option, the intake hint and the activity summary;
+  - `tests/platform_workflow.mjs` waits for *Builder Studio version (not Registry approved). Operations:*.
+
+**Verification (this commit)**
+- `npx tsc -p tsconfig.json --noEmit`: exit 0.
+- `npx vitest run`: **455 passed** in 26 files (434 before this commit).
+- `npm run build`: passed, with the existing CodeMirror chunk warning. `dist` is 1,362,212 bytes.
+- `npm run test:browser` with the local Python 3.11: **passed, 56 checks**, the same list as before, with `run_at` 2026-12-09T18:07:17Z, on this build. It refreshed `review_packets/evidence/`.
+- A scratch re-check on the same build (a disposable fixture database and the backend's offline doubles) seeded the review's states and read them as owner, mentor and reviewer:
+  - task pages at 1440x900, six of them in both themes;
+  - the lists, including the archived filter, and the Dashboard;
+  - band jumps;
+  - accessible names;
+  - contrast;
+  - 320, 390 and 1024px.
+- Its results:
+  - every finding's state reads as listed above;
+  - no text below WCAG AA among the 834 route, band and row text elements measured in both themes;
+  - no horizontal overflow;
+  - jumps land on the control, 80px from the top, with the brief open.
+- Not checked live: a stand-in rejection, which needs a Niyantran submission. The rail and band markup for it are covered by unit tests.
+
+# Review packet - frontend - 9 December 2026 (night): "Hand to hand (route first)" design
+
+**Overall status: PARTIAL**, not an accepted delivery. One local commit on `feat/governed-coding-runtime`, on top of `02f760e`. It is not pushed. Independent acceptance, a screen-reader pass and hosted CI are still pending.
+
+**What changed**
+- **Design, chosen by the user ("Hand to hand", route first).** Every task has one route of seven stations: Brief, Plan, Mentor sign-off, Project, Coding, Review and Hand-over. A dashed *Outside Builder* tail covers Parikshak validation and SETU closure.
+  - A station is stamped only by a record, with who and when. A self-approval gets an amber ring, never a clean stamp.
+  - A turn band says whose turn it is, by name, and offers one next step.
+  - The same markers show the coding run's stages and a Builder Studio version's lifecycle (Draft, Server checks, Approval by someone other than the author, Activation).
+  - The logic is in `src/components/route` (`taskRoute`, `runTurn`, `RouteRail`, `TurnBand`, `HolderMarker`). It reads only records the pages already load.
+- **Pages.**
+  - The task page follows the route: rail, turn band, then the numbered stations. The plan is one sheet with a sticky Save plan bar, **Mentor sign-off** shows its provenance as facts, and the exports sit in Hand-over. Records are tabs.
+  - The task list is grouped into lanes by whose turn it is.
+  - The Dashboard is *What needs you*.
+  - Coding Runtime groups runs by turn and shows a turn band; test-double results are labelled stand-ins and shown without pass or fail colours.
+  - Builder Studio shows each version's lifecycle route.
+  - Sign-in, Settings, Projects, New project, History, Testing, Sandbox, Preview and Code Editor use the new tokens and copy. Builder Workspace changed only its tokens and labels.
+- **Tokens and type.**
+  - `palette.js` holds graphite surfaces per theme and one register-ink blue that only means "yours to do". It feeds the same palette variables, so there are still no `dark:` variants.
+  - Atkinson Hyperlegible Next and Mono 5.3.0 (OFL-1.1) are self-hosted and pinned exactly.
+  - Sheets are flat, radius follows hierarchy, and only overlays have a shadow.
+
+**Honesty and accessibility fixes** (the judge's required corrections)
+- **Honest colours and states.**
+  - A local Parikshak stand-in verdict is neutral in `verdictSummary` itself, not only in the panel.
+  - Configured states (the AI provider, strict approval, a saved email preference, a linked account) are ink, never green.
+  - The sidebar's static "Sandbox Guard / Approval Enforced" now reads `/health`.
+  - Settings, Dashboard, Sandbox and Preview limit "no code execution" to Builder Workspace and point to Coding Runtime.
+- **Honest coding-run lists.**
+  - An empty coding-run list never reads as "no runs". On the task page the empty text is *No coding runs that you own or review yet.*
+  - In the task list, a task whose runs the viewer cannot list reads *not known*, not "start a coding run".
+- **Kept word for word:** the honesty labels (`STUDIO_LABEL`, *not Registry approved*, the stand-in labels, *BHIV validation pending*), the coding run `<h2>` as the run reference, the Workspace *AI Provider* / *Human Gate* pills and the notifications footer. The per-agent *Not registry approved* badge is kept, now neutral.
+- **Accessibility.**
+  - One `h1` per page (the top-bar title).
+  - Sign-in labels are tied to their fields, and the Sign in / Create Account switch is a real tablist with arrow keys.
+  - The 2px focus ring is never removed, and there are no Link-wrapped Buttons.
+  - Field edges are at least 3:1.
+  - Disabled buttons say why, through `aria-describedby`.
+  - There is no ambient animation, and a global `prefers-reduced-motion` guard covers the rest.
+  - A "Skip to main content" button, a drawer you can close from the keyboard, and the fonts now actually load.
+- **Integration fixes in this commit, after the build phases.**
+  - `<main>` is no longer a scroll container (`overflow-x: clip`), so the task page's sticky column and Save plan bar stick.
+  - CodeMirror uses the mono font: its base theme had forced Courier New.
+  - A task marked done shows no turn dot.
+  - "Changes requested" jumps to the plan.
+  - Disabled buttons without a reason now give one: **Update assignment**, **Link selected project**, Studio's **Save details** and Workspace's **Submit**.
+  - The Workspace proposal card no longer skips a heading level.
+  - Page containers are left-aligned, as the layout specifies.
+  - `EmptyState` takes a heading level.
+  - The turn band's actions wrap in narrow columns.
+
+**Labels and tests.** The commit message lists every label change and every deliberate test edit. Pinned labels that browser checks click or wait for were kept. The main deliberate test edits:
+- `themePolish` (palette, configured states not green, login);
+- `workspaceLayout` (`isBadge` reads `data-badge`);
+- `platform_workflow` (the new DARK/LIGHT backgrounds, plus two task-route assertions);
+- `taskProjectLink` (the empty-runs wording, run facts as `dt`/`dd`);
+- `niyantran` (the panel title is an `h3`, facts are label/value pairs, the stand-in verdict is neutral);
+- `notifications` (a saved preference is in ink);
+- `builderStudio` and `builderStudioPage` (action order, the neutral registry badge);
+- `route` (empty lists that prove nothing read as not known);
+- `codingWorkflow` (digests shown in full, facts as label/value pairs).
+
+**Verification (this commit)**
+- `npx tsc -p tsconfig.json --noEmit`: exit 0.
+- `npx vitest run`: **434 passed** in 26 files (the tree before these phases had 337 in 24).
+- `npm run build`: passed, with the existing CodeMirror chunk warning (over 500 kB). `dist` is 1,357,316 bytes. It contains the four Atkinson woff2 files (81,578 bytes; the two latin files, 51,748 bytes, are the only ones a page normally loads).
+- `npm run test:browser` with the local Python 3.11: **passed, 56 checks**, `run_at` 2026-12-09T16:54:38Z, on the same build.
+  - Setup: real HTTP, a fresh migrated SQLite database, and offline model and runner doubles; no live model ran and no generated code was executed.
+  - Pixel budgets covered: Builder Workspace at 1366x768 and 1280x720; Coding at 1280x720 and 1024x768, with at least 300px of tab content after choosing a tab; Studio at 1366x768, with a banner of 60px or less and the tab bar above 648px; 390px overflow.
+  - It refreshed the screenshots and samples in `review_packets/evidence/`.
+- Scratch visual tour on the same build (`review_packets/evidence/design-2026-12-09/README.md`):
+  - 64 views, light and dark, at 1366x768, 1600x900, 390x844 and 320x568: no horizontal overflow, one `h1`, no skipped heading level;
+  - no text below WCAG AA (7,260 text elements checked), no enabled field edge below 3:1, and no route marker below 3:1 (676 checked);
+  - no disabled button without a reason, and no nested interactive elements;
+  - 296 keyboard focus stops, all with a 2px outline at 3:1 or more;
+  - no animation with reduced motion, and fonts served from `dist` with no CDN;
+  - the sticky route column and Save plan bar confirmed at 1440x900.
+- Re-measured by the tour: Coding shows no tab content at 1024x768, and 26px at 1280x720 and 122px at 1366x768, right after a passing run is opened (37, 134 and 202px before the redesign). After choosing a tab, it shows 378, 411 and 483px (345, 374 and 442 before). See the known limitation in `docs/CODING_WORKFLOW.md`.
+
+**Not run or not verified**
+- Not run: `tests/niyantran_workflow.mjs` (it needs the local Niyantran stack) and `npm run test:browser:recovery`.
+- No screen reader, zoom or high-contrast test.
+- No hosted CI and no push.
+- Font rendering was checked only in Chromium on Windows.
+- Still to do outside this repository: `SYSTEM_OPERATIONS_GUIDE.html` and the Namita guide (finding F11) still show the old labels and screens.
+
+**For the user to confirm**
+- The task page warns the creator that approving their own plan is recorded as a self-approval. It does not say "You can't approve a plan you wrote", because the server allows it and records `self_review`.
+- The per-agent *Not registry approved* badge was kept, as direction B specifies. A Pages-phase build had removed it.
+- On the task list, a coding step the viewer cannot see reads *not known* instead of naming who must start a run.
+
 # Review packet - frontend - 9 December 2026 (late evening): theme merge with origin/main and review fixes
 
 **Overall status: PARTIAL**, not an accepted delivery. Two commits on `feat/governed-coding-runtime`:
