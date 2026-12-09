@@ -302,7 +302,6 @@ export function AccountListbox({
     <ul id={id} role="listbox" aria-labelledby={labelledBy} className="max-h-64 overflow-y-auto py-1">
       {options.map((option, index) => {
         const selected = isSelected(option, value, valueKey);
-        const secondary = [option.detail, option.reason && `Unavailable: ${option.reason}`].filter(Boolean).join(' · ');
         return (
           <li
             key={option.account?.id ?? 'none'}
@@ -325,9 +324,13 @@ export function AccountListbox({
               aria-hidden="true"
               className={`mt-0.5 h-4 w-4 shrink-0 ${selected ? 'text-brand-300' : 'invisible'}`}
             />
+            {/* One fact per line: the account's detail, then why it can't be chosen. */}
             <span className="min-w-0">
-              <span className="block break-words">{option.label}</span>
-              {secondary && <span className="block break-words text-sm text-surface-400">{secondary}</span>}
+              <span className="block break-words">{option.label}</span>{' '}
+              {option.detail && <span className="block break-words text-sm text-surface-400">{option.detail}</span>}{' '}
+              {option.reason && (
+                <span className="block break-words text-sm text-surface-400">Unavailable: {option.reason}</span>
+              )}
             </span>
           </li>
         );

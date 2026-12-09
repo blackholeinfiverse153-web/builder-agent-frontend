@@ -76,6 +76,7 @@ const LINKED = event('project_linked', ASSIGNEE, 4, { project_id: 'project-1', p
 const approvedTask = (overrides: Partial<TaskFields> = {}) =>
   baseTask({ plan: PLAN, review_status: 'approved', project_id: 'project-1', ...overrides });
 
+// The run read the task at revision 4 (after LINKED), as GET /coding/runs reports it.
 const run = (overrides: Partial<RouteRun> = {}): RouteRun => ({
   id: 'run-1',
   status: 'awaiting_approval',
@@ -84,6 +85,7 @@ const run = (overrides: Partial<RouteRun> = {}): RouteRun => ({
   created_at: '2026-12-09T12:00:00Z',
   updated_at: '2026-12-09T12:30:00Z',
   review_decision: null,
+  task_revision: 4,
   ...overrides,
 });
 
@@ -234,10 +236,16 @@ describe('taskRoute: the seven stations from recorded data', () => {
     expect(mentorView.stations[4]).toMatchObject({ state: 'unknown', holder: null, action: null });
     expect(mentorView.stations[4].note).toBe('Not known here. Runs are visible only to their owner and reviewer.');
     expect(mentorView.turn.kind).toBe('none');
-    // The task's editor, who starts runs, still gets the turn from an empty list of their own runs.
-    const editorView = route({ task: approvedTask(), viewer: { id: OWNER }, events: null, runs: empty });
-    expect(editorView.stations[4]).toMatchObject({ state: 'your-turn', action: 'Start a coding run from the delivery project' });
-    expect(editorView.stations[4].note).toBe('No coding runs that you own or review yet. Runs are visible to their owner and reviewer.');
+    // The only editor, who alone starts runs here, still gets the turn from an empty list of their own runs.
+    const soleEditor = route({
+      task: approvedTask({ assignee_id: null }),
+      people: { ...PEOPLE, assignee: null },
+      viewer: { id: OWNER },
+      events: null,
+      runs: empty,
+    });
+    expect(soleEditor.stations[4]).toMatchObject({ state: 'your-turn', action: 'Start a coding run from the delivery project' });
+    expect(soleEditor.stations[4].note).toBe('No coding runs that you own or review yet. Runs are visible to their owner and reviewer.');
     // With the history loaded and no coding_run_started event, no run was started at all.
     expect(route({ task: approvedTask(), viewer: { id: MENTOR }, events, runs: empty }).stations[4].note).toBe(
       'No coding run has been started from this task yet.',
@@ -254,8 +262,9 @@ describe('taskRoute: the seven stations from recorded data', () => {
       const hidden = route({ task: approvedTask(), viewer: { id: OWNER }, events: [...events, started], runs });
       expect(hidden.stations[4]).toMatchObject({ state: 'their-turn' });
       expect(hidden.stations[4].holder).toMatchObject({ name: 'Namita Shah', role: 'run owner' });
-      expect(hidden.stations[4].note).toBe('Namita Shah started a coding run that you don’t own or review. Runs are visible to their owner and reviewer.');
-      expect(hidden.stations[5].state).toBe('unknown');
+      expect(hidden.stations[4].note).toBe('A coding run started by Namita Shah is visible only to its owner and reviewer.');
+      // The review of a run you cannot see is not known: never "not loaded".
+      expect(hidden.stations[5]).toMatchObject({ state: 'unknown', note: 'Not known here: the run is visible only to its owner and reviewer.' });
     }
     // A candidate does not list runs; without the history nothing is claimed.
     expect(route({ task: approvedTask(), viewer: { id: ASSIGNEE, candidate: true }, events: null }).stations[4]).toMatchObject({
@@ -289,7 +298,9 @@ describe('taskRoute: the seven stations from recorded data', () => {
     const running = withRuns(ASSIGNEE, run({ status: 'running' }));
     expect(running.stations[4]).toMatchObject({ state: 'machine' });
     expect(running.turn).toMatchObject({ kind: 'machine', title: 'Builder is working' });
-    expect(running.turn.line).toBe('Builder is running the approved changes and tests. This page updates when it finishes.');
+    // The task page does not poll: it never promises to update by itself.
+    expect(running.turn.line).toBe('Builder is running the approved changes and tests. Follow it on the Coding page, or reload to see the outcome.');
+    expect(running.run?.id).toBe('run-1');
     // Tests passed: the coding station is recorded; the review is the reviewer's turn.
     const pending = run({ status: 'completed_pending_review' });
     const ownerWaits = withRuns(ASSIGNEE, pending);
@@ -302,10 +313,41 @@ describe('taskRoute: the seven stations from recorded data', () => {
     // Stopped runs go back to the owner, with what happened.
     const failed = withRuns(ASSIGNEE, run({ status: 'test_failed' }));
     expect(failed.stations[4]).toMatchObject({ state: 'correction', note: 'The tests did not pass.', action: 'Start a revised attempt' });
+    expect(failed.focus?.key).toBe('coding');
+    // Recorded names are never capitalised, so a sentence never starts with one.
     const revision = withRuns(ASSIGNEE, run({ status: 'revision_requested', review_decision: 'request_revision' }));
-    expect(revision.stations[4].note).toBe('Riya Reviewer asked for a revision.');
+    expect(revision.stations[4].note).toBe('The reviewer, Riya Reviewer, asked for a revision.');
     expect(revision.stations[5]).toMatchObject({ state: 'correction', note: 'Reviewed by Riya Reviewer.' });
-    expect(revision.turn.summary).toBe('Riya Reviewer asked for a revision: start a revised attempt');
+    expect(revision.turn.summary).toBe('The reviewer, Riya Reviewer, asked for a revision: start a revised attempt');
+    const handle = route({
+      task: approvedTask(),
+      viewer: { id: ASSIGNEE },
+      events,
+      runs: { status: 'ready', runs: [run({ status: 'rejected', review_decision: 'reject' })] },
+      nameOf: (id) => (id === REVIEWER ? 'coding-reviewer-fixture' : null),
+    });
+    expect(handle.stations[4].note).toBe('The reviewer, coding-reviewer-fixture, rejected this attempt.');
+  });
+
+  it('gives the reviewer of a stopped run their own turn to reject it or ask for a revision', () => {
+    const events = [CREATED, PLAN_SAVED, APPROVED, LINKED];
+    for (const status of ['test_failed', 'timed_out', 'blocked']) {
+      const reviewerView = route({ task: approvedTask(), viewer: { id: REVIEWER }, events, runs: { status: 'ready', runs: [run({ status })] } });
+      // The owner's revised attempt stays on Coding; the reviewer's decision is their own turn at Review.
+      expect(reviewerView.stations[4]).toMatchObject({ state: 'correction', action: 'Start a revised attempt' });
+      expect(reviewerView.stations[5]).toMatchObject({ state: 'your-turn', action: 'Reject this attempt or request a revision' });
+      expect(reviewerView.stations[5].note).toMatch(/, so it can’t be accepted\. The run owner, Namita Shah, can also start a revised attempt\.$/);
+      expect(reviewerView.focus?.key).toBe('review');
+      expect(reviewerView.turn).toMatchObject({ kind: 'yours', title: 'Your turn', station: 'review' });
+      expect(reviewerView.turn.line).toMatch(/^Reject this attempt or request a revision\. .+ can also start a revised attempt\.$/);
+      expect(reviewerView.lane).toBe('yours');
+    }
+    // A cancelled run is finished: nobody reviews it.
+    expect(route({ task: approvedTask(), viewer: { id: REVIEWER }, events, runs: { status: 'ready', runs: [run({ status: 'cancelled' })] } }).stations[5].state).toBe('open');
+    // Everyone else still sees the owner's step first.
+    const mentorView = route({ task: approvedTask(), viewer: { id: MENTOR }, events, runs: { status: 'ready', runs: [run({ status: 'test_failed' })] } });
+    expect(mentorView.focus?.key).toBe('coding');
+    expect(mentorView.stations[5].state).toBe('open');
   });
 
   it('ends Builder’s part at local acceptance; an export never stamps the hand-over', () => {
@@ -342,10 +384,22 @@ describe('taskRoute: the seven stations from recorded data', () => {
     expect(standIn.tail.note).toBe(`Niyantran shows it approved by the ${STAND_IN_LABEL}.`);
     expect(standIn.turn.kind).toBe('none');
     expect(JSON.stringify(standIn)).not.toMatch(/verified|"state":"passed"/i);
-    // Returned for revisions: back to the editors.
+    // Returned by the local stand-in: reworking is still the editors' step, but a stand-in outcome
+    // is not a verdict, so it is never a red correction; its label is said with the step.
     const returned = reviewedAndLinked({ id: ASSIGNEE }, niyantran('rejected', { status: 'PARTIAL', stand_in: true }), [submitted]);
-    expect(returned.stations[6]).toMatchObject({ state: 'correction', action: 'Rework, then resubmit', noteTone: 'error' });
+    expect(returned.stations[6]).toMatchObject({ state: 'your-turn', action: 'Rework, then resubmit', noteTone: 'neutral' });
     expect(returned.stations[6].note).toBe(`Returned for revisions in Niyantran by the ${STAND_IN_LABEL}.`);
+    expect(returned.turn).toMatchObject({ kind: 'yours', correction: false });
+    expect(returned.turn.line).toBe(`Rework, then resubmit. Returned for revisions in Niyantran by the ${STAND_IN_LABEL}.`);
+    expect(reviewedAndLinked({ id: MENTOR }, niyantran('rejected', { status: 'PARTIAL', stand_in: true }), [submitted]).stations[6]).toMatchObject({
+      state: 'their-turn',
+      noteTone: 'neutral',
+    });
+    // A real Parikshak review or a Niyantran reviewer's decision stays a correction.
+    const realReturn = reviewedAndLinked({ id: ASSIGNEE }, niyantran('rejected', { status: 'PARTIAL', stand_in: false }), [submitted]);
+    expect(realReturn.stations[6]).toMatchObject({ state: 'correction', noteTone: 'error', note: 'Returned for revisions in Niyantran.' });
+    const byPerson = reviewedAndLinked({ id: ASSIGNEE }, niyantran('rejected', { decided_by: 'niyantran_human_review' }), [submitted]);
+    expect(byPerson.stations[6]).toMatchObject({ state: 'correction', note: 'Returned for revisions by a Niyantran reviewer.' });
     // Parikshak offline: queued for manual review in Niyantran.
     const offline = reviewedAndLinked({ id: OWNER }, niyantran('pending', { status: 'OFFLINE' }), [submitted]);
     expect(offline.tail.note).toBe('Parikshak could not review it; Niyantran queued it for manual review.');
@@ -356,11 +410,154 @@ describe('taskRoute: the seven stations from recorded data', () => {
   it('gives the turn to Builder while it drafts guidance, and to nobody on an archived task', () => {
     const drafting = route({ task: baseTask({ active_generation_id: 'attempt-1' }) });
     expect(drafting.stations[1]).toMatchObject({ state: 'machine' });
-    expect(drafting.turn).toMatchObject({ kind: 'machine', line: 'Builder is drafting guidance. This page updates when it finishes.' });
+    // The task page does not poll, so it asks for a reload instead of promising an update.
+    expect(drafting.turn).toMatchObject({ kind: 'machine', line: 'Builder is drafting guidance. Reload to see the outcome.' });
     expect(drafting.turn.summary).toBe('Builder is drafting guidance');
     const archived = route({ task: baseTask({ archived: true }) });
     expect(archived.focus).toBeNull();
     expect(archived.turn).toMatchObject({ kind: 'none', title: 'Archived' });
+  });
+
+  it('settles an archived task: no turn on any station, and only its editors are asked to restore it', () => {
+    const WAITING = ['your-turn', 'their-turn', 'machine', 'correction'];
+    // Archived while its plan waited for the mentor, seen by the mentor.
+    const pending = { task: baseTask({ plan: PLAN, review_status: 'pending_review' as const, archived: true }), events: [CREATED, PLAN_SAVED] };
+    const mentorView = route({ ...pending, viewer: { id: MENTOR } });
+    expect(mentorView.stations.map((item) => item.state)).toEqual(['stamped', 'stamped', 'open', 'open', 'open', 'open', 'open']);
+    expect(mentorView.stations.every((item) => !item.holder && !item.action)).toBe(true);
+    expect(mentorView.turn).toMatchObject({ kind: 'none', title: 'Archived', line: 'Only the task owner or the assigned builder can restore it.' });
+    // Stamps and their records stay.
+    expect(mentorView.stations[1].stamp).toMatchObject({ by: 'Namita Shah', revision: 2 });
+    // An archived draft, seen by its owner: restoring is theirs to do.
+    const draftView = route({ task: baseTask({ archived: true }), viewer: { id: OWNER } });
+    expect(draftView.stations.some((item) => WAITING.includes(item.state))).toBe(false);
+    expect(draftView.turn.line).toBe('Restore the task to continue its route.');
+    // The phone strip and the list dots say the same.
+    const strip = renderToStaticMarkup(<RouteRail route={mentorView} variant="strip" />);
+    expect(strip).not.toMatch(/data-marker="(your-turn|their-turn|correction|machine)"/);
+    expect(strip).toContain('<span class="sr-only">3 Mentor sign-off: not reached</span>');
+    expect(routeSummary(mentorView)).toBe('2 of 7 steps recorded; nothing is waiting in Builder');
+    // Sent back and then archived: the record stays, without the red.
+    const sentBack = route({
+      task: baseTask({ plan: PLAN, review_status: 'changes_requested', archived: true }),
+      events: [CREATED, PLAN_SAVED, event('plan_reviewed', MENTOR, 3, { decision: 'changes_requested' })],
+      viewer: { id: ASSIGNEE },
+    });
+    expect(sentBack.stations[2]).toMatchObject({ state: 'open', note: 'Changes requested by Priya Rao.', noteTone: 'neutral' });
+  });
+
+  it('settles a task marked done the same way on its page and in lists', () => {
+    const done = baseTask({ plan: PLAN, review_status: 'approved', status: 'done' });
+    const ownerView = route({ task: done, events: [CREATED, PLAN_SAVED, APPROVED], viewer: { id: OWNER } });
+    expect(ownerView.focus).toBeNull();
+    expect(ownerView.stations[3]).toMatchObject({ state: 'open', holder: null, action: null });
+    expect(ownerView.turn).toMatchObject({ kind: 'none', title: 'Marked done' });
+    expect(ownerView.turn.line).toBe('Nothing waits in Builder. To work on it again, change its status in the brief.');
+    expect(route({ task: done, events: [CREATED, PLAN_SAVED, APPROVED], viewer: { id: MENTOR } }).turn.line).toBe(
+      'Nothing waits in Builder. Only the task owner or the assigned builder can reopen it.',
+    );
+    // Archived wins over done.
+    expect(route({ task: { ...done, archived: true } }).turn.title).toBe('Archived');
+  });
+
+  it('counts a coding run only for the plan it started from', () => {
+    const accepted = run({ status: 'accepted_local_review', review_decision: 'accept' });
+    const NEW_PLAN = { ...PLAN, task_understanding: 'Fix the addition helpers and their rounding.' };
+    // The run read revision 4; the plan was edited at 6 and approved again at 7.
+    const replanned = [
+      CREATED,
+      { ...PLAN_SAVED, data: { plan: PLAN } },
+      { ...APPROVED, data: { ...APPROVED.data, plan: PLAN } },
+      LINKED,
+      event('coding_run_started', ASSIGNEE, 5, { run_id: 'run-1' }),
+      event('plan_edited', ASSIGNEE, 6, { plan: NEW_PLAN }),
+      event('plan_reviewed', MENTOR, 7, { decision: 'approved', self_review: false, plan: NEW_PLAN }),
+    ];
+    const owner = route({ task: approvedTask({ plan: NEW_PLAN }), viewer: { id: OWNER }, events: replanned, runs: { status: 'ready', runs: [accepted] } });
+    expect(owner.earlierPlanRuns).toEqual(['run-1']);
+    expect(owner.run).toBeNull();
+    // Coding is open again: a new run for the approved plan, from the delivery project.
+    expect(owner.stations[4]).toMatchObject({ state: 'your-turn', action: 'Start a coding run from the delivery project', jump: 'project' });
+    expect(owner.stations[4].note).toBe('The earlier coding run implements an earlier version of the plan, so it doesn’t count for this one.');
+    expect(owner.stations[5].state).toBe('open');
+    expect(owner.turn).toMatchObject({ kind: 'yours', station: 'coding' });
+    expect(owner.turn.line).toBe(
+      'Start a coding run from the delivery project. The earlier coding run implements an earlier version of the plan, so it doesn’t count for this one.',
+    );
+    expect(owner.lane).toBe('yours');
+    // Never "Nothing is waiting in Builder" for a task that needs a new run.
+    expect(owner.turn.title).not.toBe('Nothing is waiting in Builder');
+    const mentor = route({ task: approvedTask({ plan: NEW_PLAN }), viewer: { id: MENTOR }, events: replanned, runs: { status: 'ready', runs: [accepted] } });
+    expect(mentor.stations[4]).toMatchObject({ state: 'their-turn', action: 'Start a coding run' });
+    expect(mentor.turn.title).toBe('With Namita Shah (assignee)');
+    expect(mentor.lane).toBe('waiting');
+    // Saved again with the same plan and signed off again: the run still implements it.
+    const sameAgain = replanned.map((item) => (item.task_revision >= 6 ? { ...item, data: { ...item.data, plan: PLAN } } : item));
+    const same = route({ task: approvedTask(), viewer: { id: OWNER }, events: sameAgain, runs: { status: 'ready', runs: [accepted] } });
+    expect(same.earlierPlanRuns).toEqual([]);
+    expect(same.stations[5].state).toBe('stamped');
+    expect(same.lane).toBe('handed-over');
+    // A hidden run of the earlier plan proves nothing about this one.
+    const hiddenOld = route({ task: approvedTask({ plan: NEW_PLAN }), viewer: { id: MENTOR }, events: replanned, runs: { status: 'ready', runs: [] } });
+    expect(hiddenOld.stations[4]).toMatchObject({ state: 'their-turn', action: 'Start a coding run' });
+    // Without the history (task lists), the task revision tells how much changed since the run started.
+    const list = (revision: number, review_status: 'approved' | 'pending_review' = 'approved') =>
+      route({ task: approvedTask({ revision, review_status }), viewer: { id: OWNER }, events: null, runs: { status: 'ready', runs: [accepted] } });
+    expect(list(5).stations[5].state).toBe('stamped');
+    expect(list(6).stations[5].state).toBe('stamped');
+    expect(list(8).stations[4]).toMatchObject({
+      state: 'unknown',
+      note: 'Not known here whether the latest coding run implements the current plan: the task changed after it started.',
+    });
+    expect(list(8).stations[5].state).toBe('unknown');
+    expect(list(8).lane).toBe('waiting');
+    expect(list(6, 'pending_review').stations[4].state).toBe('unknown');
+  });
+
+  it('names who holds a correction first when it is someone else’s to fix', () => {
+    const sentBack = {
+      task: baseTask({ plan: PLAN, review_status: 'changes_requested' as const }),
+      events: [CREATED, PLAN_SAVED, event('plan_reviewed', MENTOR, 3, { decision: 'changes_requested' })],
+    };
+    expect(route({ ...sentBack, viewer: { id: MENTOR } }).turn.summary).toBe('With Namita Shah (assignee): update the plan. Changes requested by you.');
+    const reviewerView = route({
+      task: approvedTask(),
+      viewer: { id: REVIEWER },
+      events: [CREATED, PLAN_SAVED, APPROVED, LINKED],
+      runs: { status: 'ready', runs: [run({ status: 'revision_requested', review_decision: 'request_revision' })] },
+    });
+    expect(reviewerView.turn.summary).toBe('With Namita Shah (run owner): start a revised attempt. You asked for a revision.');
+  });
+
+  it('never tells an editor to start a run that another account may already have started (lists)', () => {
+    const empty = { status: 'ready' as const, runs: [] };
+    for (const viewer of [OWNER, ASSIGNEE]) {
+      const value = route({ task: approvedTask(), viewer: { id: viewer }, events: null, runs: empty });
+      expect(value.stations[4]).toMatchObject({ state: 'unknown', holder: null, action: null });
+      expect(value.turn.kind).toBe('none');
+    }
+    expect(route({ task: approvedTask(), viewer: { id: OWNER }, events: null, runs: empty }).stations[4].note).toBe(
+      'Not known here: Namita Shah (assignee) can also start coding runs, and only a run’s owner and reviewer see it.',
+    );
+    expect(route({ task: approvedTask(), viewer: { id: ASSIGNEE }, events: null, runs: empty }).stations[4].note).toBe(
+      'Not known here: Olivia Owner (task owner) can also start coding runs, and only a run’s owner and reviewer see it.',
+    );
+    // A candidate assignee cannot start runs, so the owner is the only editor who can.
+    const candidateAssignee = { ...PEOPLE, assignee: { ...PEOPLE.assignee!, role: 'candidate' } };
+    expect(route({ task: approvedTask(), people: candidateAssignee, viewer: { id: OWNER }, events: null, runs: empty }).stations[4].state).toBe('your-turn');
+    // With the history loaded, no recorded start proves nobody started one.
+    expect(route({ task: approvedTask(), viewer: { id: OWNER }, events: [CREATED, PLAN_SAVED, APPROVED, LINKED], runs: empty }).stations[4].state).toBe(
+      'your-turn',
+    );
+  });
+
+  it('flags an approval without a mentor as a self-approval even without the history', () => {
+    const noMentor = route({ task: baseTask({ plan: PLAN, review_status: 'approved', mentor_id: null }), people: { ...PEOPLE, mentor: null }, events: null });
+    expect(noMentor.stations[2]).toMatchObject({ state: 'stamped', flag: 'self-approval', note: 'Self-approval: not an independent sign-off.' });
+    // With a mentor, the list cannot tell who approved: recorded, unattributed, not flagged.
+    const withMentor = route({ task: baseTask({ plan: PLAN, review_status: 'approved' }), events: null });
+    expect(withMentor.stations[2]).toMatchObject({ state: 'stamped', flag: null });
+    expect(withMentor.stations[2].stamp).toMatchObject({ by: null, at: null });
   });
 
   it('never invents names: without people or a lookup it uses role words and no initials', () => {
@@ -588,7 +785,38 @@ describe('Route components', () => {
     const html = renderToStaticMarkup(<RouteRail route={pendingRoute()} onJump={onJump} />);
     expect(html.match(/<button type="button"/g)).toHaveLength(7);
     expect(html).not.toContain('href="#');
-    expect(html).toMatch(/<button type="button"[^>]*><span[^>]*>3<\/span>Mentor sign-off<\/button>/);
+    // A real space after the number: the button reads "3 Mentor sign-off", never "3Mentor sign-off".
+    expect(html).toMatch(/<button type="button"[^>]*><span[^>]*>3<\/span> Mentor sign-off<\/button>/);
+  });
+
+  it('says a self-approval in words wherever its amber ring is drawn', () => {
+    const self = route({
+      task: baseTask({ plan: PLAN, review_status: 'approved' }),
+      events: [CREATED, PLAN_SAVED, event('plan_reviewed', OWNER, 3, { decision: 'approved', self_review: true })],
+    });
+    expect(routeSummary(self)).toBe('Step 4 of 7, Project: your turn; Mentor sign-off: self-approval');
+    const strip = renderToStaticMarkup(<RouteRail route={self} variant="strip" />);
+    expect(strip).toContain('<span class="sr-only">3 Mentor sign-off: recorded, self-approval</span>');
+    const rail = renderToStaticMarkup(<RouteRail route={self} />);
+    expect(rail).toContain('<span class="sr-only">, recorded, self-approval</span>');
+    const dots = renderToStaticMarkup(<RouteRail route={self} variant="dots" />);
+    expect(dots).toContain('aria-label="Task route: Step 4 of 7, Project: your turn; Mentor sign-off: self-approval"');
+  });
+
+  it('never draws a local stand-in’s rejection in red', () => {
+    const returned = reviewedAndLinked({ id: ASSIGNEE }, niyantran('rejected', { status: 'PARTIAL', stand_in: true }), [
+      event('niyantran_submitted', ASSIGNEE, 6),
+    ]);
+    const rail = renderToStaticMarkup(<RouteRail route={returned} />);
+    const RED = /(?:text|border|bg|ring)-rose-|data-marker="correction"/;
+    expect(rail).toContain(`Returned for revisions in Niyantran by the ${STAND_IN_LABEL}.`);
+    expect(rail).not.toMatch(RED);
+    const band = renderToStaticMarkup(<TurnBand turn={returned.turn} />);
+    expect(band).toContain(STAND_IN_LABEL);
+    expect(band).not.toMatch(RED);
+    // A real Parikshak rejection keeps its correction marker.
+    const real = reviewedAndLinked({ id: ASSIGNEE }, niyantran('rejected', { status: 'PARTIAL' }), [event('niyantran_submitted', ASSIGNEE, 6)]);
+    expect(renderToStaticMarkup(<RouteRail route={real} />)).toMatch(RED);
   });
 
   it('marks your turn in register ink with a turn tab, and a self-approval with an amber ring', () => {

@@ -25,8 +25,19 @@ export const taskSearchText = (task: BuilderTask) =>
 /** One task in the list: the whole row is the link (see TaskRow). */
 export const TaskCard = TaskRow;
 
-/** Marker states explained under the legend, in the order a task meets them. */
-const KEY_STATES: StationState[] = ['stamped', 'your-turn', 'their-turn', 'correction', 'open'];
+/**
+ * Marker states explained under the legend, in the order a task meets them, with the amber ring
+ * of a self-approval after "recorded" and "not known" (what a list cannot see) last.
+ */
+const KEY_STATES: { state: StationState; flagged?: boolean; words?: string }[] = [
+  { state: 'stamped' },
+  { state: 'stamped', flagged: true, words: 'self-approval' },
+  { state: 'your-turn' },
+  { state: 'their-turn' },
+  { state: 'correction' },
+  { state: 'open' },
+  { state: 'unknown' },
+];
 
 /** The seven steps every task takes, and how to read the dots in each row. Hidden on phones. */
 function RouteLegend() {
@@ -45,10 +56,10 @@ function RouteLegend() {
       </ol>
       <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-surface-400">
         <span>Dots in each task:</span>
-        {KEY_STATES.map((state) => (
-          <span key={state} className="inline-flex items-center gap-1.5">
-            <HolderMarker state={state} size="dot" />
-            {MARKER_WORDS[state]}
+        {KEY_STATES.map(({ state, flagged, words }) => (
+          <span key={`${state}${flagged ? '-flagged' : ''}`} className="inline-flex items-center gap-1.5">
+            <HolderMarker state={state} size="dot" flagged={flagged} />
+            {words ?? MARKER_WORDS[state]}
           </span>
         ))}
       </p>

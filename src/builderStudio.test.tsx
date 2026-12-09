@@ -558,8 +558,8 @@ describe('Version editor', () => {
 
   it('lists model profiles and repositories from capabilities and flags unknown saved IDs', () => {
     const html = render(makeVersion({ model_profile_ids: ['gemini-dev', 'retired-model'] }));
-    expect(html).toContain('gemini / fixture-model · declared');
-    expect(html).toContain('groq / other-model · declared');
+    expect(html).toContain('gemini / fixture-model, version declared');
+    expect(html).toContain('groq / other-model, version declared');
     expect(html).toContain('Credentials are not configured on this server.');
     expect(html).toContain('Native inference is not verified.');
     expect(html.match(/Native inference is not verified\./g)).toHaveLength(1);
@@ -828,7 +828,8 @@ describe('Builder Studio page and states', () => {
     ];
     const html = renderToStaticMarkup(<EventList events={events} error="" versions={[v2]} userId={AUTHOR} />);
     expect(html.indexOf('version tested')).toBeLessThan(html.indexOf('agent created'));
-    expect(html).toContain(' · v2 · You · ');
+    expect(html).toContain('</span> (v2) by you, ');
+    expect(html).not.toContain(' · ');
     expect(html).toContain('Account reviewer…');
     expect(html).toContain('&lt;b&gt;passed&lt;/b&gt;');
     expect(renderToStaticMarkup(<EventList events={null} error="Network failure" versions={[]} userId={AUTHOR} />)).toContain(

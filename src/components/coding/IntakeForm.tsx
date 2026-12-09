@@ -5,7 +5,7 @@ import { Button } from '../common/Button';
 import { projectsApi } from '../../services/api';
 import { errorText } from '../../services/coding';
 import { tasksApi } from '../../services/tasks';
-import type { CodingAssignment, CodingCapabilities } from '../../types/coding';
+import type { CodingAssignment, CodingCapabilities, CodingModelProfile } from '../../types/coding';
 import {
   activeAgents, agentScopeNotes, buildAssignment, creatableRepositories, DEFAULT_NON_GOALS, defaultReviewer, LIMITS,
   reviewerOptions, selectableModels, taskPrefill, type TaskPrefill,
@@ -21,6 +21,12 @@ type Prefill =
   | { status: 'error'; taskId: string; message: string };
 
 const taskPath = (id: string) => `/tasks/${encodeURIComponent(id)}`;
+
+/** "gemini / gemini-2.5-flash, version 2.5 (not configured)": a model profile option in plain words. */
+function modelOptionText(model: CodingModelProfile): string {
+  const caveats = [!model.configured && 'not configured', model.native_inference_verified === false && 'native inference not verified'].filter(Boolean);
+  return `${model.provider} / ${model.model}, version ${model.version}${caveats.length ? ` (${caveats.join('; ')})` : ''}`;
+}
 const readOnlyFieldClass = `${fieldClass.replace('bg-surface-950', 'bg-surface-900').replace('text-white', 'text-surface-300')} cursor-not-allowed`;
 
 /**
@@ -185,12 +191,12 @@ function TaskIntakeForm({ capabilities, userId, busy, feedback, onSubmit, taskPa
     <label className={labelClass}>Agent version
       <select className={fieldClass} value={agentVersionId} onChange={event => chooseAgent(event.target.value)}>
         <option value="">Built-in development agent</option>
-        {agents.map(item => <option key={item.version_id} value={item.version_id}>{item.name} ({item.slug}) · v{item.version_no}</option>)}
+        {agents.map(item => <option key={item.version_id} value={item.version_id}>{item.name} ({item.slug}), version {item.version_no}</option>)}
       </select>
     </label>
     <p className={hintClass}>
-      {agent ? `Builder Studio version · operations: ${agent.operations.join(', ') || 'none'} · not Registry approved.`
-        : capabilities.agent ? `${capabilities.agent.id} · version ${capabilities.agent.version} · not Registry approved.` : 'Server default development agent.'}
+      {agent ? `Builder Studio version (not Registry approved). Operations: ${agent.operations.join(', ') || 'none'}.`
+        : capabilities.agent ? `Built-in agent ${capabilities.agent.id}, version ${capabilities.agent.version} (not Registry approved).` : 'Server default development agent.'}
       {!agents.length && ' No active Builder Studio agent versions are advertised.'}
     </p>
     {agentScopeNotes(agent).map(note => <p key={note} className="text-sm text-amber-300">{note}</p>)}
@@ -204,7 +210,7 @@ function TaskIntakeForm({ capabilities, userId, busy, feedback, onSubmit, taskPa
       <select required className={fieldClass} value={modelId} onChange={event => setModelId(event.target.value)}>
         <option value="">Select provider/model</option>
         {models.map(model => <option key={model.id} value={model.id} disabled={!model.configured}>
-          {model.provider} / {model.model} · {model.version}{model.configured ? '' : ' · not configured'}{model.native_inference_verified === false ? ' · native inference not verified' : ''}
+          {modelOptionText(model)}
         </option>)}
       </select>
     </label>

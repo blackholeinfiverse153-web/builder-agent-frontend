@@ -237,7 +237,8 @@ describe('Start coding gating', () => {
     expect(html).not.toMatch(/<a [^>]*>(?:(?!<\/a>).)*<button/);
     // The station heading is the route's jump target.
     expect(html).toMatch(/^<section aria-labelledby="station-project"/);
-    expect(html).toMatch(/<h2 id="station-project"[^>]*><span[^>]*>4<\/span><span[^>]*>Delivery project<\/span><\/h2>/);
+    // A space keeps "4 Delivery project" apart in the heading text (the flex gap lays it out).
+    expect(html).toMatch(/<h2 id="station-project"[^>]*><span[^>]*>4<\/span> <span[^>]*>Delivery project<\/span><\/h2>/);
   });
 
   it('shows why coding is unavailable instead of a working control', () => {
@@ -408,7 +409,24 @@ describe('Coding runs on the task page', () => {
   it('keeps the coding runs under the route station heading for jumps', () => {
     const html = render({ status: 'ready', runs: [] });
     expect(html).toMatch(/^<section aria-labelledby="station-coding" data-testid="task-coding-runs"/);
-    expect(html).toMatch(/<h2 id="station-coding"[^>]*><span[^>]*>5<\/span><span[^>]*>Coding runs<\/span><\/h2>/);
+    expect(html).toMatch(/<h2 id="station-coding"[^>]*><span[^>]*>5<\/span> <span[^>]*>Coding runs<\/span><\/h2>/);
+  });
+
+  it('marks a run started for an earlier version of the plan', () => {
+    const html = text(
+      renderToStaticMarkup(
+        <StaticRouter location="/tasks/task-1">
+          <TaskCodingRuns
+            state={{ status: 'ready', runs: [run({ id: 'old' }), run({ id: 'new', task_revision: 9 })] }}
+            onRefresh={() => {}}
+            earlierPlan={new Set(['old'])}
+          />
+        </StaticRouter>,
+      ),
+    );
+    const [old, current] = html.split('href="/coding?run=new"');
+    expect(old).toContain('Started for an earlier version of the plan, so it doesn’t count for the current one.');
+    expect(current).not.toContain('earlier version of the plan');
   });
 
   it('reads offset-less run times as UTC and keeps explicit offsets', () => {

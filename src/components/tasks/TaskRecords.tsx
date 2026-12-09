@@ -304,10 +304,16 @@ export function TaskRecords({
               </Button>
             )}
           </div>
-          <p className="text-sm text-surface-400">
-            {recordAuthor(record.author_id, userId, nameOf)} ·{' '}
-            {whenText(record.updated_at)}
-          </p>
+          <dl className="flex flex-wrap gap-x-4 gap-y-0.5 text-sm">
+            <div className="flex min-w-0 flex-wrap gap-x-1.5">
+              <dt className="text-surface-400">Recorded by</dt>
+              <dd className="min-w-0 break-words text-surface-200">{recordAuthor(record.author_id, userId, nameOf)}</dd>
+            </div>
+            <div className="flex flex-wrap gap-x-1.5">
+              <dt className="text-surface-400">Updated</dt>
+              <dd className="text-surface-200">{whenText(record.updated_at)}</dd>
+            </div>
+          </dl>
           <dl className="space-y-3">
             {recordDefinitions[record.kind].fields.map((field) => {
               const value = String(record.data[field.key] ?? '');

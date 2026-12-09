@@ -7,7 +7,7 @@ export interface RouteRailProps {
   /** From taskRoute(): the seven stations, the outside-Builder tail and the focus station. */
   route: Pick<TaskRoute, 'stations' | 'tail' | 'focus'>;
   /**
-   * rail: the vertical route for the task page (sticky beside the stations at lg);
+   * rail: the vertical route for the task page (sticky beside the stations from xl, 1280px);
    * strip: seven 24px markers in one 216px row, for phones;
    * dots: seven small dots with one spoken summary, for list rows.
    */
@@ -38,10 +38,17 @@ export function stampLine(station: Pick<RouteStation, 'stamp'>, formatDate: (iso
   return [who, when].filter(Boolean).join(', ') || null;
 }
 
-/** One spoken sentence for the whole route, e.g. "Step 4 of 7, Project: your turn". */
+/** ", self-approval" for a stamp with that caveat: said wherever the amber ring is drawn. */
+const flagWords = (station: Pick<RouteStation, 'flag'>) => (station.flag === 'self-approval' ? ', self-approval' : '');
+
+/** One spoken sentence for the whole route, e.g. "Step 4 of 7, Project: your turn; Mentor sign-off: self-approval". */
 export function routeSummary(route: Pick<TaskRoute, 'stations' | 'tail' | 'focus'>): string {
   const focus = route.focus;
   const total = route.stations.length;
+  const flags = route.stations
+    .filter((item) => item.flag === 'self-approval')
+    .map((item) => `; ${item.name}: self-approval`)
+    .join('');
   if (focus) {
     const holder = focus.holder;
     const who =
@@ -52,11 +59,11 @@ export function routeSummary(route: Pick<TaskRoute, 'stations' | 'tail' | 'focus
           : holder
             ? `with ${holderText(holder)}`
             : MARKER_WORDS[focus.state];
-    return `Step ${focus.n} of ${total}, ${focus.name}: ${focus.state === 'correction' ? `sent back, ${who}` : who}`;
+    return `Step ${focus.n} of ${total}, ${focus.name}: ${focus.state === 'correction' ? `sent back, ${who}` : who}${flags}`;
   }
-  if (route.tail.holder) return `Handed over; with ${route.tail.holder.name ?? 'Niyantran'}`;
+  if (route.tail.holder) return `Handed over; with ${route.tail.holder.name ?? 'Niyantran'}${flags}`;
   const recorded = route.stations.filter((item) => item.state === 'stamped').length;
-  return `${recorded} of ${total} steps recorded; nothing is waiting in Builder`;
+  return `${recorded} of ${total} steps recorded; nothing is waiting in Builder${flags}`;
 }
 
 /**
@@ -140,7 +147,7 @@ export function RouteRail({ route, variant = 'rail', onJump, justStamped = [], f
             <li key={item.key} aria-current={focus?.key === item.key ? 'step' : undefined} className="flex items-center">
               <HolderMarker state={item.state} initials={initialsFor(item)} flagged={item.flag === 'self-approval'} animate={justStamped.includes(item.key)} />
               <span className="sr-only">
-                {`${item.n} ${item.name}: ${item.holder?.you ? 'your turn' : item.holder && item.state !== 'machine' ? `with ${holderText(item.holder)}` : MARKER_WORDS[item.state]}`}
+                {`${item.n} ${item.name}: ${item.holder?.you ? 'your turn' : item.holder && item.state !== 'machine' ? `with ${holderText(item.holder)}` : MARKER_WORDS[item.state]}${flagWords(item)}`}
               </span>
               {index < stations.length - 1 && (
                 <span aria-hidden="true" className={`w-2 border-t-2 ${index < solidUntil ? 'border-solid border-surface-600' : 'border-dashed border-surface-700'}`} />
@@ -165,10 +172,10 @@ export function RouteRail({ route, variant = 'rail', onJump, justStamped = [], f
           const stamp = stampLine(item, formatDate);
           const holder = holderLine(item);
           const nameClass = current ? 'font-semibold text-white' : item.state === 'stamped' ? 'font-medium text-surface-200' : 'font-medium text-surface-300';
+          // A real space after the number, so the name reads "4 Project" to every reader.
           const name = (
             <>
-              <span className="mr-1.5 text-sm tabular-nums text-surface-400">{item.n}</span>
-              {item.name}
+              <span className="text-sm tabular-nums text-surface-400">{item.n}</span> {item.name}
             </>
           );
           return (
@@ -189,7 +196,7 @@ export function RouteRail({ route, variant = 'rail', onJump, justStamped = [], f
                   ) : (
                     <span className={nameClass}>{name}</span>
                   )}
-                  {!tab && <span className="sr-only">{`, ${MARKER_WORDS[item.state]}`}</span>}
+                  {!tab && <span className="sr-only">{`, ${MARKER_WORDS[item.state]}${flagWords(item)}`}</span>}
                   {tab && (
                     <span
                       className={`rounded px-1.5 py-0.5 text-xs font-bold ${tab.yours ? 'bg-brand-500 text-on-accent' : 'border border-surface-600 text-surface-200'}`}

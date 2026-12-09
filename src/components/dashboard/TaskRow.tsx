@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import type { BuilderTask } from '../../types/tasks';
 import { RouteRail, type TaskRoute } from '../route';
-import { dueText, rowLine, settledRoute, type LineTone } from './work';
+import { dueText, rowLine, type LineTone } from './work';
 
 /** Register ink only when the step is the viewer's; everyone else's turn stays in ink-grey. */
 const LINE_TONE: Record<LineTone, string> = {
@@ -17,9 +17,8 @@ const LINE_TONE: Record<LineTone, string> = {
  * PMC / Niyantran task ID when one is recorded.
  */
 export function TaskRow({ task, route }: { task: BuilderTask; route?: TaskRoute | null }) {
+  // A task marked done or archived waits on nobody: taskRoute settles it, so its dots never show a turn.
   const line = route ? rowLine(task, route) : null;
-  // A task marked done waits on nobody: its dots never show a turn.
-  const dots = route && task.status === 'done' && !task.archived ? settledRoute(route) : route;
   return (
     <Link
       to={`/tasks/${encodeURIComponent(task.id)}`}
@@ -31,7 +30,7 @@ export function TaskRow({ task, route }: { task: BuilderTask; route?: TaskRoute 
       </span>
       {route && line && (
         <span className="mt-1.5 flex items-start gap-3">
-          <RouteRail route={dots ?? route} variant="dots" className="mt-1 shrink-0" />
+          <RouteRail route={route} variant="dots" className="mt-1 shrink-0" />
           <span className={`min-w-0 text-sm ${LINE_TONE[line.tone]}`}>{line.text}</span>
         </span>
       )}

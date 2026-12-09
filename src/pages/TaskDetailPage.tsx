@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { Link, useParams } from 'react-router-dom';
 import { Code2, Download, FileJson, FolderGit2, Link2, Save, Sparkles, Unlink } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -16,7 +17,6 @@ import {
   initialsOf,
   jumpToStation,
   runTurn,
-  serverTime,
   stampLine,
   taskRoute,
   type RouteStation,
@@ -104,8 +104,9 @@ export function Station({
   return (
     <section aria-labelledby={id} data-testid={testId} className={`min-w-0 space-y-4 ${className}`.trim()}>
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+        {/* The space keeps "4 Delivery project" apart in the heading's text; flex gap lays it out. */}
         <h2 id={id} className="flex min-w-0 items-baseline gap-3 text-xl font-semibold text-white">
-          <span className="w-5 shrink-0 text-base font-bold tabular-nums text-surface-400">{n}</span>
+          <span className="w-5 shrink-0 text-base font-bold tabular-nums text-surface-400">{n}</span>{' '}
           <span className="min-w-0 break-words">{title}</span>
         </h2>
         {action && <div className="flex flex-wrap items-center gap-2 sm:pl-8">{action}</div>}
@@ -710,14 +711,6 @@ export function codingRunsFailure(error: unknown): CodingRunsState {
   return { status: 'error', message: (error as Error).message };
 }
 
-/** The newest run by start time (the route's "latest run"). */
-const newestRun = (runs: TaskCodingRun[]) =>
-  runs.length
-    ? runs.reduce((newest, item) =>
-        (serverTime(item.created_at)?.getTime() ?? 0) > (serverTime(newest.created_at)?.getTime() ?? 0) ? item : newest,
-      )
-    : null;
-
 /** Why some runs of this task are not listed: the server lists only runs the viewer owns or reviews. */
 export function hiddenRunsText(count: number): string | null {
   if (count <= 0) return null;
@@ -737,6 +730,7 @@ export function TaskCodingRuns({
   viewerId,
   nameOf,
   hidden = 0,
+  earlierPlan,
 }: {
   state: CodingRunsState;
   onRefresh: () => void;
@@ -745,6 +739,8 @@ export function TaskCodingRuns({
   nameOf?: (accountId: string) => string | null;
   /** Runs this task's history records that the list does not include. */
   hidden?: number;
+  /** Listed runs started for an earlier version of the plan (TaskRoute.earlierPlanRuns). */
+  earlierPlan?: ReadonlySet<string>;
 }) {
   const hiddenText = hiddenRunsText(hidden);
   return (
@@ -811,6 +807,12 @@ export function TaskCodingRuns({
                       {run.task_revision ? <Fact label="Plan of task revision">{run.task_revision}</Fact> : null}
                       <Fact label="Updated">{whenText(run.updated_at)}</Fact>
                     </dl>
+                    {earlierPlan?.has(run.id) && (
+                      <p className="max-w-prose text-sm text-surface-300">
+                        Started for an earlier version of the plan, so it doesn’t count for the
+                        current one.
+                      </p>
+                    )}
                   </div>
                   <span className="font-mono text-sm text-surface-400">Run {run.id.slice(0, 8)}</span>
                 </li>
@@ -857,6 +859,9 @@ function ReviewStation({ station, candidate }: { station: RouteStation; candidat
           />
           <span className="min-w-0">{reviewStationLine(station, candidate)}</span>
         </p>
+        {(station.state === 'your-turn' || station.state === 'their-turn') && station.note && (
+          <p className="max-w-prose text-sm text-surface-300 sm:pl-8">{station.note}</p>
+        )}
         {stamp && <p className="text-sm text-surface-400 sm:pl-8">Recorded: {stamp}</p>}
         <p className="max-w-prose text-sm text-surface-300">
           A person other than the run's owner reviews each coding run on the Coding page and
@@ -1003,7 +1008,10 @@ export function TaskPeoplePanel({
   ];
   return (
     <div className="min-w-0 space-y-4">
-      <h3 className="text-base font-semibold text-white">Access & mentoring</h3>
+      {/* A turn-band jump target ("Go to the assignment"), below the sticky top bar. */}
+      <h3 id="task-assignment" className="scroll-mt-20 text-base font-semibold text-white">
+        Access & mentoring
+      </h3>
       <p className={hint}>
         Assign existing approved accounts. Assignment shares this task and its full evidence
         history.
@@ -1684,7 +1692,6 @@ export function TaskWorkspace({ id, seed }: { id: string; seed?: TaskWorkspaceSe
   const briefIsOpen = briefOpen ?? !task.plan;
   const viewerInitials = initialsOf(user?.full_name || user?.email);
   const listedRuns = codingRuns.status === 'ready' ? codingRuns.runs : [];
-  const latestRun = newestRun(listedRuns);
   const startedRuns = events.filter((e) => e.action === 'coding_run_started');
   const listedIds = new Set(listedRuns.map((run) => run.id));
   const hiddenRuns =
@@ -1702,32 +1709,45 @@ export function TaskWorkspace({ id, seed }: { id: string; seed?: TaskWorkspaceSe
   const jump = (key: StationKey) => {
     jumpToStation(`station-${key}`);
   };
+  // Controls inside the brief's details (Restore task, Task status, the assignment): open the
+  // details first, so the jump never lands next to a hidden control.
+  const jumpIntoBrief = (targetId: string) => {
+    flushSync(() => setBriefOpen(true));
+    jumpToStation(targetId);
+  };
   const jumpButton = (key: StationKey) => (
     <Button variant="secondary" onClick={() => jump(key)}>
       {JUMP_LABELS[key]}
     </Button>
   );
+  const briefButton = (label: string, targetId: string) => (
+    <Button variant="secondary" onClick={() => jumpIntoBrief(targetId)}>
+      {label}
+    </Button>
+  );
+  const focus = route.focus;
   let bandAction: ReactNode = null;
-  if (task.archived) bandAction = canEdit ? jumpButton('brief') : null;
-  else if (route.focus) {
-    const key = route.focus.key;
-    if ((key === 'coding' || key === 'review') && latestRun)
+  if (task.archived) bandAction = canEdit ? briefButton(JUMP_LABELS.brief, 'restore-task') : null;
+  else if (task.status === 'done') bandAction = canEdit ? briefButton('Go to the task status', 'task-status') : null;
+  else if (focus) {
+    const key = focus.key;
+    if ((key === 'coding' || key === 'review') && route.run)
       bandAction = (
-        <ButtonLink variant="secondary" to={`/coding?run=${encodeURIComponent(latestRun.id)}`}>
+        <ButtonLink variant="secondary" to={`/coding?run=${encodeURIComponent(route.run.id)}`}>
           Open the coding run
         </ButtonLink>
       );
-    // A run is started from the delivery project's Start coding.
-    else if (key === 'coding' && !startedRuns.length) bandAction = jumpButton('project');
-    // Changes requested: the next step is the plan itself, not the sign-off panel.
-    else if (key === 'signoff' && route.turn.correction) bandAction = jumpButton('plan');
-    else bandAction = jumpButton(key);
+    // No mentor: assigning one (in the brief) comes before signing off yourself.
+    else if (key === 'signoff' && focus.holder?.you && !task.mentor_id && user?.id === task.creator_id)
+      bandAction = briefButton('Go to the assignment', 'task-assignment');
+    // Changes requested go back to the plan; a new coding run starts from the delivery project.
+    else bandAction = jumpButton(focus.jump ?? key);
   } else if (route.turn.kind === 'outside') bandAction = jumpButton('handover');
   const bandNote = task.archived ? (
     <p className={hint}>Its saved plan, records and exports remain available.</p>
-  ) : route.turn.correction && route.focus?.key === 'signoff' && reviewProvenance?.comment ? (
+  ) : route.turn.correction && focus?.key === 'signoff' && reviewProvenance?.comment ? (
     <p className="line-clamp-3 max-w-prose text-sm text-surface-300">
-      Their comment: “{reviewProvenance.comment}”
+      {reviewProvenance.you ? 'Your' : 'Their'} comment: “{reviewProvenance.comment}”
     </p>
   ) : null;
 
@@ -1782,8 +1802,9 @@ export function TaskWorkspace({ id, seed }: { id: string; seed?: TaskWorkspaceSe
 
   // ---------------------------------------------------------------- sign-off
   const reviewHint = reviewBlocker(task, { dirty, comment: reviewComment });
+  // Recorded names and handles are shown as recorded (never capitalised).
   const reviewerText = reviewProvenance
-    ? `${reviewProvenance.you ? 'You' : capitalFirst(shortName(reviewProvenance.reviewer) ?? reviewProvenance.reviewer)} (${reviewProvenance.role})`
+    ? `${reviewProvenance.you ? 'You' : (shortName(reviewProvenance.reviewer) ?? reviewProvenance.reviewer)} (${reviewProvenance.role})`
     : null;
   const approvalNote = !reviewProvenance
     ? null
@@ -1897,7 +1918,10 @@ export function TaskWorkspace({ id, seed }: { id: string; seed?: TaskWorkspaceSe
         </p>
       )}
       <div className="xl:grid xl:grid-cols-[18rem_minmax(0,1fr)] xl:items-start xl:gap-10">
-        {/* The route: the one bold element. Beside the stations from xl, a strip below that. */}
+        {/* The route: the one bold element. Beside the stations from xl (1280px), a strip below
+            that. A deliberate change from the spec's lg: at 1024px the 256px sidebar leaves 720px,
+            and an 18rem rail would squeeze the plan and project forms to about 390px. Below xl the
+            strip and the turn band carry the route; each station's own section keeps its notes. */}
         <div className="hidden xl:sticky xl:top-[4.5rem] xl:block xl:max-h-[calc(100vh-5.5rem)] xl:overflow-y-auto xl:pb-2">
           <p aria-hidden="true" className="mb-4 text-sm font-semibold text-surface-300">
             Task route
@@ -1947,7 +1971,8 @@ export function TaskWorkspace({ id, seed }: { id: string; seed?: TaskWorkspaceSe
                   <label className={labelClass}>
                     Task status
                     <select
-                      className={inputClass}
+                      id="task-status"
+                      className={`${inputClass} scroll-mt-20`}
                       value={status}
                       disabled={!canEdit || locked}
                       onChange={(e) => setStatus(e.target.value as BuilderTask['status'])}
@@ -1972,6 +1997,8 @@ export function TaskWorkspace({ id, seed }: { id: string; seed?: TaskWorkspaceSe
                           Save task
                         </Button>
                         <Button
+                          id={task.archived ? 'restore-task' : undefined}
+                          className="scroll-mt-20"
                           variant="outline"
                           type="button"
                           disabled={busy || dirty}
@@ -2337,6 +2364,7 @@ export function TaskWorkspace({ id, seed }: { id: string; seed?: TaskWorkspaceSe
               viewerId={user?.id}
               nameOf={nameOf}
               hidden={hiddenRuns}
+              earlierPlan={new Set(route.earlierPlanRuns)}
             />
           )}
 

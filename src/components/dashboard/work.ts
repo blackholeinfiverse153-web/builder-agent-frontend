@@ -6,7 +6,11 @@
  * agent list and the viewer's notifications. Nothing is guessed beyond them:
  * - names fall back to role words ("the mentor") when an account is not known;
  * - coding runs the viewer cannot list stay "not known" (the server lists only runs the viewer
- *   owns or reviews), they are never read as "no runs";
+ *   owns or reviews), they are never read as "no runs", and neither is an empty list while
+ *   another account may start runs on the task;
+ * - without the task history, a listed run whose plan may have changed since it started is "not
+ *   known" too (the server counts a run only for the plan it started from);
+ * - a task marked done or archived waits on nobody (taskRoute settles it);
  * - for an agent version waiting for approval, the line states the rule, because the agent list
  *   does not say who wrote the version.
  */
@@ -17,7 +21,7 @@ import type { AgentSummary } from '../../types/agents';
 import type { CodingRunSummary } from '../../types/coding';
 import type { BuilderTask } from '../../types/tasks';
 import type { DirectoryAccount, TaskPeople, TaskPerson } from '../../types/users';
-import { taskRoute, type RouteRunsInput, type StationState, type TaskRoute } from '../route';
+import { taskRoute, type RouteRunsInput, type TaskRoute } from '../route';
 
 // ---------------------------------------------------------------- the viewer
 
@@ -202,23 +206,6 @@ export function rowLine(task: Pick<BuilderTask, 'status' | 'archived'>, route: T
   const unknown = route.lane === 'handed-over' ? undefined : route.stations.find((station) => station.state === 'unknown');
   if (unknown) return { text: `${unknown.name}: ${lowerFirst(unknown.note ?? 'not known yet.')}`, tone: 'quiet' };
   return { text: turn.line, tone: 'quiet' };
-}
-
-const WAITING: ReadonlySet<StationState> = new Set<StationState>(['your-turn', 'their-turn', 'machine', 'correction']);
-
-/**
- * The route a row shows for a task its people marked done: nobody's turn any more, so steps that
- * were waiting read as not reached (never a "your turn" dot), and the recorded stamps stay.
- */
-export function settledRoute(route: TaskRoute): TaskRoute {
-  return {
-    ...route,
-    stations: route.stations.map((station) =>
-      WAITING.has(station.state) ? { ...station, state: 'open', holder: null, action: null } : station,
-    ),
-    focus: null,
-    turn: { ...route.turn, kind: 'none', station: null, holder: null, correction: false },
-  };
 }
 
 /** "Due 16 Dec 2026" in the viewer's locale; a date-only value is a calendar day, not UTC midnight. */

@@ -277,7 +277,11 @@ it('restricts repository and model choices to the chosen agent version and sends
   expect(activeAgents({...capabilities, agents: undefined})).toEqual([]);
   const html = renderToStaticMarkup(<StaticRouter location="/coding"><IntakeForm capabilities={capabilities} userId="owner-1" busy={false} onSubmit={() => undefined} /></StaticRouter>);
   expect(html).toMatch(/<option value=""[^>]*>Built-in development agent<\/option>/);
-  expect(html).toContain('Fixer (fixer) · v2');
+  expect(html).toContain('Fixer (fixer), version 2');
+  // Plain words instead of middle-dot meta strings, with the registry label kept.
+  expect(html).toContain('Built-in agent dev:coding-agent, version 0.1 (not Registry approved).');
+  expect(html).toContain('gemini / gemini-model, version 1');
+  expect(html).not.toContain(' · ');
   expect(html).not.toContain('Repository review-only');
   // The browser suite finds fields by each label's first text node.
   for (const label of ['Manual test reference', 'Agent version', 'Approved repository', 'Server model profile', 'Assignment', 'Acceptance criteria', 'Deadline \\(your local time\\)']) {
@@ -380,7 +384,7 @@ it('merges run events and model calls into one timeline in time order', () => {
   expect(timelineItems(run).map(item => item.title)).toEqual(['Intake · pinned files inspected', 'Planning started', 'Model call 1: provider unavailable', 'Planning blocked']);
   const agent = {id: 'dev:coding-agent', version: '0.1', registry_status: 'development_identity_not_registry_approved'};
   expect(activitySummary({...run, status: 'blocked', details: {...run.details, agent}} as unknown as CodingRun))
-    .toBe('3 events · not executed · integrity not reported · dev:coding-agent@0.1 (not Registry approved)');
+    .toBe('3 events, not executed, integrity not reported. Agent: dev:coding-agent@0.1 (not Registry approved)');
   const executed = {...run, status: 'test_failed', details: {...run.details, agent, integrity: {flags: ['test_file_modified']}, execution: {commands: [{status: 'passed'}, {status: 'failed'}]}}} as unknown as CodingRun;
-  expect(activitySummary(executed)).toBe('3 events · 1/2 commands passed · 1 integrity flag · dev:coding-agent@0.1 (not Registry approved)');
+  expect(activitySummary(executed)).toBe('3 events, 1/2 commands passed, 1 integrity flag. Agent: dev:coding-agent@0.1 (not Registry approved)');
 });

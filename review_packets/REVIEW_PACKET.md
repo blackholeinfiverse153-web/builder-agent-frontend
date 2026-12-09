@@ -1,3 +1,65 @@
+# Review packet - frontend - 9 December 2026 (night, follow-up): review fixes for the hand-to-hand design
+
+**Overall status: PARTIAL**, not an accepted delivery. A second local commit on `feat/governed-coding-runtime`, on top of `ace1d5a` (the design commit below). Neither is pushed. Independent acceptance, a screen-reader pass and hosted CI are still pending.
+
+**What the review found, and what changed.** An adversarial review of `ace1d5a` reported 15 findings (R1 to R15). All are fixed except R15, which is kept and documented.
+- **R1, a run for an earlier plan.** A coding run counts only for the plan it started from, as the server's `accepted_run()` and `task_unchanged()` require.
+  - On the task page, the history decides: a run is set aside when a plan was saved after it started and the plan differs from the one it started with. Coding then asks for a new run, and the band says why. The run stays listed, marked *Started for an earlier version of the plan*.
+  - Lists and the Dashboard have no history. There, a run counts only while at most one write followed its start with the plan approved; otherwise Coding reads *not known*. No server field was added: the backend is outside this change.
+- **R2, R5, archived and done tasks.** `taskRoute` now settles both: no turn markers, holders or next steps, and the stamps stay. The rail, strip, dots and band agree. Only the task owner or the assigned builder is asked to restore or reopen; everyone else reads that only they can. The task page and the list now treat a done task the same way.
+- **R3.** A correction that is someone else's to fix starts with who holds it, for example *With coding-owner-fixture (run owner): start a revised attempt. You asked for a revision.*
+- **R4.** Without the history, an editor's empty run list proves nothing while the other editor (the task owner or a builder assignee) may start runs. Coding then reads *not known* and names that person.
+- **R6.** On a stopped run (tests failed, timed out, blocked) the reviewer gets the turn at Review: *Reject this attempt or request a revision*. This matches the Coding page, the reviewer's lane and the Dashboard.
+- **R7.** A local Parikshak stand-in rejection is a neutral turn (rework, then resubmit) that keeps its stand-in label. It is never a red correction. A real Parikshak or reviewer decision stays a correction.
+- **R8.** Without the history, an approval with no mentor is flagged as a self-approval. With a mentor, the list cannot tell who approved, so it shows a plain record.
+- **R9.** The task page does not poll, so it says *Reload to see the outcome* (and, for a run, *Follow it on the Coding page*). It no longer promises to update by itself.
+- **R10.** The Review of a hidden run reads *Not known here: the run is visible only to its owner and reviewer.*, not "not loaded".
+- **R11.** Recorded names are never capitalised. Sentences no longer start with a name, for example *The reviewer, coding-reviewer-fixture, asked for a revision*. The band says *Your comment* when the viewer wrote it.
+- **R12.** Screen-reader text and the dots' summary say *self-approval*. Station headings and rail buttons have a real space after the number (*4 Delivery project*, *4 Project*), and Chromium's accessibility tree names them that way.
+- **R13.** Band jumps to Restore task, Task status or the assignment open the brief first, then focus that control below the top bar.
+- **R14.** The remaining middle-dot meta strings are now label/value facts or plain phrases: the intake agent, model options and hint, record authors, the activity summary, Studio model labels and events, and the account picker's unavailable reason.
+- **R15, kept and documented.** The rail sits beside the stations from 1280px (xl), not 1024px. At 1024px the 256px sidebar leaves 720px, and an 18rem rail would squeeze the plan and project forms to about 390px. Below xl, the strip and the turn band carry the route, and each station's section keeps its own notes, for example the self-approval warning in Mentor sign-off.
+- Also: the list's dot key now explains the *self-approval* ring and the *not known* dot.
+
+**Deliberate test edits** (every other pinned label is unchanged)
+- `route`:
+  - the run fixture carries the `task_revision` the server always sends;
+  - the expectations follow R6, R7, R9 and R11;
+  - an editor's empty list without the history is *not known* when a second editor exists (R4);
+  - the rail-button markup has its space (R12);
+  - new cases cover R1 to R12.
+- `pagesWork`:
+  - the run fixture carries `task_revision`;
+  - a correction row starts with who holds it (R3);
+  - a done task's route is settled at its source (R5);
+  - new cases cover R1, R2, R3, R4, R6 and R8, plus the dot key.
+- `taskWorkspace` and `taskProjectLink`: the heading markup has its space (R12), and new page cases cover R1, R2, R5, R6, R9, R10, R11 and R13 and the earlier-plan note.
+- R14 copy:
+  - `accountNames`: record authors as facts and Studio events without dots;
+  - `accountSelect`: the reason on its own line;
+  - `builderStudio`: model labels and events;
+  - `codingWorkflow`: the agent option, the intake hint and the activity summary;
+  - `tests/platform_workflow.mjs` waits for *Builder Studio version (not Registry approved). Operations:*.
+
+**Verification (this commit)**
+- `npx tsc -p tsconfig.json --noEmit`: exit 0.
+- `npx vitest run`: **455 passed** in 26 files (434 before this commit).
+- `npm run build`: passed, with the existing CodeMirror chunk warning. `dist` is 1,362,212 bytes.
+- `npm run test:browser` with the local Python 3.11: **passed, 56 checks**, the same list as before, with `run_at` 2026-12-09T18:07:17Z, on this build. It refreshed `review_packets/evidence/`.
+- A scratch re-check on the same build (a disposable fixture database and the backend's offline doubles) seeded the review's states and read them as owner, mentor and reviewer:
+  - task pages at 1440x900, six of them in both themes;
+  - the lists, including the archived filter, and the Dashboard;
+  - band jumps;
+  - accessible names;
+  - contrast;
+  - 320, 390 and 1024px.
+- Its results:
+  - every finding's state reads as listed above;
+  - no text below WCAG AA among the 834 route, band and row text elements measured in both themes;
+  - no horizontal overflow;
+  - jumps land on the control, 80px from the top, with the brief open.
+- Not checked live: a stand-in rejection, which needs a Niyantran submission. The rail and band markup for it are covered by unit tests.
+
 # Review packet - frontend - 9 December 2026 (night): "Hand to hand (route first)" design
 
 **Overall status: PARTIAL**, not an accepted delivery. One local commit on `feat/governed-coding-runtime`, on top of `02f760e`. It is not pushed. Independent acceptance, a screen-reader pass and hosted CI are still pending.

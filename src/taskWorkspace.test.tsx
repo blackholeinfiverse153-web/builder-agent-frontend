@@ -13,6 +13,7 @@ import {
   type BuilderTask,
   type Plan,
   Registry,
+  type TaskCodingRun,
   type TaskEvent,
   TaskRecord,
 } from './types/tasks';
@@ -325,7 +326,8 @@ describe('Task page follows the route', () => {
     expect(positions.every((at) => at > -1)).toBe(true);
     expect(positions).toEqual([...positions].sort((a, b) => a - b));
     // Seven numbered stations, numbers from the real sequence.
-    expect(html).toMatch(/<h2 id="station-plan"[^>]*><span[^>]*>2<\/span><span[^>]*>A plan you can inspect and edit<\/span>/);
+    // A space keeps "2 A plan you can inspect and edit" apart in the heading text.
+    expect(html).toMatch(/<h2 id="station-plan"[^>]*><span[^>]*>2<\/span> <span[^>]*>A plan you can inspect and edit<\/span>/);
     // The rail (xl) and the phone strip both name the route.
     expect(html.match(/<ol aria-label="Task route"/g)).toHaveLength(2);
     // The exports moved into Hand-over, with their labels unchanged.
@@ -454,6 +456,134 @@ describe('Task page follows the route', () => {
     );
     expect(html).toContain('No coding runs that you own or review yet.');
     expect(html).toContain('This task&#x27;s history records a coding run that you neither own nor review.');
+    // Its review is not known here because the run is hidden, not because nothing loaded.
+    const review = html.slice(html.indexOf('id="station-review"'), html.indexOf('id="station-handover"'));
+    expect(review).toContain('Not known here: the run is visible only to its owner and reviewer.');
+    expect(review).not.toContain('not loaded');
+  });
+
+  const band = (html: string) => html.slice(html.indexOf('data-turn='), html.indexOf('id="station-brief"'));
+  const codingRun = (overrides: Partial<TaskCodingRun> = {}): TaskCodingRun => ({
+    id: 'run-1',
+    owner_id: OWNER,
+    reviewer_id: MENTOR,
+    revision: 4,
+    status: 'accepted_local_review',
+    created_at: '2026-12-09T11:00:00Z',
+    updated_at: '2026-12-09T12:00:00Z',
+    task_ref: 'task:task-1@r6',
+    repository_id: 'arithmetic',
+    goal: 'Correct the add helpers.',
+    task_id: 'task-1',
+    project_id: 'p1',
+    attempt_number: 1,
+    review_decision: 'accept',
+    task_revision: 6,
+    ...overrides,
+  });
+
+  it('asks for a new coding run once the plan changed after the accepted one', () => {
+    const OLD: Plan = { ...FILLED, execution_plan: 'Change add() and sub().' };
+    const html = page(
+      { id: OWNER, role: 'builder' },
+      {
+        task: pageTask({ review_status: 'approved', project_id: 'p1', revision: 9 }),
+        events: [
+          CREATED,
+          event('plan_edited', OWNER, 2, { plan: OLD }),
+          event('plan_reviewed', MENTOR, 3, { decision: 'approved', reviewer_role: 'mentor', self_review: false, plan: OLD }),
+          event('project_linked', OWNER, 4, { project_id: 'p1', project_name: 'Arithmetic' }),
+          event('coding_run_started', OWNER, 5, { run_id: 'run-1', attempt_number: 1 }),
+          event('plan_edited', OWNER, 6, { plan: FILLED }),
+          event('plan_reviewed', MENTOR, 7, { decision: 'approved', reviewer_role: 'mentor', self_review: false, plan: FILLED }),
+        ],
+        runs: { status: 'ready', runs: [codingRun({ task_revision: 4 })] },
+      },
+    );
+    const turn = band(html);
+    expect(turn).toContain('data-turn="yours"');
+    expect(turn).toContain(
+      'Start a coding run from the delivery project. The earlier coding run implements an earlier version of the plan, so it doesn’t count for this one.',
+    );
+    expect(turn).toMatch(/<button[^>]*>Go to the project<\/button>/);
+    expect(turn).not.toContain('Nothing is waiting in Builder');
+    expect(html).toContain('Started for an earlier version of the plan, so it doesn’t count for the current one.');
+  });
+
+  it('gives the reviewer of a stopped run the turn to reject it or ask for a revision', () => {
+    const html = page(
+      { id: MENTOR, role: 'builder' },
+      {
+        task: pageTask({ review_status: 'approved', project_id: 'p1' }),
+        events: [CREATED, PLAN_SAVED, event('plan_reviewed', MENTOR, 6, { decision: 'approved', reviewer_role: 'mentor', self_review: false })],
+        runs: { status: 'ready', runs: [codingRun({ status: 'test_failed', review_decision: null })] },
+      },
+    );
+    const turn = band(html);
+    expect(turn).toContain('data-turn="yours"');
+    expect(turn).toContain(
+      'Reject this attempt or request a revision. The tests did not pass, so it can’t be accepted. The run owner, Olivia Owner, can also start a revised attempt.',
+    );
+    expect(turn).toMatch(/<a [^>]*href="\/coding\?run=run-1"[^>]*>Open the coding run<\/a>/);
+    const review = html.slice(html.indexOf('id="station-review"'), html.indexOf('id="station-handover"'));
+    expect(review).toContain('Your turn: reject this attempt or request a revision.');
+    expect(review).toContain('The run owner, Olivia Owner, can also start a revised attempt.');
+  });
+
+  it('settles a task marked done: no turn, and only its editors are pointed to the status', () => {
+    const done = { task: pageTask({ status: 'done', review_status: 'approved' }) };
+    const owner = page({ id: OWNER, role: 'builder' }, done);
+    const turn = band(owner);
+    expect(turn).toContain('data-turn="none"');
+    expect(turn).toContain('>Marked done</h2>');
+    expect(turn).toContain('Nothing waits in Builder. To work on it again, change its status in the brief.');
+    expect(turn).toMatch(/<button[^>]*>Go to the task status<\/button>/);
+    expect(owner).not.toMatch(/data-marker="(your-turn|their-turn|correction|machine)"/);
+    expect(owner).toMatch(/<select id="task-status" class="[^"]*scroll-mt-20/);
+    const mentor = page({ id: MENTOR, role: 'builder' }, done);
+    expect(band(mentor)).toContain('Only the task owner or the assigned builder can reopen it.');
+    expect(band(mentor)).not.toContain('<button');
+  });
+
+  it('settles an archived task, and offers Restore only to its editors', () => {
+    const archived = { task: pageTask({ archived: true }) };
+    const mentor = page({ id: MENTOR, role: 'builder' }, archived);
+    expect(band(mentor)).toContain('>Archived</h2>');
+    expect(band(mentor)).toContain('Only the task owner or the assigned builder can restore it.');
+    expect(band(mentor)).not.toContain('<button');
+    // The mentor's sign-off waited when the task was archived: no turn is left on the route.
+    expect(mentor).not.toMatch(/data-marker="(your-turn|their-turn|correction|machine)"/);
+    const owner = page({ id: OWNER, role: 'builder' }, archived);
+    expect(band(owner)).toContain('Restore the task to continue its route.');
+    expect(band(owner)).toMatch(/<button[^>]*>Go to the brief<\/button>/);
+    // The jump target is the Restore task button itself (inside the brief, opened first).
+    expect(owner).toMatch(/<button (?=[^>]*id="restore-task")(?=[^>]*scroll-mt-20)[^>]*>Restore task<\/button>/);
+  });
+
+  it('points the owner of a task without a mentor to the assignment, and says whose comment it is', () => {
+    const noMentor = page(
+      { id: OWNER, role: 'builder' },
+      { task: pageTask({ mentor_id: null }), people: { ...PEOPLE, mentor: null } },
+    );
+    expect(band(noMentor)).toMatch(/<button[^>]*>Go to the assignment<\/button>/);
+    expect(noMentor).toMatch(/<h3 id="task-assignment" class="[^"]*scroll-mt-20/);
+    // Changes requested: the mentor reads her own comment as hers.
+    const sentBack = {
+      task: pageTask({ review_status: 'changes_requested' }),
+      events: [
+        CREATED,
+        PLAN_SAVED,
+        event('plan_reviewed', MENTOR, 6, { decision: 'changes_requested', reviewer_role: 'mentor', self_review: false, comment: 'Name the rollback step.' }),
+      ],
+    };
+    expect(band(page({ id: MENTOR, role: 'builder' }, sentBack))).toContain('Your comment: “Name the rollback step.”');
+    expect(band(page({ id: OWNER, role: 'builder' }, sentBack))).toContain('Their comment: “Name the rollback step.”');
+  });
+
+  it('asks for a reload while guidance is drafting: the task page does not poll', () => {
+    const html = page({ id: OWNER, role: 'builder' }, { task: pageTask({ active_generation_id: 'attempt-1' }) });
+    expect(band(html)).toContain('Builder is drafting guidance. Reload to see the outcome.');
+    expect(html).not.toContain('updates when it finishes');
   });
 
   it('opens the brief while there is no plan, and says so without claiming one', () => {

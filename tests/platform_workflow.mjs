@@ -742,7 +742,7 @@ export async function runPlatformWorkflow({
         'active agent version offered',
       );
       await field('Agent version', version.id);
-      await waitText('Builder Studio version · operations:');
+      await waitText('Builder Studio version (not Registry approved). Operations:');
       await field('Manual test reference', runReference);
       await field('Approved repository', 'arithmetic');
       await field('Server model profile', 'gemini');

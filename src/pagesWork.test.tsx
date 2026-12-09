@@ -159,6 +159,8 @@ const run = (overrides: Partial<CodingRunSummary> = {}): CodingRunSummary => ({
   repository_id: 'arithmetic',
   goal: 'Correct the addition helpers so the unchanged tests pass.',
   task_id: 'task-1',
+  // Started from revision 2; its start moved the task (revision 3 in the fixture) to 3.
+  task_revision: 2,
   ...overrides,
 });
 
@@ -178,7 +180,89 @@ describe('Task lanes come from the route, by whose turn it is', () => {
     const sentBack = task({ plan: PLAN, review_status: 'changes_requested', assignee_id: 'assignee' });
     const forMentor = routeOfTask(sentBack, MENTOR, ACCOUNTS, READY);
     expect(laneOf(sentBack, forMentor)).toBe('others');
-    expect(rowLine(sentBack, forMentor).text).toMatch(/^Changes requested: update the plan/);
+    // Someone else's correction names who holds it first: it never reads as the mentor's own step.
+    expect(rowLine(sentBack, forMentor)).toEqual({ text: 'With the assignee: update the plan. Changes requested.', tone: 'theirs' });
+    // The editor who must fix it reads what was sent back first.
+    const forOwner = routeOfTask({ ...sentBack, assignee_id: null }, OWNER, ACCOUNTS, READY);
+    expect(rowLine(sentBack, forOwner)).toEqual({ text: 'Changes requested: update the plan and save it for review', tone: 'yours' });
+  });
+
+  it('names the run owner first on a reviewer’s row for a run sent back', () => {
+    const ready = task({ plan: PLAN, review_status: 'approved', project_id: 'p1' });
+    const REVIEWER = workViewer({ id: 'reviewer', role: 'builder' });
+    const sentBack: VisibleRuns = { status: 'ready', runs: [run({ status: 'revision_requested' })], complete: true };
+    expect(rowLine(ready, routeOfTask(ready, REVIEWER, ACCOUNTS, sentBack))).toEqual({
+      text: 'With Namita Shah (run owner): start a revised attempt. You asked for a revision.',
+      tone: 'theirs',
+    });
+    // The run owner reads what was sent back, as their own step.
+    expect(rowLine(ready, routeOfTask(ready, OWNER, ACCOUNTS, sentBack))).toEqual({
+      text: 'The reviewer, Ravi Kumar, asked for a revision: start a revised attempt',
+      tone: 'yours',
+    });
+    // A stopped run is also its reviewer's to reject or send back: in their lane, like on the Coding page.
+    const failed: VisibleRuns = { status: 'ready', runs: [run({ status: 'test_failed' })], complete: true };
+    const reviewerRoute = routeOfTask(ready, REVIEWER, ACCOUNTS, failed);
+    expect(laneOf(ready, reviewerRoute)).toBe('yours');
+    expect(rowLine(ready, reviewerRoute).text).toBe('Your turn: reject this attempt or request a revision');
+  });
+
+  it('never tells an editor to start a run that the other editor may already have started', () => {
+    const accounts = new Map([...ACCOUNTS, ['asha', account('asha', 'Asha Patel')]]);
+    const shared = task({ plan: PLAN, review_status: 'approved', project_id: 'p1', assignee_id: 'asha' });
+    const route = routeOfTask(shared, OWNER, accounts, READY);
+    expect(laneOf(shared, route)).toBe('others');
+    expect(rowLine(shared, route)).toEqual({
+      text: 'Coding: not known here: Asha Patel (assignee) can also start coding runs, and only a run’s owner and reviewer see it.',
+      tone: 'quiet',
+    });
+  });
+
+  it('reads a run as not known once the task has moved on since it started', () => {
+    const ready = task({ plan: PLAN, review_status: 'approved', project_id: 'p1', revision: 6 });
+    const accepted: VisibleRuns = { status: 'ready', runs: [run({ status: 'accepted_local_review' })], complete: true };
+    const route = routeOfTask(ready, OWNER, ACCOUNTS, accepted);
+    // Never "Done": the plan may have been edited and approved again since this run started.
+    expect(laneOf(ready, route)).toBe('others');
+    expect(rowLine(ready, route).text).toBe(
+      'Coding: not known here whether the latest coding run implements the current plan: the task changed after it started.',
+    );
+    // One write since (for example a record) cannot have changed an approved plan.
+    expect(laneOf(ready, routeOfTask({ ...ready, revision: 4 }, OWNER, ACCOUNTS, accepted))).toBe('done');
+  });
+
+  it('settles archived rows, and asks only editors to restore them', () => {
+    const archived = task({ plan: PLAN, review_status: 'pending_review', archived: true });
+    const forMentor = routeOfTask(archived, MENTOR, ACCOUNTS, READY);
+    expect(rowLine(archived, forMentor)).toEqual({ text: 'Only the task owner or the assigned builder can restore it.', tone: 'quiet' });
+    expect(rowLine(archived, routeOfTask(archived, OWNER, ACCOUNTS, READY)).text).toBe('Restore the task to continue its route.');
+    const html = renderToStaticMarkup(
+      <StaticRouter location="/tasks">
+        <TaskRow task={archived} route={forMentor} />
+      </StaticRouter>,
+    );
+    expect(html).not.toMatch(/data-marker="(your-turn|their-turn|correction|machine)"/);
+  });
+
+  it('flags a self-approval in the row dots when no mentor is assigned', () => {
+    const self = task({ plan: PLAN, review_status: 'approved', mentor_id: null });
+    const html = text(
+      renderToStaticMarkup(
+        <StaticRouter location="/tasks">
+          <TaskRow task={self} route={routeOfTask(self, OWNER, ACCOUNTS, READY)} />
+        </StaticRouter>,
+      ),
+    );
+    expect(html).toMatch(/data-marker="stamped" class="[^"]*ring-amber-400/);
+    expect(html).toContain('; Mentor sign-off: self-approval"');
+    // With a mentor, the list cannot tell who approved: a plain record.
+    const mentored = task({ plan: PLAN, review_status: 'approved' });
+    const plain = renderToStaticMarkup(
+      <StaticRouter location="/tasks">
+        <TaskRow task={mentored} route={routeOfTask(mentored, OWNER, ACCOUNTS, READY)} />
+      </StaticRouter>,
+    );
+    expect(plain).not.toContain('ring-amber-400');
   });
 
   it('names the next step for the task owner once the plan is approved and a project is linked', () => {
@@ -229,8 +313,9 @@ describe('Task lanes come from the route, by whose turn it is', () => {
     const route = routeOfTask(done, OWNER, ACCOUNTS, READY);
     expect(laneOf(done, route)).toBe('done');
     expect(rowLine(done, route)).toEqual({ text: 'Marked done. 3 of 7 steps are recorded in Builder.', tone: 'quiet' });
-    // Its dots wait on nobody: the open project step is not a "your turn" dot in a Done row.
-    expect(route.focus?.state).toBe('your-turn');
+    // Its route waits on nobody, here and on its own page: the open project step is not a turn.
+    expect(route.focus).toBeNull();
+    expect(route.turn.title).toBe('Marked done');
     const html = renderToStaticMarkup(
       <StaticRouter location="/tasks">
         <TaskRow task={done} route={route} />
@@ -346,6 +431,11 @@ describe('Task Workspace list page', () => {
     const legend = html.slice(html.indexOf('aria-label="The seven steps of a task"'));
     for (const name of ['Brief', 'Plan', 'Mentor sign-off', 'Project', 'Coding', 'Review', 'Hand-over'])
       expect(legend).toContain(`>${name}</span>`);
+    // The dot key names every state a row can show, including the self-approval ring and "not known".
+    const key = legend.slice(legend.indexOf('Dots in each task:'));
+    for (const words of ['recorded', 'self-approval', 'your turn', 'waiting for a person', 'sent back', 'not reached', 'not known'])
+      expect(key).toContain(`</span>${words}</span>`);
+    expect(key).toMatch(/data-marker="stamped" class="[^"]*ring-amber-400[^"]*"><\/span>self-approval/);
     expect(html).toMatch(/<a class="[^"]*bg-brand-600[^"]*" href="\/tasks\/new">.*New task<\/a>/);
     expect(html).not.toMatch(LINK_WRAPPED_BUTTON);
     expect(html).toContain('placeholder="Search by title, owner or Niyantran ID"');

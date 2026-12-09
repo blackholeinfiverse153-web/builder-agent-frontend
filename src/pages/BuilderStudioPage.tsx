@@ -1250,7 +1250,7 @@ export function VersionEditor({
       id: model.id,
       label: (
         <>
-          {model.provider} / {model.model} · {model.version}{' '}
+          {model.provider} / {model.model}, version {model.version}{' '}
           <span className="font-mono text-surface-400">({model.id})</span>
         </>
       ),
@@ -1639,10 +1639,11 @@ export function EventList({
           {events.map((event) => (
             <li key={event.id} className="rounded-lg border border-surface-800 bg-surface-900/40 p-3">
               <details>
-                <summary className="cursor-pointer text-sm">
+                {/* "version tested (v2) by you, 09/12/2026, 09:00:00": one sentence, no middle dots. */}
+                <summary className="cursor-pointer text-sm text-surface-300">
                   <span className="font-medium text-white">{statusText(event.action)}</span>
-                  {event.version_id && ` · v${numbers.get(event.version_id) ?? '?'}`} ·{' '}
-                  {accountLabel(event.actor_id, userId, nameOf)} · {time(event.created_at)}
+                  {event.version_id && ` (v${numbers.get(event.version_id) ?? '?'})`} by{' '}
+                  {event.actor_id === userId ? 'you' : accountLabel(event.actor_id, userId, nameOf)}, {time(event.created_at)}
                 </summary>
                 <pre className="ide-terminal mt-3 max-h-80 overflow-auto">
                   {JSON.stringify(event.data ?? {}, null, 2)}

@@ -144,7 +144,7 @@ export function activitySummary(run: CodingRun): string {
     : integrity.state === 'pending' ? 'integrity assessed after a plan'
     : integrity.flags.length ? `${integrity.flags.length} integrity flag${integrity.flags.length === 1 ? '' : 's'}` : 'no integrity flags';
   const events = (run.details.events || []).length;
-  return `${events} event${events === 1 ? '' : 's'} · ${execution} · ${flags} · ${run.details.agent.id}@${run.details.agent.version} (${registryTag(run.details.agent.registry_status)})`;
+  return `${events} event${events === 1 ? '' : 's'}, ${execution}, ${flags}. Agent: ${run.details.agent.id}@${run.details.agent.version} (${registryTag(run.details.agent.registry_status)})`;
 }
 
 /** Human label for the development identity's registry status. */

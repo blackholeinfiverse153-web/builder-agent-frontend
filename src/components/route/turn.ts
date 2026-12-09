@@ -109,6 +109,10 @@ export interface RouteStation {
   flag: 'self-approval' | null;
   /** The id of the station's heading on the task page (station-<key>), for jump buttons. */
   targetId: string;
+  /** The note belongs in the turn band's sentence, after the next step (always for corrections). */
+  noteInTurn?: boolean;
+  /** Where the control for the next step is, when it is not in this station's own section. */
+  jump?: StationKey;
 }
 
 export interface RouteTail {
@@ -154,6 +158,10 @@ export interface TaskRoute {
   focus: RouteStation | null;
   turn: Turn;
   lane: Lane;
+  /** The run Coding and Review follow: the newest listed run of the current plan; null when none. */
+  run: RouteRun | null;
+  /** Listed runs started for an earlier version of the plan: they no longer count for this task. */
+  earlierPlanRuns: string[];
 }
 
 // ------------------------------------------------------------------ inputs
@@ -167,6 +175,8 @@ export interface RouteRun {
   created_at: string;
   updated_at?: string;
   review_decision?: string | null;
+  /** The task revision whose approved plan the run implements (where it started); absent from older servers. */
+  task_revision?: number | null;
 }
 
 /** The task's coding runs as the page loaded them. The server lists only runs the viewer owns or reviews. */
@@ -187,7 +197,13 @@ export interface TaskRouteInput {
   task: Pick<
     BuilderTask,
     'creator_id' | 'assignee_id' | 'mentor_id' | 'archived' | 'plan' | 'review_status' | 'active_generation_id' | 'created_at'
-  > & { project_id?: string | null };
+  > & {
+    project_id?: string | null;
+    /** The task's current revision: without the history, it tells how much changed since a run started. */
+    revision?: number;
+    /** A task its people marked done waits on nobody. */
+    status?: BuilderTask['status'];
+  };
   viewer: RouteViewer;
   /** Creator, assignee and mentor with names and roles (GET /tasks/{id}/people), when loaded. */
   people?: TaskPeople | null;
@@ -308,6 +324,70 @@ const station = (
 
 const sentence = (text: string) => (/[.!?…]$/.test(text) ? text : `${text}.`);
 
+// ------------------------------------------------------------------ the plan a coding run implements
+
+/** A plan save: a manual edit, or a guidance draft that succeeded (the only two plan writers). */
+const isPlanSave = (event: TaskEvent) =>
+  event.action === 'plan_edited' || (event.action === 'guidance_completed' && event.data?.status === 'succeeded');
+
+/** JSON with sorted keys: two recorded plans are the same plan exactly when these match (as their server digests do). */
+function canonical(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
+  if (value && typeof value === 'object')
+    return `{${Object.keys(value)
+      .sort()
+      .map((key) => `${JSON.stringify(key)}:${canonical((value as Record<string, unknown>)[key])}`)
+      .join(',')}}`;
+  return JSON.stringify(value ?? null);
+}
+
+export type PlanFit = 'current' | 'earlier' | 'unknown';
+
+/**
+ * Whether a coding run that started at task revision `start` implements the task's current plan.
+ * The server counts a run only for the plan it started from (by its digest): a run of an earlier
+ * plan can neither continue nor satisfy the hand-over, so a new run is needed.
+ * - With the task history: current when no plan was saved after the run started, or when the plan
+ *   saved since is again the plan the run started from.
+ * - Without it (task lists): the task revision counts the writes since the run started. A plan
+ *   save always resets the sign-off, so an approved plan with at most one write since is the same
+ *   plan. Beyond that it is not known here.
+ */
+export function planFit(start: number | null, input: Pick<TaskRouteInput, 'task' | 'events'>): PlanFit {
+  if (start === null) return 'unknown';
+  const { task, events } = input;
+  if (Array.isArray(events)) {
+    if (!events.some((event) => isPlanSave(event) && event.task_revision > start)) return 'current';
+    // The plan as saved or signed off when the run started (both records carry it).
+    const then = latest(events, (event) => event.task_revision <= start && (isPlanSave(event) || event.action === 'plan_reviewed'));
+    const plan = then?.data?.plan;
+    if (!plan || typeof plan !== 'object' || !task.plan) return 'unknown';
+    return canonical(plan) === canonical(task.plan) ? 'current' : 'earlier';
+  }
+  if (typeof task.revision !== 'number') return 'unknown';
+  const writes = task.revision - (start + 1);
+  return writes <= 0 || (writes === 1 && task.review_status === 'approved') ? 'current' : 'unknown';
+}
+
+const WAITING_STATES: ReadonlySet<StationState> = new Set<StationState>(['your-turn', 'their-turn', 'machine', 'correction']);
+
+/**
+ * A station of a task that waits on nobody (archived, or marked done by its people): a step that
+ * was waiting reads as not reached, with no holder or next step; recorded stamps and notes stay.
+ */
+export function settleStation(item: RouteStation): RouteStation {
+  if (!WAITING_STATES.has(item.state)) return item;
+  return {
+    ...item,
+    state: 'open',
+    holder: null,
+    action: null,
+    noteInTurn: false,
+    jump: undefined,
+    noteTone: item.noteTone === 'error' ? 'neutral' : item.noteTone,
+  };
+}
+
 // ------------------------------------------------------------------ the task route
 
 const OWNER_STEPS: Record<string, string> = {
@@ -321,6 +401,8 @@ const STOPPED_NOTES: Record<string, string> = {
   blocked: 'The run is blocked',
   cancelled: 'The run was cancelled',
 };
+/** Stopped runs whose reviewer may still reject them or ask for a revision (never accept them). */
+const REVIEWABLE_STOPS = ['test_failed', 'timed_out', 'blocked'];
 
 export function taskRoute(input: TaskRouteInput): TaskRoute {
   const { task, viewer, events } = input;
@@ -333,6 +415,14 @@ export function taskRoute(input: TaskRouteInput): TaskRoute {
   const editor = (): Holder => {
     if (canEdit) return person(viewerId, viewerId === task.assignee_id ? 'assignee' : 'task owner', input);
     return assigneeEdits ? person(task.assignee_id, 'assignee', input) : person(task.creator_id, 'task owner', input);
+  };
+  // For an editor: the other account that may start coding runs on this task (the task owner or
+  // a builder assignee). Its runs are visible only to it and its reviewer.
+  const otherEditor = (): Holder | null => {
+    if (!canEdit) return null;
+    if (viewerId === task.creator_id)
+      return assigneeEdits && task.assignee_id !== viewerId ? person(task.assignee_id, 'assignee', input) : null;
+    return task.creator_id !== viewerId ? person(task.creator_id, 'task owner', input) : null;
   };
   const stations: RouteStation[] = [];
 
@@ -347,13 +437,10 @@ export function taskRoute(input: TaskRouteInput): TaskRoute {
     }),
   );
 
-  // 2 Plan.
-  const planSave = latest(
-    events,
-    (event) => event.action === 'plan_edited' || (event.action === 'guidance_completed' && event.data?.status === 'succeeded'),
-  );
+  // 2 Plan. The task page does not poll, so a running request is checked by reloading.
+  const planSave = latest(events, isPlanSave);
   if (task.active_generation_id)
-    stations.push(station(1, { state: 'machine', holder: BUILDER, note: 'Builder is drafting guidance', action: 'This page updates when it finishes' }));
+    stations.push(station(1, { state: 'machine', holder: BUILDER, note: 'Builder is drafting guidance', action: 'Reload to see the outcome' }));
   else if (!task.plan) {
     const holder = editor();
     stations.push(
@@ -401,7 +488,9 @@ export function taskRoute(input: TaskRouteInput): TaskRoute {
     }
   } else if (task.review_status === 'approved') {
     const decided = review?.data?.decision === 'approved' ? review : null;
-    const self = !!decided && (decided.data?.self_review === true || decided.actor_id === task.creator_id);
+    // Without the history (task lists), an approval with no mentor is still known to be the task
+    // owner's own: only the owner or the mentor may sign off, and any change of mentor resets it.
+    const self = decided ? decided.data?.self_review === true || decided.actor_id === task.creator_id : !task.mentor_id;
     stations.push(
       station(2, {
         state: 'stamped',
@@ -423,6 +512,8 @@ export function taskRoute(input: TaskRouteInput): TaskRoute {
         note: reviewer ? `Changes requested by ${shortName(reviewer)}` : 'Changes requested',
         noteTone: 'error',
         action: holder.you ? 'Update the plan and save it for review' : 'Update the plan',
+        // The next step is the plan itself, not the sign-off panel.
+        jump: 'plan',
       }),
     );
   }
@@ -445,13 +536,34 @@ export function taskRoute(input: TaskRouteInput): TaskRoute {
   } else stations.push(station(3, { state: 'open' }));
 
   // 5 Coding and 6 Review. The server lists only runs the viewer owns or reviews, so an empty
-  // list is never read as "no runs": a coding_run_started audit event proves one exists.
+  // list is never read as "no runs": a coding_run_started audit event proves one exists. A run
+  // counts only for the plan it started from (planFit): runs of an earlier plan are set aside.
   const runs = input.runs;
   const ready = task.review_status === 'approved' && !!task.project_id && !task.archived;
-  const started = latest(events, (event) => event.action === 'coding_run_started');
-  // With the full history loaded, no coding_run_started event proves no run was started.
+  const startedEvents = Array.isArray(events) ? events.filter((event) => event.action === 'coding_run_started') : [];
+  // A run starts at the task revision it read; its coding_run_started event records the next one.
+  const startOf = (run: RouteRun): number | null => {
+    if (typeof run.task_revision === 'number') return run.task_revision;
+    const recorded = startedEvents.find((event) => event.data?.run_id === run.id);
+    return recorded ? recorded.task_revision - 1 : null;
+  };
+  const startFit = (event: TaskEvent) => planFit(event.task_revision - 1, input);
+  const allListed = runs?.status === 'ready' ? runs.runs : [];
+  const fits = new Map(allListed.map((run) => [run.id, planFit(startOf(run), input)] as const));
+  const listed = allListed.filter((run) => fits.get(run.id) !== 'earlier');
+  const earlierPlanRuns = allListed.filter((run) => fits.get(run.id) === 'earlier').map((run) => run.id);
+  const started = latest(startedEvents, (event) => startFit(event) !== 'earlier');
+  // With the full history loaded, no such event proves no run was started for this plan.
   const noneStarted = Array.isArray(events) && !started;
-  const listed = runs?.status === 'ready' ? runs.runs : [];
+  const earlier = new Set([
+    ...earlierPlanRuns,
+    ...startedEvents.filter((event) => startFit(event) === 'earlier').map((event) => String(event.data?.run_id ?? event.id)),
+  ]).size;
+  const earlierNote = !earlier
+    ? null
+    : earlier === 1
+      ? 'The earlier coding run implements an earlier version of the plan, so it doesn’t count for this one'
+      : 'The earlier coding runs implement earlier versions of the plan, so they don’t count for this one';
   const runsNote = !runs
     ? 'Runs are visible to their owner and reviewer'
     : runs.status === 'loading'
@@ -462,8 +574,9 @@ export function taskRoute(input: TaskRouteInput): TaskRoute {
           : `Coding runs did not load: ${runs.message}`
         : null;
   let latestRun: RouteRun | null = null;
+  const other = otherEditor();
   if (!listed.length && started) {
-    // A run exists that this viewer cannot list (or the list is not loaded).
+    // A run of this plan exists that this viewer cannot list (or the list is not loaded).
     const holder = person(started.actor_id, 'run owner', input);
     stations.push(
       holder.you
@@ -476,7 +589,9 @@ export function taskRoute(input: TaskRouteInput): TaskRoute {
             state: 'their-turn',
             holder,
             stamp: stampOf(started, input),
-            note: `${capital(shortName(holder))} started a coding run that you don’t own or review. Runs are visible to their owner and reviewer`,
+            note: holder.name
+              ? `A coding run started by ${holder.name} is visible only to its owner and reviewer`
+              : 'A coding run started from this task is visible only to its owner and reviewer',
             action: 'Carry the coding run through its steps',
           }),
     );
@@ -498,20 +613,33 @@ export function taskRoute(input: TaskRouteInput): TaskRoute {
       // Without the history, someone else's empty list proves nothing: the task's editor may have
       // started a run this viewer neither owns nor reviews. Not known, never "start a run".
       stations.push(station(4, { state: 'unknown', note: 'Not known here. Runs are visible only to their owner and reviewer' }));
+    else if (!noneStarted && other)
+      // Without the history, your own empty list proves nothing either while another account may
+      // start runs on this task: its runs are visible only to it and its reviewer.
+      stations.push(
+        station(4, {
+          state: 'unknown',
+          note: `Not known here: ${holderText(other)} can also start coding runs, and only a run’s owner and reviewer see it`,
+        }),
+      );
     else {
       const holder = editor();
+      const unsaved = holder.you && !!viewer.dirty;
       stations.push(
         station(4, {
           state: holder.you ? 'your-turn' : 'their-turn',
           holder,
-          note:
-            holder.you && viewer.dirty
-              ? 'Save or reload your edits first'
-              : noneStarted
+          note: unsaved
+            ? 'Save or reload your edits first'
+            : (earlierNote ??
+              (noneStarted
                 ? 'No coding run has been started from this task yet'
-                : 'No coding runs that you own or review yet. Runs are visible to their owner and reviewer',
-          noteTone: holder.you && viewer.dirty ? 'warning' : 'neutral',
+                : 'No coding runs that you own or review yet. Runs are visible to their owner and reviewer')),
+          noteTone: unsaved ? 'warning' : 'neutral',
+          // Why a new run is needed although runs exist: said with the step.
+          noteInTurn: !unsaved && !!earlierNote,
           action: holder.you ? 'Start a coding run from the delivery project' : 'Start a coding run',
+          jump: 'project',
         }),
       );
     }
@@ -519,37 +647,56 @@ export function taskRoute(input: TaskRouteInput): TaskRoute {
     const run = listed.reduce((newest, item) =>
       (serverTime(item.created_at)?.getTime() ?? 0) > (serverTime(newest.created_at)?.getTime() ?? 0) ? item : newest,
     );
-    latestRun = run;
-    const owner = person(run.owner_id, 'run owner', input);
-    const reviewer = person(run.reviewer_id, 'reviewer', input);
-    const status = run.status;
-    const ran = (): Stamp => ({ byId: run.owner_id, by: owner.name, you: owner.you, at: run.updated_at ?? run.created_at, revision: null });
-    if (OWNER_STEPS[status])
-      stations.push(station(4, { state: owner.you ? 'your-turn' : 'their-turn', holder: owner, action: OWNER_STEPS[status] }));
-    else if (status === 'planning')
-      stations.push(station(4, { state: 'machine', holder: BUILDER, note: 'Builder is drafting the run’s plan', action: 'This page updates when it finishes' }));
-    else if (status === 'running')
-      stations.push(station(4, { state: 'machine', holder: BUILDER, note: 'Builder is running the approved changes and tests', action: 'This page updates when it finishes' }));
-    else if (status === 'completed_pending_review' || status === 'accepted_local_review')
-      stations.push(station(4, { state: 'stamped', stamp: ran(), note: 'Tests passed' }));
-    else if (STOPPED_NOTES[status])
-      stations.push(station(4, { state: 'correction', holder: owner, note: STOPPED_NOTES[status], noteTone: 'error', action: 'Start a revised attempt' }));
-    else if (status === 'revision_requested' || status === 'rejected')
+    if (fits.get(run.id) === 'unknown')
       stations.push(
         station(4, {
-          state: 'correction',
-          holder: owner,
-          note: status === 'rejected' ? `${capital(shortName(reviewer))} rejected this attempt` : `${capital(shortName(reviewer))} asked for a revision`,
-          noteTone: 'error',
-          action: 'Start a revised attempt',
+          state: 'unknown',
+          note: Array.isArray(events)
+            ? 'Not known whether the latest coding run implements the current plan'
+            : 'Not known here whether the latest coding run implements the current plan: the task changed after it started',
         }),
       );
-    else stations.push(station(4, { state: 'unknown', note: `Run status: ${status.split('_').join(' ')}` }));
+    else {
+      latestRun = run;
+      const owner = person(run.owner_id, 'run owner', input);
+      const reviewer = person(run.reviewer_id, 'reviewer', input);
+      const status = run.status;
+      const ran = (): Stamp => ({ byId: run.owner_id, by: owner.name, you: owner.you, at: run.updated_at ?? run.created_at, revision: null });
+      // Recorded names are shown as recorded, so a sentence never starts with one.
+      const reviewerDid = reviewer.you ? 'You' : reviewer.name ? `The reviewer, ${reviewer.name},` : 'The reviewer';
+      // The task page does not poll: a planning or running run is followed on the Coding page.
+      const follow = 'Follow it on the Coding page, or reload to see the outcome';
+      if (OWNER_STEPS[status])
+        stations.push(station(4, { state: owner.you ? 'your-turn' : 'their-turn', holder: owner, action: OWNER_STEPS[status] }));
+      else if (status === 'planning')
+        stations.push(station(4, { state: 'machine', holder: BUILDER, note: 'Builder is drafting the run’s plan', action: follow }));
+      else if (status === 'running')
+        stations.push(station(4, { state: 'machine', holder: BUILDER, note: 'Builder is running the approved changes and tests', action: follow }));
+      else if (status === 'completed_pending_review' || status === 'accepted_local_review')
+        stations.push(station(4, { state: 'stamped', stamp: ran(), note: 'Tests passed' }));
+      else if (STOPPED_NOTES[status])
+        stations.push(station(4, { state: 'correction', holder: owner, note: STOPPED_NOTES[status], noteTone: 'error', action: 'Start a revised attempt' }));
+      else if (status === 'revision_requested' || status === 'rejected')
+        stations.push(
+          station(4, {
+            state: 'correction',
+            holder: owner,
+            note: status === 'rejected' ? `${reviewerDid} rejected this attempt` : `${reviewerDid} asked for a revision`,
+            noteTone: 'error',
+            action: 'Start a revised attempt',
+          }),
+        );
+      else stations.push(station(4, { state: 'unknown', note: `Run status: ${status.split('_').join(' ')}` }));
+    }
   }
 
-  // 6 Review: the distinct reviewer's decision on the latest visible run.
-  if (!latestRun) stations.push(station(5, { state: (runs?.status === 'ready' || noneStarted) && !started ? 'open' : 'unknown' }));
-  else {
+  // 6 Review: the distinct reviewer's decision on the latest visible run of this plan.
+  if (!latestRun) {
+    const coding = stations[4];
+    if (coding.state === 'their-turn' && !listed.length && started)
+      stations.push(station(5, { state: 'unknown', note: 'Not known here: the run is visible only to its owner and reviewer' }));
+    else stations.push(station(5, coding.state === 'unknown' ? { state: 'unknown', note: coding.note } : { state: 'open' }));
+  } else {
     const reviewer = person(latestRun.reviewer_id, 'reviewer', input);
     const owner = latestRun.owner_id === viewerId;
     const decision = latestRun.review_decision ?? null;
@@ -579,7 +726,22 @@ export function taskRoute(input: TaskRouteInput): TaskRoute {
           noteTone: 'error',
         }),
       );
-    else stations.push(station(5, { state: 'open' }));
+    else if (REVIEWABLE_STOPS.includes(latestRun.status) && reviewer.you && !owner) {
+      // A stopped run can't be accepted, but its reviewer may reject it or ask for a revision
+      // (as on the Coding page); the run owner may start a revised attempt meanwhile.
+      const runOwner = person(latestRun.owner_id, 'run owner', input);
+      stations.push(
+        station(5, {
+          state: 'your-turn',
+          holder: reviewer,
+          action: 'Reject this attempt or request a revision',
+          note: `${STOPPED_NOTES[latestRun.status]}, so it can’t be accepted. ${
+            runOwner.name ? `The run owner, ${runOwner.name}, can` : 'The run owner can'
+          } also start a revised attempt`,
+          noteInTurn: true,
+        }),
+      );
+    } else stations.push(station(5, { state: 'open' }));
   }
 
   // 7 Hand-over, and the tail outside Builder.
@@ -604,18 +766,25 @@ export function taskRoute(input: TaskRouteInput): TaskRoute {
     if (submission === 'rejected') {
       const holder = editor();
       stations.push(
-        station(6, {
-          state: 'correction',
-          holder,
-          stamp,
-          note: standIn
-            ? `Returned for revisions in Niyantran by the ${STAND_IN_LABEL}`
-            : byReviewer
-              ? 'Returned for revisions by a Niyantran reviewer'
-              : 'Returned for revisions in Niyantran',
-          noteTone: 'error',
-          action: 'Rework, then resubmit',
-        }),
+        standIn
+          ? // A local stand-in's outcome is not a verdict: reworking is still the step Niyantran
+            // records, but it is never drawn as a red correction.
+            station(6, {
+              state: holder.you ? 'your-turn' : 'their-turn',
+              holder,
+              stamp,
+              note: `Returned for revisions in Niyantran by the ${STAND_IN_LABEL}`,
+              noteInTurn: true,
+              action: 'Rework, then resubmit',
+            })
+          : station(6, {
+              state: 'correction',
+              holder,
+              stamp,
+              note: byReviewer ? 'Returned for revisions by a Niyantran reviewer' : 'Returned for revisions in Niyantran',
+              noteTone: 'error',
+              action: 'Rework, then resubmit',
+            }),
       );
     } else {
       stations.push(station(6, { state: 'stamped', stamp, note: 'Submitted to Niyantran' }));
@@ -647,45 +816,68 @@ export function taskRoute(input: TaskRouteInput): TaskRoute {
   } else stations.push(station(6, { state: 'open', note: 'After the local review, submit it to Niyantran' }));
   tail.note = tail.note ? sentence(tail.note) : null;
 
-  // The turn.
+  // The turn: the viewer's own step comes first (a stopped run is both its owner's and its
+  // reviewer's to act on), unless Builder is still working on an earlier step; otherwise the
+  // first step that waits on someone. Archived and done tasks wait on nobody: their waiting
+  // steps settle and only the records stay.
+  const settled: Settled = task.archived ? 'archived' : task.status === 'done' ? 'done' : null;
   const FOCUS: StationState[] = ['your-turn', 'their-turn', 'machine', 'correction'];
-  const focus = task.archived ? null : (stations.find((item) => FOCUS.includes(item.state)) ?? null);
-  const turn = turnOf(focus, tail, task.archived, stations);
-  const handedOver = stations[6].state === 'stamped' || (reviewed && turn.kind === 'none');
+  const first = stations.find((item) => FOCUS.includes(item.state)) ?? null;
+  const mine = stations.find((item) => FOCUS.includes(item.state) && !!item.holder?.you) ?? null;
+  const focus = settled ? null : first && first.state !== 'machine' && mine ? mine : first;
+  const shown = settled ? stations.map(settleStation) : stations;
+  const turn = turnOf(focus, tail, settled, canEdit, shown);
+  const handedOver = shown[6].state === 'stamped' || (reviewed && turn.kind === 'none');
   return {
-    stations,
+    stations: shown,
     tail,
     focus,
     turn,
     lane: turn.kind === 'yours' ? 'yours' : handedOver ? 'handed-over' : 'waiting',
+    run: latestRun,
+    earlierPlanRuns,
   };
 }
 
-const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+type Settled = 'archived' | 'done' | null;
+
 const lower = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 const fragment = (text: string) => text.replace(/[.!?]$/, '');
 
-function turnOf(focus: RouteStation | null, tail: RouteTail, archived: boolean, stations: RouteStation[]): Turn {
-  if (archived)
+function turnOf(focus: RouteStation | null, tail: RouteTail, settled: Settled, canEdit: boolean, stations: RouteStation[]): Turn {
+  // Only the task owner or the assigned builder may restore or reopen a task (the server's rule).
+  if (settled === 'archived')
     return {
       kind: 'none',
       station: null,
       title: 'Archived',
-      line: 'Restore the task to continue its route.',
+      line: canEdit ? 'Restore the task to continue its route.' : 'Only the task owner or the assigned builder can restore it.',
       holder: null,
       correction: false,
       summary: 'Archived',
     };
+  if (settled === 'done')
+    return {
+      kind: 'none',
+      station: null,
+      title: 'Marked done',
+      line: canEdit
+        ? 'Nothing waits in Builder. To work on it again, change its status in the brief.'
+        : 'Nothing waits in Builder. Only the task owner or the assigned builder can reopen it.',
+      holder: null,
+      correction: false,
+      summary: 'Marked done',
+    };
   if (focus) {
     const correction = focus.state === 'correction';
-    const context = correction && focus.note ? ` ${focus.note}` : '';
+    const context = (correction || focus.noteInTurn) && focus.note ? ` ${focus.note}` : '';
     const action = focus.action ?? focus.name;
     if (focus.state === 'machine')
       return {
         kind: 'machine',
         station: focus.key,
         title: 'Builder is working',
-        line: `${focus.note ?? 'Builder is working.'} ${sentence(focus.action ?? 'This page updates when it finishes')}`,
+        line: `${focus.note ?? 'Builder is working.'} ${sentence(focus.action ?? 'Reload to see the outcome')}`,
         holder: focus.holder,
         correction: false,
         summary: fragment(focus.note ?? 'Builder is working'),
@@ -699,8 +891,14 @@ function turnOf(focus: RouteStation | null, tail: RouteTail, archived: boolean, 
       line: `${sentence(action)}${context}`,
       holder,
       correction,
-      // "Changes requested by Priya Rao: update the plan" reads better than "Your turn: ..." for a correction.
-      summary: correction && focus.note ? `${fragment(focus.note)}: ${lower(action)}` : `${lead}: ${lower(action)}`,
+      // A correction you must fix reads "Changes requested by Priya Rao: update the plan". Anyone
+      // else reads who holds it first, so another person's next step never reads as their own.
+      summary:
+        correction && focus.note
+          ? holder?.you
+            ? `${fragment(focus.note)}: ${lower(action)}`
+            : `${lead}: ${lower(action)}. ${focus.note}`
+          : `${lead}: ${lower(action)}`,
     };
   }
   if (tail.holder)
