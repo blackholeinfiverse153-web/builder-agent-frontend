@@ -1,13 +1,56 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Settings, Server, Cpu, Shield, Save } from 'lucide-react';
+import { Settings, Server, Cpu, Shield, Save, Sun, Moon, Palette } from 'lucide-react';
 import { Card } from '../components/common/Card';
 import { Button } from '../components/common/Button';
 import { Badge } from '../components/common/Badge';
 import { useHealth } from '../hooks/useHealth';
+import { useTheme, type Theme } from '../context/ThemeContext';
 import { ApiError, fetchReadiness, getApiBaseUrl, setApiBaseUrl } from '../services/api';
 import { getAiProviderStatus, getApprovalPolicyStatus } from '../utils/aiWorkflow';
 
+const THEME_OPTIONS: { value: Theme; label: string; Icon: typeof Sun }[] = [
+  { value: 'light', label: 'Light', Icon: Sun },
+  { value: 'dark', label: 'Dark', Icon: Moon },
+];
+
+/** Light/dark choice for Settings; the same ThemeContext drives the top-bar toggle. */
+export const ThemeSelector: React.FC<{ theme: Theme; onSelect: (theme: Theme) => void }> = ({
+  theme,
+  onSelect,
+}) => (
+  <fieldset>
+    <legend className="mb-2 text-sm font-medium text-surface-300">Theme</legend>
+    <div className="flex flex-wrap gap-2">
+      {THEME_OPTIONS.map(({ value, label, Icon }) => {
+        const selected = theme === value;
+        return (
+          <label
+            key={value}
+            className={`inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-medium transition-colors ${
+              selected
+                ? 'border-brand-500/60 bg-brand-500/15 text-brand-300'
+                : 'border-surface-700 text-surface-300 hover:bg-surface-800 hover:text-white'
+            }`}
+          >
+            <input
+              type="radio"
+              name="color-theme"
+              value={value}
+              checked={selected}
+              onChange={() => onSelect(value)}
+              className="h-4 w-4 accent-brand-500"
+            />
+            <Icon className="h-4 w-4" aria-hidden="true" />
+            {label}
+          </label>
+        );
+      })}
+    </div>
+  </fieldset>
+);
+
 export const SettingsPage: React.FC = () => {
+  const { theme, setTheme } = useTheme();
   const { health, loading: healthLoading, error: healthError, refetch } = useHealth();
   const [apiUrl, setApiUrl] = useState(getApiBaseUrl());
   const [testingConnection, setTestingConnection] = useState(false);
@@ -75,8 +118,9 @@ export const SettingsPage: React.FC = () => {
           <Settings className="w-5 h-5 text-brand-400" />
           Platform Settings
         </h1>
-        <p className="text-xs text-surface-400 mt-1">
-          Test the API connection and check database, AI provider, and approval status.
+        <p className="text-sm text-surface-400 mt-1">
+          Test the API connection, check database, AI provider, and approval status, and choose the
+          colour theme.
         </p>
       </div>
 
@@ -88,7 +132,7 @@ export const SettingsPage: React.FC = () => {
       >
         <div className="space-y-4">
           <div>
-            <label className="block text-xs font-medium text-surface-300 mb-1.5">
+            <label className="block text-sm font-medium text-surface-300 mb-1.5">
               API Base URL
             </label>
             <div className="flex items-center gap-2">
@@ -97,7 +141,7 @@ export const SettingsPage: React.FC = () => {
                 value={apiUrl}
                 onChange={(e) => setApiUrl(e.target.value)}
                 placeholder="http://localhost:8000/api/v1"
-                className="flex-1 bg-surface-900 border border-surface-800 rounded-lg px-3.5 py-2 text-xs font-mono text-white focus:outline-none focus:border-brand-500"
+                className="flex-1 min-w-0 bg-surface-900 border border-surface-800 rounded-lg px-3.5 py-2 text-sm font-mono text-white placeholder:text-surface-400 focus:outline-none focus:border-brand-500"
               />
               <Button
                 variant="primary"
@@ -111,7 +155,7 @@ export const SettingsPage: React.FC = () => {
             </div>
             {testResult && (
               <p
-                className={`text-xs font-mono mt-2 ${
+                className={`text-sm font-mono mt-2 ${
                   testResult.ok ? 'text-emerald-400' : 'text-rose-400'
                 }`}
               >
@@ -120,9 +164,9 @@ export const SettingsPage: React.FC = () => {
             )}
           </div>
 
-          <div className="p-3 rounded-lg bg-surface-950/60 border border-surface-800 text-xs font-mono space-y-1">
+          <div className="p-3 rounded-lg bg-surface-950/60 border border-surface-800 text-sm font-mono space-y-1">
             <div className="flex justify-between">
-              <span className="text-surface-500">Service Status:</span>
+              <span className="text-surface-400">Service Status:</span>
               <span
                 className={
                   health ? 'text-emerald-400' : healthLoading ? 'text-amber-400' : 'text-rose-400'
@@ -132,7 +176,7 @@ export const SettingsPage: React.FC = () => {
               </span>
             </div>
             {healthError && (
-              <div className="text-[11px] text-rose-400 pt-1 break-all">Error: {healthError}</div>
+              <div className="text-sm text-rose-400 pt-1 break-all">Error: {healthError}</div>
             )}
             <div
               role="status"
@@ -143,11 +187,11 @@ export const SettingsPage: React.FC = () => {
               {databaseState}
             </div>
             <div className="flex justify-between">
-              <span className="text-surface-500">Python Version:</span>
+              <span className="text-surface-400">Python Version:</span>
               <span className="text-surface-300">{health?.python_version || 'Unknown'}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-surface-500">Environment:</span>
+              <span className="text-surface-400">Environment:</span>
               <span className="text-surface-300">{health?.environment || 'development'}</span>
             </div>
           </div>
@@ -162,10 +206,10 @@ export const SettingsPage: React.FC = () => {
       >
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-xs text-surface-300">Configured AI Adapter:</span>
+            <span className="text-sm text-surface-300">Configured AI Adapter:</span>
             <Badge variant={aiStatus.badgeVariant}>{aiStatus.badgeLabel}</Badge>
           </div>
-          <p className="text-xs text-surface-400 leading-relaxed">{aiStatus.description}</p>
+          <p className="text-sm text-surface-400 leading-relaxed">{aiStatus.description}</p>
         </div>
       </Card>
 
@@ -175,7 +219,7 @@ export const SettingsPage: React.FC = () => {
         subtitle="Source approval policy; runtime execution is unavailable."
         icon={<Shield className="w-4 h-4 text-emerald-400" />}
       >
-        <div className="space-y-3 text-xs font-mono">
+        <div className="space-y-3 text-sm font-mono">
           <div className="flex items-center justify-between py-1 border-b border-surface-800/60">
             <span className="text-surface-400">Require Human Approval:</span>
             <span className={`font-semibold ${approvalStatus.textClass}`}>
@@ -190,6 +234,20 @@ export const SettingsPage: React.FC = () => {
             <span className="text-surface-400">Memory Capping:</span>
             <span className="text-surface-200">Not implemented</span>
           </div>
+        </div>
+      </Card>
+
+      {/* Appearance: the same setting as the sun/moon button in the top bar */}
+      <Card
+        title="Appearance"
+        subtitle="Light or dark colour theme. The sun/moon button in the top bar switches the same setting."
+        icon={<Palette className="w-4 h-4 text-brand-400" />}
+      >
+        <div className="space-y-3">
+          <ThemeSelector theme={theme} onSelect={setTheme} />
+          <p className="text-sm text-surface-400">
+            Saved in this browser only. Until you choose, the theme follows your system setting.
+          </p>
         </div>
       </Card>
     </div>

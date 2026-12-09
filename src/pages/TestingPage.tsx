@@ -150,7 +150,7 @@ export const TestingPage: React.FC = () => {
         ) : testResults.length === 0 ? (
           <div className="py-8 text-center font-mono text-xs text-surface-400 space-y-2">
             <p>No test runs recorded for project '{activeProject.name}' in the database yet.</p>
-            <p className="text-[11px] text-surface-500">
+            <p className="text-xs text-surface-400">
               No generated application tests have been run by this release.
             </p>
           </div>
@@ -185,7 +185,7 @@ export const TestingPage: React.FC = () => {
                       <td className="py-2.5 px-3 text-white font-medium">{item.test_suite}</td>
                       <td className="py-2.5 px-3 text-emerald-400">{item.passed_count}</td>
                       <td className="py-2.5 px-3 text-rose-400">{item.failed_count}</td>
-                      <td className="py-2.5 px-3 text-right text-surface-500">
+                      <td className="py-2.5 px-3 text-right text-surface-400">
                         {item.duration_seconds.toFixed(2)}s
                       </td>
                     </tr>

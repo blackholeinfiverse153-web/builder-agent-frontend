@@ -100,7 +100,7 @@ export const PreviewPage: React.FC = () => {
             title="Application Server Inactive"
             description="This release reviews source without executing generated applications. No runtime preview is available."
           />
-          <div className="mt-6 p-4 rounded-lg bg-surface-950/80 border border-surface-800/80 max-w-md w-full text-left font-mono text-[11px] text-surface-400 space-y-1.5">
+          <div className="mt-6 p-4 rounded-lg bg-surface-950/80 border border-surface-800/80 max-w-md w-full text-left font-mono text-xs text-surface-400 space-y-1.5">
             <p className="text-surface-300 font-semibold">
               Source inspection is available in the workspace.
             </p>

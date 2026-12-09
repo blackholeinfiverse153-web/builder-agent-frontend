@@ -189,20 +189,20 @@ export const EditorPage: React.FC = () => {
             </Badge>
           )}
           {isDirty ? (
-            <span className="flex items-center gap-1 text-[11px] font-mono text-amber-400">
+            <span className="flex items-center gap-1 text-xs font-mono text-amber-400">
               <Circle className="w-2 h-2 fill-amber-400" /> Unsaved changes
             </span>
           ) : savedMessage ? (
-            <span className="flex items-center gap-1 text-[11px] font-mono text-emerald-400">
+            <span className="flex items-center gap-1 text-xs font-mono text-emerald-400">
               <Check className="w-3 h-3" /> All changes saved in SQLite
             </span>
           ) : (
-            <span className="text-[11px] font-mono text-surface-500">Saved</span>
+            <span className="text-xs font-mono text-surface-400">Saved</span>
           )}
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="text-[11px] font-mono text-surface-500 mr-2 hidden sm:inline">
+          <span className="text-xs font-mono text-surface-400 mr-2 hidden sm:inline">
             Shortcut: <kbd className="px-1.5 py-0.5 rounded bg-surface-800 text-surface-300">Ctrl+S</kbd>
           </span>
           <Button
@@ -235,18 +235,18 @@ export const EditorPage: React.FC = () => {
               >
                 <Plus className="w-3.5 h-3.5" />
               </button>
-              <span className="text-[10px] font-mono text-surface-500">
+              <span className="text-xs font-mono text-surface-400">
                 {currentFiles.length} files
               </span>
             </div>
           </div>
           <div className="flex-1 p-2 overflow-y-auto space-y-1">
             {projectsLoading || filesLoading ? (
-              <div className="p-4 text-center text-surface-500 font-mono text-xs flex items-center justify-center gap-2">
+              <div className="p-4 text-center text-surface-400 font-mono text-xs flex items-center justify-center gap-2">
                 <Loader2 className="w-4 h-4 animate-spin" /> Loading files...
               </div>
             ) : currentFiles.length === 0 ? (
-              <p className="text-surface-500 text-xs font-mono p-3 text-center">
+              <p className="text-surface-400 text-xs font-mono p-3 text-center">
                 {activeProject ? 'No files in this project yet.' : 'Select a project to view files.'}
               </p>
             ) : (
@@ -292,10 +292,10 @@ export const EditorPage: React.FC = () => {
               />
             </div>
           ) : (
-            <div className="h-full flex flex-col items-center justify-center text-surface-500 font-mono text-xs p-6 text-center">
+            <div className="h-full flex flex-col items-center justify-center text-surface-400 font-mono text-xs p-6 text-center">
               <FileCode className="w-8 h-8 text-surface-600 mb-2" />
               <p>No file selected</p>
-              <p className="text-[11px] text-surface-600 mt-1">
+              <p className="text-xs text-surface-400 mt-1">
                 Select a file from the explorer or create a new file to start editing.
               </p>
             </div>

@@ -87,14 +87,14 @@ export const NewProjectPage: React.FC = () => {
               placeholder="e.g. ai-data-pipeline"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className={`w-full bg-surface-900 border rounded-lg px-3.5 py-2 text-xs text-surface-100 placeholder-surface-500 focus:outline-none transition-colors ${
+              className={`w-full bg-surface-900 border rounded-lg px-3.5 py-2 text-xs text-surface-100 placeholder:text-surface-400 focus:outline-none transition-colors ${
                 errors.name
                   ? 'border-rose-500/80 focus:border-rose-500'
                   : 'border-surface-800 focus:border-brand-500'
               }`}
             />
             {errors.name && (
-              <p className="text-[11px] text-rose-400 mt-1 flex items-center gap-1">
+              <p className="text-xs text-rose-400 mt-1 flex items-center gap-1">
                 <AlertCircle className="w-3 h-3 shrink-0" /> {errors.name}
               </p>
             )}
@@ -110,7 +110,7 @@ export const NewProjectPage: React.FC = () => {
               placeholder="Describe the application goals, expected endpoints, or user requirements..."
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full bg-surface-900 border border-surface-800 rounded-lg p-3 text-xs text-surface-100 placeholder-surface-500 focus:outline-none focus:border-brand-500 transition-colors resize-none"
+              className="w-full bg-surface-900 border border-surface-800 rounded-lg p-3 text-xs text-surface-100 placeholder:text-surface-400 focus:outline-none focus:border-brand-500 transition-colors resize-none"
             />
           </div>
 

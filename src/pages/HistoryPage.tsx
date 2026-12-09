@@ -159,7 +159,7 @@ export const HistoryPage: React.FC = () => {
                   {item.description}
                 </p>
               </div>
-              <div className="text-[11px] font-mono text-surface-500 shrink-0 flex items-center gap-1">
+              <div className="text-xs font-mono text-surface-400 shrink-0 flex items-center gap-1">
                 <Clock className="w-3 h-3" />
                 {new Date(item.created_at).toLocaleTimeString([], {
                   hour: '2-digit',

@@ -1,17 +1,29 @@
 import { apiRequest, apiBlobRequest, ApiError } from './api';
+import type { Project } from '../types';
+import { normalizeExternalRef } from '../types/tasks';
 import type {
   BuilderTask,
   GuidanceAttempt,
   Plan,
   RecordData,
   Registry,
+  TaskCodingRun,
   TaskEvent,
   TaskInput,
+  TaskProjectDraft,
   TaskRecord,
 } from '../types/tasks';
 
 const path = (id: string) => `/tasks/${encodeURIComponent(id)}`;
 const json = (method: string, data: unknown) => ({ method, body: JSON.stringify(data) });
+/**
+ * A typed PMC reference is sent trimmed, blank as null (clears it). A brief without the
+ * field (older callers) omits it, which keeps the saved value on PATCH.
+ */
+const brief = <T extends TaskInput>(data: T): T =>
+  data.external_ref === undefined
+    ? data
+    : { ...data, external_ref: normalizeExternalRef(data.external_ref) };
 type Pending = { key: string; revision: number };
 const pending = new Map<string, Pending>();
 const storage = () => (typeof window !== 'undefined' ? window.sessionStorage : undefined);
@@ -60,9 +72,13 @@ async function generate(id: string, revision: number): Promise<GuidanceAttempt> 
 
 export const tasksApi = {
   registry: () => apiRequest<Registry>('/modules'),
-  list: (archived = false, offset = 0) =>
-    apiRequest<BuilderTask[]>(`/tasks?archived=${archived}&offset=${offset}&limit=50`),
-  create: (data: TaskInput) => apiRequest<BuilderTask>('/tasks', json('POST', data)),
+  /** `awaitingReview`: only tasks whose saved plan waits for this account as mentor. */
+  list: (archived = false, offset = 0, awaitingReview = false) =>
+    apiRequest<BuilderTask[]>(
+      `/tasks?archived=${archived}&offset=${offset}&limit=50` +
+        (awaitingReview ? '&awaiting_review=true' : ''),
+    ),
+  create: (data: TaskInput) => apiRequest<BuilderTask>('/tasks', json('POST', brief(data))),
   get: (id: string) => apiRequest<BuilderTask>(path(id)),
   update: (
     task: BuilderTask,
@@ -70,7 +86,7 @@ export const tasksApi = {
   ) =>
     apiRequest<BuilderTask>(
       path(task.id),
-      json('PATCH', { ...data, expected_revision: task.revision }),
+      json('PATCH', { ...brief(data), expected_revision: task.revision }),
     ),
   assign: (task: BuilderTask, assignee: string, mentor: string) =>
     apiRequest<BuilderTask>(
@@ -135,4 +151,103 @@ export const tasksApi = {
     anchor.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   },
+  // Task <-> delivery project. Every write is checked against the task revision, so a
+  // retried request after a lost response fails with 409 instead of linking twice; a
+  // conflicting "create" is rolled back by the server and leaves no orphan project.
+  linkProject: (task: BuilderTask, projectId: string) =>
+    apiRequest<BuilderTask>(
+      path(task.id) + '/project',
+      json('POST', { expected_revision: task.revision, project_id: projectId }),
+    ),
+  createProjectForTask: (task: BuilderTask, draft: TaskProjectDraft) =>
+    apiRequest<BuilderTask>(
+      path(task.id) + '/project',
+      json('POST', {
+        expected_revision: task.revision,
+        create: {
+          name: draft.name.trim(),
+          // Blank keeps the server default: the task description.
+          description: draft.description.trim() || null,
+          language: draft.language,
+          framework: draft.framework,
+        },
+      }),
+    ),
+  unlinkProject: (task: BuilderTask) =>
+    apiRequest<BuilderTask>(
+      path(task.id) + '/project/unlink',
+      json('POST', { expected_revision: task.revision }),
+    ),
+  /** Tasks delivered in a project the caller owns (404 for anyone else's project). */
+  projectTasks: (projectId: string) =>
+    apiRequest<BuilderTask[]>(`/projects/${encodeURIComponent(projectId)}/tasks`),
+  /**
+   * Coding runs started from this task that the caller owns or reviews, newest first.
+   * Builder accounts only; 503 while the server has no Coding Runtime manifest.
+   */
+  codingRuns: (taskId: string) =>
+    apiRequest<TaskCodingRun[]>(
+      `/coding/runs?task_id=${encodeURIComponent(taskId)}&limit=50`,
+    ),
 };
+
+// Function words that say nothing about which project fits a task.
+const STOPWORDS = new Set(
+  (
+    'a an and are as at be but by do for from has have if in into is it its me my no not of on ' +
+    'or our so than that the their then this to up us via was we were what when where which ' +
+    'who will with without would you your add use using make new build create task project'
+  ).split(' '),
+);
+
+/** Lower-case words of a text (2+ letters, no stopwords), mapped to their first spelling. */
+export function projectWords(text: string | null | undefined): Map<string, string> {
+  const words = new Map<string, string>();
+  for (const word of (text || '').toLowerCase().split(/[^\p{L}\p{N}]+/u)) {
+    if (word.length < 2 || STOPWORDS.has(word) || /^\d+$/.test(word)) continue;
+    // Fold a simple plural so "checks" matches "check"; both sides fold the same way.
+    const plural = word.length > 3 && word.endsWith('s') && !word.endsWith('ss');
+    const key = plural ? word.slice(0, -1) : word;
+    if (!words.has(key)) words.set(key, word);
+  }
+  return words;
+}
+
+export interface ProjectSuggestion {
+  project: Project;
+  /** Shared words; a word in the project name counts twice. 0 means no overlap. */
+  score: number;
+  /** The project's own spelling of each shared word, sorted. */
+  matches: string[];
+}
+
+const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+/**
+ * Deterministic project suggestions for a task: word overlap between the task title and
+ * description and each project's name and description. No AI and no network call; ties
+ * are ordered by name, then id, so the same inputs always give the same order.
+ */
+export function rankProjectsForTask(
+  task: Pick<BuilderTask, 'title' | 'description'>,
+  projects: Project[],
+): ProjectSuggestion[] {
+  const taskWords = projectWords(`${task.title}\n${task.description}`);
+  return projects
+    .map((project) => {
+      const name = projectWords(project.name);
+      const shared = new Map([...projectWords(project.description), ...name]);
+      const keys = [...shared.keys()].filter((key) => taskWords.has(key));
+      return {
+        project,
+        score: keys.reduce((sum, key) => sum + (name.has(key) ? 2 : 1), 0),
+        matches: keys.map((key) => shared.get(key) as string).sort(byText),
+      };
+    })
+    .sort(
+      (a, b) =>
+        b.score - a.score ||
+        byText(a.project.name.toLowerCase(), b.project.name.toLowerCase()) ||
+        byText(a.project.id, b.project.id),
+    );
+}

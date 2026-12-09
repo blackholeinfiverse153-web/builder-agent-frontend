@@ -1,3 +1,87 @@
+# Builder platform review packet - frontend - 9 December 2026
+
+**Overall status: PARTIAL.** The 8–9 December change set on `feat/governed-coding-runtime` (parent `d84381f`) passes the local checks below. Live model calls, real containers, PostgreSQL, hosted CI, human acceptance and BHIV Registry approval are not verified. The commit ID is to be recorded in the workspace `BUILD_STATUS.md` once this change set is committed.
+
+**Entry point and run command.**
+1. Backend, from `upstream-backend`: `python scripts/start_local.py`. It backs up the development SQLite database, then migrates it through `c41d7e2a9b10` to `d5a8e3f1c2b4` before serving. The developer database on this machine has not been migrated yet; only a read-only copy was checked (below). For the full coding demo, use `scripts/start_coding_demo.ps1` as in the 8 December section.
+2. Frontend: `npm ci`, then `npm run dev -- --host 127.0.0.1`, and open http://127.0.0.1:5173/#/tasks.
+3. Checks: `npx tsc -p tsconfig.json --noEmit`, `npm test`, `npm run build`, `npm run test:browser`.
+
+**Core flow files.**
+- `src/pages/TaskDetailPage.tsx`: Delivery project panel, Start coding, self-approval warning and Coding runs panel.
+- `src/pages/CodingPage.tsx` and `src/components/coding/`: the IDE-style Coding Runtime workbench.
+- `src/pages/BuilderStudioPage.tsx` and `src/services/agents.ts`: Builder Studio.
+- `src/context/ThemeContext.tsx` and `tailwind.config.js`: light and dark themes.
+
+**What changed (frontend).**
+- **Task Workspace.**
+  - **Delivery project** panel: link one of your projects, create and link one from the task, switch or unlink. The link is a record: coding runs use the operator-enrolled repository, and nothing is written back to the project yet.
+  - **Start coding** opens `/#/coding?task=<id>`, or is disabled with the list of reasons.
+  - A *Self-approval* warning based on the server's `self_review` flag, in the review panel and under Start coding.
+  - The mentor rule: the form explains it, and the server refuses a mentor who is the creator or the assignee (422).
+  - An optional **SETU PMC / Niyantran task ID** on the brief, the task header, task cards, search and both exports.
+  - A **Coding runs** panel on the task page, an **Awaiting my review** filter, *Status:* / *Plan:* badge labels, and a phone layout for the filters.
+  - The Projects page lists linked tasks on each project.
+- **Coding Runtime** (`/#/coding`).
+  - IDE-style workbench: a runs rail with a folding intake, a selected-run panel that scrolls as one unit under a sticky tab bar, and Activity.
+  - Tabs Plan | Diff | Tests & terminal | Files | Evidence (Files is new) and a wrapping status stepper.
+  - Busy and error messages stay on their own run, with an **Update:** notice for results on a run you left.
+  - An inactive pinned-version notice that disables the refused owner steps.
+  - `?task=<id>` prefill with the project name, the PMC ID and the mentor as default reviewer (when enrolled for the repository), and `?run=<id>` deep links.
+  - Offset-less server times are read as UTC.
+  - The integrity panel shows a gate of pass, fail or not scored, never reward eligibility.
+- **Builder Studio** (`/#/studio`, new): versioned agent definitions with a governed lifecycle, a one-line *not BHIV Agent Builder/Registry approved* banner, and a note field that appears only after choosing Approve, Suspend or Retire.
+- **Builder Workspace.** The message list is the scroll container, the pending proposal sits above its preview at 1024 px and wider, the review strip is one line, and the output panel starts collapsed. Measured before → after in a scratch browser run with fixture doubles: at 1280x720 the visible message list grew from 80 to 322 px and the page from 744 to 720 px tall (no page scroll); at 1366x768 the list grew from 94 to 370 px.
+- **Theme.**
+  - Light and dark themes. The top-bar sun/moon button and **Settings → Appearance** change the same setting, saved in this browser only (`localStorage` key `bhiv-theme`). Until you choose, the app follows the system setting. The theme is applied before first paint.
+  - Light-mode contrast, measured before → after: badge *Not registry approved* 2.66 → 5.93:1, top bar *AI: Gemini* 3.44 → 7.01:1, Projects cyan tag 3.03 → 5.98:1, disabled primary *Submit* 2.32 → 6.15:1, sign-in placeholders 2.45 → 7.24:1. Low-contrast text groups fell from 136 to 16 across the 32 screenshots present in both runs.
+  - CodeMirror switches theme in place and keeps its undo history.
+  - The full table is in `evidence/theme-2026-12-09/README.md`.
+- **Tests.** 8 new unit test files, the new `tests/platform_workflow.mjs`, and extended `tests/coding_workflow.mjs` and `tests/browser_smoke.mjs`.
+- Authentication and the Builder Workspace's API calls are unchanged; those pages changed only in layout and styling.
+
+**Verification** (recorded in `evidence/platform-2026-12-09/verification.json`, described in its README).
+- `npx tsc -p tsconfig.json --noEmit`: exit 0.
+- `npx vitest run`: **199 passed** in 14 files, 0 failed.
+- `npm run build`: passed, with the existing >500 kB CodeMirror chunk warning.
+- `npm run test:browser`: **passed, 56 checks**, `run_at` 2026-12-09T06:30:05.773Z. Real HTTP and a fresh migrated SQLite database. The AI provider is a deterministic offline double, and the coding model and container runner are explicit offline doubles. No live model was called and no generated code was executed.
+- Paired backend, same record: 565 passed, 15 skipped (12 PostgreSQL, 2 Docker, 1 opt-in live model), 0 failed; the CI lint set and the format check passed. A read-only copy of the developer SQLite database migrated `b715c4d20a61` → `c41d7e2a9b10` → `d5a8e3f1c2b4`, with integrity `ok` and every existing table's row count unchanged.
+
+**Evidence files.**
+- Regenerated by that browser run (06:29:31–06:30:05 UTC) in `evidence/`:
+  - `browser-results.json` (the 56 check names and the doubles used);
+  - `coding-desktop.png`, `coding-mobile.png`;
+  - `task-plan-desktop.png`, `task-evidence-desktop.png`, `task-mobile.png`, `task-review-packet.sample.json`, `task-brief.sample.md` (the exports now carry the PMC ID field);
+  - `workspace.png`, `workspace-mobile.png`, `review_packet.sample.json`, and the new `workspace-1280x720.png` and `workspace-1366x768.png`;
+  - new: `platform-task-project.png`, `platform-studio-active.png`, `platform-studio-1366x768.png`, `platform-coding-agent-suspended.png` and `theme-light.png`.
+- `evidence/platform-2026-12-09/`: the verification record and a README describing each file above.
+- `evidence/theme-2026-12-09/`: 16 curated light and dark screenshots with contrast measurements, captured at 06:20 UTC by a scratch harness. Its README lists the pages that changed after that capture.
+
+**Limitations and residual items.**
+- Coding page: right after selecting a run, the run header and Next step come first, so little tab content shows at laptop heights until a tab is chosen. `docs/CODING_WORKFLOW.md` has the measurements.
+- Not built: the resizable rail, a terminal dock, a split diff, attempt comparison and line comments. The server stores `task_context` on linked runs, but the page does not display it.
+- The delivery project is a record only: no project-to-repository enrolment, and no write-back of accepted changes.
+- The coding prefill does not repeat the self-approval warning. The browser suite checks only that a distinct mentor's approval shows no warning; the warning itself and the mentor refusal are covered by backend and unit tests.
+- The Workspace chips and the remaining `text-surface-500` text were changed after the 06:20 contrast capture and have not been re-measured. Badges, top-bar status pills and brand subtitles stay at 12 px.
+
+**Not verified.**
+- Live model calls.
+- Real container execution in this run (the last real-container evidence is from 8 December, in the paired backend).
+- PostgreSQL (12 tests skipped; two new race tests written, not run) and hosted CI on GitHub.
+- Human UI acceptance, PARIKSHAK validation, BHIV Agent Builder/Registry approval and SETU PMC closure.
+- Live UniGuru, TANTRA, Niyantran, SETU and BIQOS integrations.
+- Security findings about the UniGuru and TANTRA repositories are documented in the paired backend for their owners. They have not been sent; the user must send them.
+
+**Next steps.**
+- The user, or a reviewer the user names: walk the flow in a browser and record a human decision. That means task → project → Start coding → plan approval → run → distinct review, and Builder Studio approve, activate and suspend.
+- Start the backend through its launcher, so the developer database is backed up and migrated.
+- Owners: real Docker and PostgreSQL runs, hosted CI, a live model check, and the UniGuru, TANTRA, SETU and Niyantran contracts.
+- Deferred build items: project-to-repository enrolment and proposing accepted runs back to the project, the remaining IDE items, and dataset releases with recorded gate decisions.
+
+**AI attribution (9 December 2026).** The changes made after commit `d84381f` (8–9 December) were produced by Claude Code agents under the user's direction. Human review is pending. The earlier sections below are unchanged history; the paired backend's `docs/CODING_ACCEPTANCE.md` records Codex as the implementation tool for the 5 December work.
+
+---
+
 # Coding Agent review packet - frontend - 8 December 2026
 
 **Entry point and run command.**

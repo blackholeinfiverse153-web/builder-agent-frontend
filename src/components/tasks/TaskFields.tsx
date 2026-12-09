@@ -1,4 +1,11 @@
-import type { Registry, TaskInput } from '../../types/tasks';
+import { useId } from 'react';
+import {
+  EXTERNAL_REF_HTML_PATTERN,
+  EXTERNAL_REF_MAX,
+  externalRefProblem,
+  type Registry,
+  type TaskInput,
+} from '../../types/tasks';
 
 export const inputClass =
   'w-full rounded-lg border border-surface-700 bg-surface-950 px-3 py-2.5 text-base text-white focus:outline-none focus:ring-2 focus:ring-brand-400 disabled:opacity-60';
@@ -15,6 +22,8 @@ export function TaskFields({
   registry: Registry;
   disabled?: boolean;
 }) {
+  const referenceId = useId();
+  const referenceProblem = externalRefProblem(value.external_ref);
   return (
     <fieldset disabled={disabled} className="space-y-5 min-w-0">
       <label className={labelClass}>
@@ -59,6 +68,34 @@ export function TaskFields({
             onChange={(e) => onChange({ ...value, due_date: e.target.value || null })}
           />
         </label>
+      </div>
+      <div className="space-y-2">
+        <label className={labelClass}>
+          SETU PMC / Niyantran task ID (optional)
+          <input
+            className={inputClass + ' font-mono'}
+            maxLength={EXTERNAL_REF_MAX}
+            pattern={EXTERNAL_REF_HTML_PATTERN}
+            title="Start with a letter or digit, then use only letters, digits and . _ : / # -"
+            autoComplete="off"
+            spellCheck={false}
+            placeholder="e.g. PMC-2026-042"
+            aria-describedby={`${referenceId}-hint${referenceProblem ? ` ${referenceId}-problem` : ''}`}
+            aria-invalid={referenceProblem ? true : undefined}
+            value={value.external_ref ?? ''}
+            onChange={(e) => onChange({ ...value, external_ref: e.target.value })}
+          />
+        </label>
+        <p id={`${referenceId}-hint`} className="text-sm text-surface-400">
+          The task this brief implements in SETU PMC / Niyantran. Builder only records this ID;
+          it never creates, updates or closes PMC tasks. Editing it later, like any brief
+          change, needs a fresh plan review.
+        </p>
+        {referenceProblem && (
+          <p id={`${referenceId}-problem`} className="text-sm text-rose-300">
+            {referenceProblem}
+          </p>
+        )}
       </div>
       <fieldset className="space-y-3">
         <legend className="text-sm font-medium text-surface-300 mb-2">

@@ -34,6 +34,11 @@ export async function runCodingWorkflow({page, click, waitText, textVisible, unt
     await page.waitForSelector('[aria-label="Selected coding run"]');
   };
   const intake = async (reference, goal) => {
+    // Once runs are listed the New run form starts folded; open it.
+    await page.evaluate(() => {
+      const form = document.querySelector('aside[aria-label="Coding runs"] details');
+      if (form && !form.open) form.querySelector('summary').click();
+    });
     await field('Manual test reference', reference);
     await field('Approved repository', 'arithmetic');
     await field('Server model profile', 'gemini');
@@ -46,10 +51,16 @@ export async function runCodingWorkflow({page, click, waitText, textVisible, unt
     // Earlier runs may already show "Repository inspected"; wait for this run itself.
     await until(() => page.evaluate(ref => document.querySelector('[aria-label="Selected coding run"] h2')?.textContent === ref && !document.querySelector('p[role="status"]'), reference), 'inspected run ' + reference);
     await waitText('Repository inspected');
+    assert.equal(await selectedTab(), 'coding-tab-plan');
   };
+  // The workbench selects the tab holding the newest evidence when a run's status changes.
+  const selectedTab = () => page.evaluate(() => document.querySelector('[aria-label="Selected coding run"] [role="tab"][aria-selected="true"]')?.id);
+  const currentStep = () => page.evaluate(() => document.querySelector('[aria-label="Run progress"] [aria-current="step"]')?.textContent);
   const planAndRun = async () => {
     await click('Generate implementation plan');
     await waitText('Plan approval required');
+    assert.equal(await selectedTab(), 'coding-tab-plan');
+    assert.match(await currentStep(), /^Approved/);
     assert.equal(await textVisible('No compiler or test execution has been recorded.'), true);
     assert.equal(await textVisible('Run approved changes and tests'), false);
     assert.equal(await page.evaluate(() => window.codingTextExecuted), undefined);
@@ -64,7 +75,11 @@ export async function runCodingWorkflow({page, click, waitText, textVisible, unt
   await planAndRun();
   await waitText('Tests passed · review required');
   assert.equal(await textVisible('Accept local result'), false);
+  assert.equal(await selectedTab(), 'coding-tab-tests');
   assert.equal(await textVisible('typescript.test: passed'), true);
+  assert.match(await currentStep(), /^Review/);
+  // Full-viewport workbench: panes scroll internally, the document does not.
+  assert.ok(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1), 'Coding workbench overflows the desktop viewport');
   results.push('coding intake, Git inspection, plan digest approval, isolated file writes and explicit runner-double results');
   results.push('coding plan and source diff remain inert; no execution action before approval; no owner self-review');
   const runs = await (await fetch(apiBase + '/coding/runs', {headers: {Authorization: `Bearer ${ownerToken}`}})).json();
@@ -72,11 +87,51 @@ export async function runCodingWorkflow({page, click, waitText, textVisible, unt
   const denied = await fetch(apiBase + `/coding/runs/${success.id}/review`, {method: 'POST', headers: {'Content-Type': 'application/json', Authorization: `Bearer ${ownerToken}`}, body: JSON.stringify({expected_revision: success.revision, decision: 'accept', comment: 'Synthetic owner self-review denial fixture'})});
   assert.equal(denied.status, 403);
   await page.screenshot({path: path.join(evidenceDir, 'coding-desktop.png'), fullPage: true});
+  // Laptop sizes: no sideways or page scrolling; the run panel is the single scroll container with a
+  // sticky tab bar, and a chosen tab shows at least 300px of its content (or all of it).
+  for (const [width, height] of [[1280, 720], [1024, 768]]) {
+    await page.setViewport({width, height});
+    await new Promise(resolve => setTimeout(resolve, 300));
+    for (const tab of ['plan', 'tests']) {
+      await page.evaluate(id => document.getElementById(`coding-tab-${id}`).click(), tab);
+      await new Promise(resolve => setTimeout(resolve, 250));
+      const layout = await page.evaluate(() => {
+        const box = document.querySelector('[aria-label="Selected coding run"]').getBoundingClientRect();
+        const bar = document.querySelector('[data-testid="coding-tab-bar"]').getBoundingClientRect();
+        const panel = document.getElementById('coding-tab-panel');
+        const body = panel.getBoundingClientRect();
+        return {
+          docWidth: document.documentElement.scrollWidth, docHeight: document.documentElement.scrollHeight,
+          visible: Math.min(box.bottom, body.bottom, innerHeight) - Math.max(bar.bottom, body.top, box.top),
+          underBar: bar.bottom - body.top, content: panel.scrollHeight, nested: getComputedStyle(panel).overflowY !== 'visible',
+        };
+      });
+      const where = `Coding ${width}x${height} ${tab} tab`;
+      assert.ok(layout.docWidth <= width + 1, `${where}: the page scrolls sideways (${layout.docWidth}px)`);
+      assert.ok(layout.docHeight <= height + 1, `${where}: the page scrolls (${layout.docHeight}px)`);
+      assert.equal(layout.nested, false, `${where}: the tab body must not be a nested scroller`);
+      assert.ok(layout.underBar <= 1, `${where}: content starts under the sticky tab bar`);
+      assert.ok(layout.visible >= 300 || layout.visible >= layout.content - 2, `${where}: only ${Math.round(layout.visible)}px of tab content visible`);
+    }
+  }
+  await page.setViewport({width: 1440, height: 1050});
+  await click('Files');
+  await page.waitForSelector('[aria-label="Run file scope"]');
+  const scope = await page.evaluate(() => [...document.querySelectorAll('[aria-label="Run file scope"] li[data-path]')].map(li => [li.dataset.path, li.dataset.changed === 'true']));
+  assert.deepEqual(scope.filter(([, changed]) => changed).map(([name]) => name).sort(), ['calculator.js', 'calculator.py', 'calculator.ts']);
+  assert.ok(scope.some(([name, changed]) => name === 'tests/test_calculator.py' && !changed), 'Files tab lists the read-only test files');
+  // Deep link (used by the task page's coding runs): /coding?run=<id> selects that run after load.
+  await page.goto(`${uiBase}/?deep-link=1#/coding?run=${encodeURIComponent(success.id)}`);
+  await until(() => page.evaluate(ref => document.querySelector('[aria-label="Selected coding run"] h2')?.textContent === ref, 'browser:coding-success'), 'deep link selects the run');
+  results.push('coding at 1280x720 and 1024x768: no sideways or page scroll, sticky tab bar, at least 300px of tab content; Files tab scope tree; /coding?run=<id> deep link');
   await page.setViewport({width: 390, height: 844});
   await new Promise(resolve => setTimeout(resolve, 400));
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Coding mobile overflow');
   await page.screenshot({path: path.join(evidenceDir, 'coding-mobile.png'), fullPage: true});
-  results.push('coding desktop and 390px mobile layout; no horizontal overflow');
+  await click('Evidence');
+  await waitText('Proposed TANTRA mapping - not sent');
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Coding evidence tab mobile overflow');
+  results.push('coding desktop workbench fills the viewport; 390px mobile layout has no horizontal overflow');
   await page.setViewport({width: 1440, height: 1050});
 
   await login('reviewer');
@@ -110,6 +165,15 @@ export async function runCodingWorkflow({page, click, waitText, textVisible, unt
   await intake('browser:coding-outage', 'Handle the provider outage fixture without modifying source.');
   await click('Generate implementation plan');
   await waitText('Offline browser fixture: provider unavailable');
+  // A run's error stays with that run: another run never shows it.
+  const selected = ref => until(() => page.evaluate(name => document.querySelector('[aria-label="Selected coding run"] h2')?.textContent === name && !document.body.innerText.includes('Reloading run…'), ref), 'selected ' + ref);
+  await selectRun('browser:coding-success');
+  await selected('browser:coding-success');
+  assert.equal(await page.evaluate(() => [...document.querySelectorAll('[aria-label="Selected coding run"] [role="alert"]')].some(el => el.textContent.includes('provider unavailable'))), false, 'another run shows the outage error');
+  await selectRun('browser:coding-outage');
+  await selected('browser:coding-outage');
+  await waitText('Offline browser fixture: provider unavailable');
+  results.push('a run action error stays on its own run after selecting another run');
   await click('Cancel and revoke run');
   await waitText('Cancelled');
   results.push('provider outage and cancellation surface confirmed state without claiming execution');

@@ -52,8 +52,8 @@ export function getAiProviderStatus(
       badgeLabel: 'Unavailable',
       badgeVariant: 'error',
       gateLabel: 'Backend Unavailable',
-      gateTextClass: 'text-rose-400 font-medium',
-      navTextClass: 'text-rose-400 font-semibold',
+      gateTextClass: 'text-rose-300 font-medium',
+      navTextClass: 'text-rose-300 font-semibold',
       description: 'Unable to reach backend /health endpoint to verify AI provider configuration.',
     };
   }
@@ -65,8 +65,8 @@ export function getAiProviderStatus(
       badgeLabel: 'none (clean)',
       badgeVariant: 'warning',
       gateLabel: 'Disabled (AI_PROVIDER=none)',
-      gateTextClass: 'text-amber-400 font-medium',
-      navTextClass: 'text-amber-400 font-semibold',
+      gateTextClass: 'text-amber-300 font-medium',
+      navTextClass: 'text-amber-300 font-semibold',
       description:
         'AI generation is disabled (AI_PROVIDER=none). Configure a provider key in backend .env to enable proposals.',
     };
@@ -81,8 +81,8 @@ export function getAiProviderStatus(
         health.provider_configured === false
           ? 'Gemini key missing'
           : 'Gemini Configured (Approval Gated)',
-      gateTextClass: 'text-emerald-400 font-medium',
-      navTextClass: 'text-emerald-400 font-semibold',
+      gateTextClass: 'text-emerald-300 font-medium',
+      navTextClass: 'text-emerald-300 font-semibold',
       description:
         health.provider_configured === false
           ? 'Gemini is selected but its backend key is missing.'
@@ -95,8 +95,8 @@ export function getAiProviderStatus(
     badgeLabel: health.ai_provider,
     badgeVariant: 'cyan',
     gateLabel: `${health.ai_provider} Active`,
-    gateTextClass: 'text-cyan-400 font-medium',
-    navTextClass: 'text-cyan-400 font-semibold',
+    gateTextClass: 'text-cyan-300 font-medium',
+    navTextClass: 'text-cyan-300 font-semibold',
     description: `Configured AI provider '${health.ai_provider}' is active with explicit approval gating.`,
   };
 }
@@ -126,7 +126,7 @@ export function getApprovalPolicyStatus(
       policyLabel: 'Backend Unavailable',
       settingsValue: 'Unavailable',
       navLabel: 'Approval: Offline',
-      textClass: 'text-rose-400',
+      textClass: 'text-rose-300',
     };
   }
 
@@ -138,7 +138,7 @@ export function getApprovalPolicyStatus(
       policyLabel: 'Strict Enforced',
       settingsValue: 'Enforced (True)',
       navLabel: 'Approval: Strict',
-      textClass: 'text-emerald-400',
+      textClass: 'text-emerald-300',
     };
   }
 
@@ -149,7 +149,7 @@ export function getApprovalPolicyStatus(
     policyLabel: 'Manual Review Required',
     settingsValue: 'Disabled (False)',
     navLabel: 'Approval: Config Off',
-    textClass: 'text-amber-400',
+    textClass: 'text-amber-300',
   };
 }
 

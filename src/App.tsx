@@ -1,6 +1,7 @@
 import { HashRouter, Routes, Route, Navigate, Outlet } from 'react-router-dom';
 import { lazy, Suspense } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { ThemeProvider } from './context/ThemeContext';
 import { ProtectedRoute } from './components/common/ProtectedRoute';
 import { AppShell } from './components/layout/AppShell';
 
@@ -36,6 +37,9 @@ const SettingsPage = lazy(() =>
   import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })),
 );
 const CodingPage = lazy(() => import('./pages/CodingPage').then((m) => ({ default: m.CodingPage })));
+const BuilderStudioPage = lazy(() =>
+  import('./pages/BuilderStudioPage').then((m) => ({ default: m.BuilderStudioPage })),
+);
 const TasksPage = lazy(() => import('./pages/TasksPage').then((m) => ({ default: m.TasksPage })));
 const NewTaskPage = lazy(() =>
   import('./pages/TasksPage').then((m) => ({ default: m.NewTaskPage })),
@@ -51,6 +55,7 @@ function BuilderArea() {
 
 export default function App() {
   return (
+    <ThemeProvider>
     <HashRouter>
       <AuthProvider>
         <Suspense
@@ -83,6 +88,7 @@ export default function App() {
                 <Route path="/testing" element={<TestingPage />} />
                 <Route path="/history" element={<HistoryPage />} />
                 <Route path="/coding" element={<CodingPage />} />
+                <Route path="/studio" element={<BuilderStudioPage />} />
               </Route>
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
@@ -91,5 +97,6 @@ export default function App() {
         </Suspense>
       </AuthProvider>
     </HashRouter>
+    </ThemeProvider>
   );
 }

@@ -1,6 +1,6 @@
 # Foundation UI and user journeys
 
-This increment covers Riddhi's frontend/workflow scope and integrates with Hemanth's backend in the paired repository. The retained React/TypeScript/Vite application adds `/tasks`, `/tasks/new` and `/tasks/:id`. Existing project/source-workspace routes remain available to builders. Candidates are routed to their assigned tasks and denied source APIs by the backend.
+This increment covers Riddhi's frontend/workflow scope and integrates with Hemanth's backend in the paired repository. The retained React/TypeScript/Vite application adds `/tasks`, `/tasks/new` and `/tasks/:id`. Existing project/source-workspace routes remain available to builders. Candidates are routed to their assigned tasks and denied source APIs by the backend. Updated 9 December 2026 for the delivery project link, **Start coding**, the mentor rule, the PMC task ID and the coding runs list.
 
 ## Setup
 
@@ -15,18 +15,48 @@ Open `http://127.0.0.1:5173/#/tasks`. Use an approved account, or development-on
 
 ## Builder journey
 
-1. Create a task: title, non-sensitive scope/context, owner, optional due date and at least one maintained registry module. The registry is fetched from the API; unknown external ownership and implementation are visibly marked.
+1. Create a task: title, non-sensitive scope/context, owner, optional due date, an optional **SETU PMC / Niyantran task ID** and at least one maintained registry module. The registry is fetched from the API; unknown external ownership and implementation are visibly marked.
+   - The PMC ID has at most 80 characters, starts with a letter or digit, and may contain letters, digits and `. _ : / # -` (for example `PMC-2026-042`). Blank means none.
+   - Builder only records the ID; it never creates, updates or closes PMC tasks. Changing it later is a brief change, so an approved plan goes back to review.
+   - The ID shows in the task header (or *not recorded*), on task cards, in **Search loaded tasks**, and in both exports (its own section in the Markdown brief).
 2. Open the saved task. Request guidance with an explicitly configured provider, or write a manual plan. All seven required sections are editable. There is no fabricated fallback AI output.
-3. Save and review. A reviewer supplies a comment and explicitly approves or requests changes. Unsaved edits disable review/generation/record changes. Scope/assignment/plan edits invalidate approval; generated advice remains inert text.
+3. Save and review. The task creator or the assigned mentor supplies a comment and explicitly approves or requests changes. Unsaved edits disable review/generation/record changes. Scope/assignment/plan edits invalidate approval; generated advice remains inert text.
+   - The server records `self_review` when the reviewer is the task creator or the account that saved the current plan (by a manual edit, or by requesting the guidance that produced it). For such an approval the page shows a *Self-approval: …* warning under **Human review** and, while the plan is approved, under **Start coding**. Any approval by the creator is flagged, including reviews recorded before the flag existed.
+   - The warning is a label, not a block: **Start coding** stays available.
 4. Share with an existing approved assignee and builder mentor. Both email fields describe the complete desired assignment; a blank removes it. Assignment grants access to this task's full evidence history, not a global role.
+   - The mentor must be a different account from the task creator and from the assignee. The server refuses other choices with 422: *Choose a mentor who is neither the task creator nor the assignee, so the plan review stays independent*.
 5. Use Evidence & mentoring for test cases, defects, submissions, mentor comments, learning logs and AI experiments. Each field maps to the backend contract. No learning activity is prefilled as completed. Gurukul links/integration are excluded by user direction.
 6. Reopen, export a readable Markdown brief or JSON review packet, inspect input/output/edit history, and archive or restore the task.
 
 Brief and plan drafts may be edited together. Save either form first; the other draft remains visible and uses the confirmed new task revision for its later save. Review, generation, assignment, archive and evidence writes still wait for saved task/plan state. A plan save adopts a server status transition unless the user has deliberately edited the status too. Archived brief/status edits are denied by the API; restore first, then edit.
 
+**Tasks list.** Each card and the task header label their two badges: *Status: …* (the task status) and *Plan: …* (the plan review status). **Active**, **Archived** and, for builders, **Awaiting my review** filter the list. On phones the filter buttons get their own rows and the three guide cards are hidden.
+
+## Delivery project, Start coding and coding runs (9 December 2026)
+
+The **Delivery project** panel on the task page records which Builder project the task is delivered in.
+
+- The task's creator or its assigned builder can **Link selected project** (one of their own projects; suggestions share words with the task title and description, and no AI is used), **Create and link project** (prefilled from the task, with a starter README), **Switch to selected project**, or **Unlink project** (the project and its files are unchanged).
+- Linking works at any review status, but not while the task is archived or has unsaved edits. Each change advances the task revision and is recorded in its history.
+- The link is a record. Coding runs start from the approved plan and work on the operator-enrolled repository chosen at intake, not on the project's files. Accepted changes are not written back into the project yet.
+- **Open in Builder Workspace** appears only for the project's owner. Other task members see the project name recorded when it was linked, or a short project ID.
+- The **Projects** page lists up to three linked tasks on each project card, with their plan review status.
+
+**Start coding** opens `/#/coding?task=<id>`. When it is unavailable, the button is disabled and lists each reason:
+
+- *Approve the plan first (review status: …).*
+- *Link or create a delivery project first.*
+- *Restore the archived task first.*
+- *Coding runs are started by builder accounts.* or *Only the task owner or the assigned builder can start coding.*
+- *Save or reload your unsaved edits first.*
+
+The Coding page and the server check the same rules again. Starting a linked run advances the task revision, so a task page left open elsewhere gets the usual conflict on its next save. See `docs/CODING_WORKFLOW.md`.
+
+**Coding runs** (builder accounts) lists the runs started from this task that you own or review. Each row shows the run status (a link to `/#/coding?run=<id>`), the attempt number, the review decision (*accepted*, *rejected*, *revision requested* or *not yet reviewed*), the task revision whose plan it implements, the last update in your local time and a short run ID. **Refresh runs** reloads the list. If the server has no Coding Runtime configured, the panel says so instead of showing an error.
+
 ## Candidate and mentor journeys
 
-Candidates see assigned tasks with read-only plans. They can enter and edit their own supervised records; their UI has no generation, scope-editing, source or approval controls. Server enforcement remains authoritative. A mentor can comment and review submissions/plans on assigned tasks; only creator or assigned builder can edit scope. A submission edit clears its saved review and preserves earlier versions in history.
+Candidates see assigned tasks with read-only plans. They can enter and edit their own supervised records; their UI has no generation, scope-editing, source or approval controls. Candidates see no link controls or **Coding runs** panel, and **Start coding** is disabled for them. Server enforcement remains authoritative. A mentor can comment and review submissions/plans on assigned tasks; only creator or assigned builder can edit scope. **Awaiting my review** lists the saved plans where you are the assigned mentor and the plan is pending review. A submission edit clears its saved review and preserves earlier versions in history.
 
 Onboarding is prepared in the backend's `docs/ONBOARDING_PREPARATION.md`. Identity/baseline/access decisions are human gates, not a UI button. Namita access is proposed for 8 December or later after approval; no personal account or completed assessment is claimed.
 
@@ -44,6 +74,7 @@ Onboarding is prepared in the backend's `docs/ONBOARDING_PREPARATION.md`. Identi
 | Archived task | Read/export remains available; restore is required for changes. |
 | Expired service request | Reload asks the backend to recover its persisted lease; late provider output cannot overwrite a human edit. |
 | Route change during async work | Detail state is keyed to task ID and guarded against late updates; task-list filters use request sequencing. |
+| Coding Runtime not configured on the server | The **Coding runs** panel says no runs are listed for that reason; other task work is unaffected. |
 
 Review means a recorded human action on a saved plan/submission. It is not independent acceptance, code execution, deployment or identity approval. Recorded manual test outcomes are user assertions with evidence references; they are not an automatically executed test suite.
 
@@ -55,6 +86,6 @@ npm run build
 npm run test:browser
 ```
 
-The browser script launches the built UI and a disposable real FastAPI/SQLite instance. Provider outputs are explicitly offline doubles. It verifies the legacy source workflow plus task creation, guidance, editing/review, conflict/error states, records, scoped candidate access, exports, archive/restore and narrow layout. `BHIV_BACKEND_DIR` overrides the backend checkout location. Set `BROWSER_EXECUTABLE` if no installed Chromium is detected. `BROWSER_NO_SANDBOX=1` was required only for the restricted local check environment and is not a deployment setting.
+The browser script launches the built UI and a disposable real FastAPI/SQLite instance. Provider outputs are explicitly offline doubles. It verifies the legacy source workflow plus task creation, guidance, editing/review, conflict/error states, records, scoped candidate access, exports, archive/restore and narrow layout. Since 9 December it also runs `tests/platform_workflow.mjs`: a plan approved by a distinct mentor fixture account, a delivery project created from the task, **Start coding** into a linked run (the coding model and container runner are explicit doubles), Builder Studio with its kill switch, and the theme toggle. This browser suite checks only that a distinct mentor's approval shows no self-approval warning; the warning itself and the mentor refusal are covered by backend and unit tests. Actual results are in `review_packets/REVIEW_PACKET.md`. `BHIV_BACKEND_DIR` overrides the backend checkout location. Set `BROWSER_EXECUTABLE` if no installed Chromium is detected. `BROWSER_NO_SANDBOX=1` was required only for the restricted local check environment and is not a deployment setting.
 
 The paired backend documents architecture, API/schema, current research, setup, health/migration/recovery and approved-host preparation. Serve `dist/` only after a successful production build. Configure its HTTPS API URL before building for a future host. Branch protection, hosted CI and human acceptance require external verification.

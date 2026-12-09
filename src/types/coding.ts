@@ -1,3 +1,21 @@
+/** Every run status the backend writes (app/coding/service.py). */
+export const CODING_RUN_STATUSES = [
+  'inspected',
+  'planning',
+  'awaiting_approval',
+  'approved',
+  'running',
+  'completed_pending_review',
+  'test_failed',
+  'timed_out',
+  'blocked',
+  'cancelled',
+  'revision_requested',
+  'rejected',
+  'accepted_local_review',
+] as const;
+export type CodingRunStatus = (typeof CODING_RUN_STATUSES)[number];
+
 export interface CodingCommand {
   id: string;
   language: string;
@@ -17,13 +35,49 @@ export interface CodingRepository {
   owner_operations?: string[];
   commands: CodingCommand[];
 }
+export interface CodingModelProfile {
+  id: string;
+  provider: string;
+  model: string;
+  version: string;
+  configured: boolean;
+  /** Only reported for the UniGuru provider; false until owner evidence exists. */
+  native_inference_verified?: boolean | null;
+}
+/** An ACTIVE Builder Studio agent version (local stand-in, not Registry approved). */
+export interface CodingAgentVersion {
+  agent_id: string;
+  slug: string;
+  name: string;
+  role: string;
+  version_id: string;
+  version_no: number;
+  model_profile_ids: string[];
+  repository_ids: string[];
+  operations: string[];
+  instruction_sha256?: string;
+  registry_status?: string;
+}
+export interface CodingAgentIdentity {
+  id: string;
+  version: string;
+  supervisor: string;
+  registry_status: string;
+  instruction_version?: string;
+  /** Present when the run pinned a Builder Studio agent version. */
+  version_id?: string;
+  instruction_sha256?: string;
+  builder_studio?: boolean;
+}
 export interface CodingCapabilities {
   contract_version: string;
   mode: 'manual_test';
   enabled: boolean;
   repositories: CodingRepository[];
-  models: { id: string; provider: string; model: string; version: string; configured: boolean }[];
-  agent?: { id: string; version: string; supervisor: string; registry_status: string };
+  models: CodingModelProfile[];
+  agent?: CodingAgentIdentity;
+  /** Absent on servers without Builder Studio; may be empty. */
+  agents?: CodingAgentVersion[];
   toolchains: { language: string; status: string; authority_ref: string | null }[];
   integration_status: { component: string; status: string; live_verified: boolean }[];
   blockers: { code: string; message: string }[];
@@ -44,6 +98,11 @@ export interface CodingAssignment {
   execution_budget_seconds: number;
   model_attempt_budget: number;
   parent_run_id?: string;
+  /** Sent only when the run starts from an approved, project-linked task. */
+  task_id?: string;
+  project_id?: string;
+  /** Sent only when a Builder Studio agent version is chosen. */
+  agent_version_id?: string;
 }
 export interface CodingResult {
   id: string;
@@ -84,26 +143,65 @@ export interface CodingPlanningAttempt {
   tokens_used?: number;
   resolved_model?: string;
 }
+/** One integrity flag; older/newer servers may send a bare code or an object. */
+export type CodingIntegrityFlag =
+  | string
+  | { flag?: string; code?: string; id?: string; path?: string; paths?: string[]; detail?: string; message?: string };
+/**
+ * Test-integrity assessment (coding-integrity/0.1): static heuristics over the
+ * proposed files. Absent on older servers and null before a plan exists.
+ */
+export interface CodingIntegrity {
+  schema_version?: string;
+  method?: string;
+  flags?: CodingIntegrityFlag[];
+  /** Affected paths per flag code. */
+  paths?: Record<string, string[]>;
+  protected_paths_checked?: boolean;
+  /**
+   * Integrity-only verdict: any flag fails it, a clean proposal checked against the
+   * run's pinned protected paths passes, null means not scored. Never a reward decision.
+   */
+  integrity_gate?: 'pass' | 'fail' | null;
+  /**
+   * Legacy, older servers only: an execution-blind value that current servers no
+   * longer send. Tolerated when reading, never shown as reward eligibility (that is
+   * decided only in the evaluation dataset and needs actual container execution).
+   */
+  reward_eligible?: boolean;
+}
+/** Proposed execution_event mapping; exported for review only and never sent. */
+export interface CodingExecutionEvent {
+  schema_version?: string;
+  canonical_schema?: string;
+  delivery?: string;
+  status?: string;
+  [key: string]: unknown;
+}
+export interface CodingRunEvent { revision: number; event: string; at: string; status: string }
 export interface CodingRunSummary {
   id: string;
   revision: number;
   owner_id: string;
   reviewer_id: string;
-  status: string;
+  status: CodingRunStatus;
+  /** ISO time. Some servers omit the offset for UTC values; read with parseServerTime. */
   created_at: string;
   updated_at: string;
   task_ref: string;
   repository_id: string;
   goal: string;
   failure?: CodingFailure;
+  task_id?: string | null;
+  project_id?: string | null;
 }
-export interface CodingRun extends Omit<CodingRunSummary, 'task_ref' | 'repository_id' | 'goal' | 'failure'> {
+export interface CodingRun extends Omit<CodingRunSummary, 'task_ref' | 'repository_id' | 'goal' | 'failure' | 'task_id' | 'project_id'> {
   details: {
     assignment: CodingAssignment;
     attempt_number: number;
     policy_sha256: string;
-    agent: NonNullable<CodingCapabilities['agent']>;
-    model: CodingCapabilities['models'][number];
+    agent: CodingAgentIdentity;
+    model: CodingModelProfile;
     resolved_model?: string | null;
     model_attempts: number;
     tokens_used: number | null;
@@ -119,7 +217,9 @@ export interface CodingRun extends Omit<CodingRunSummary, 'task_ref' | 'reposito
     execution?: { started_at: string; finished_at?: string; commands: CodingResult[]; source_modified: boolean; toolchain_versions: Record<string, string> };
     review?: { decision: string; comment: string; actor_id: string; at: string };
     failure?: CodingFailure;
-    events: { revision: number; event: string; at: string; status: string }[];
+    cancellation?: { actor_id: string; at: string };
+    integrity?: CodingIntegrity | null;
+    events: CodingRunEvent[];
     independent_validation: { authority: string; status: string };
     canonical_evidence: { authority: string; status: string };
     pmc_closure: string;

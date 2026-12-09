@@ -1,5 +1,6 @@
 import React from 'react';
-import { Menu, Activity, ShieldAlert, Cpu, LogOut, User as UserIcon } from 'lucide-react';
+import { Menu, Activity, ShieldAlert, Cpu, LogOut, User as UserIcon, Sun, Moon } from 'lucide-react';
+import { useTheme } from '../../context/ThemeContext';
 import { HealthData } from '../../types';
 import { StatusIndicator } from '../common/StatusIndicator';
 import { useAuth } from '../../context/AuthContext';
@@ -21,12 +22,14 @@ export const TopNav: React.FC<TopNavProps> = ({
   onOpenMobileSidebar,
 }) => {
   const { user, logout } = useAuth();
+  const { theme, toggleTheme } = useTheme();
   const isConnected = !healthLoading && !healthError && health !== null;
   const aiStatus = getAiProviderStatus(health, healthLoading, healthError);
   const approvalStatus = getApprovalPolicyStatus(health, healthLoading, healthError);
 
   return (
-    <header className="h-14 border-b border-surface-800 bg-surface-950/80 backdrop-blur-md px-4 lg:px-6 flex items-center justify-between sticky top-0 z-30">
+    // Opaque so scrolled content never shows through the sticky bar (most visible in light mode).
+    <header className="h-14 border-b border-surface-800 bg-surface-950 px-4 lg:px-6 flex items-center justify-between sticky top-0 z-30">
       {/* Left section: mobile hamburger & page title */}
       <div className="flex items-center gap-3 min-w-0">
         <button
@@ -72,14 +75,24 @@ export const TopNav: React.FC<TopNavProps> = ({
           <span>{approvalStatus.navLabel}</span>
         </div>
 
+        <button
+          type="button"
+          onClick={toggleTheme}
+          className="p-1.5 rounded-lg border border-surface-800 bg-surface-900 text-surface-300 hover:text-white hover:bg-surface-800 transition-colors"
+          title={theme === 'light' ? 'Switch to dark theme' : 'Switch to light theme'}
+          aria-label={theme === 'light' ? 'Switch to dark theme' : 'Switch to light theme'}
+        >
+          {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+        </button>
+
         {/* Authenticated User Menu & Logout */}
         {user ? (
           <div className="flex items-center gap-2.5 pl-2 border-l border-surface-800">
             <div className="flex items-center gap-2 text-xs font-mono text-surface-300">
-              <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-brand-700 to-indigo-500 border border-brand-400/40 flex items-center justify-center text-xs font-bold text-white shadow-inner shrink-0">
+              <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-brand-700 to-indigo-500 border border-brand-400/40 flex items-center justify-center text-xs font-bold text-on-accent shadow-inner shrink-0">
                 {user.email.slice(0, 2).toUpperCase()}
               </div>
-              <span className="hidden xl:inline truncate max-w-[140px] text-[11px] text-surface-400">
+              <span className="hidden xl:inline truncate max-w-[180px] text-sm text-surface-400" title={user.email}>
                 {user.email}
               </span>
             </div>

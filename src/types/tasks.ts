@@ -21,7 +21,35 @@ export interface TaskInput {
   owner: string;
   module_ids: string[];
   due_date: string | null;
+  /**
+   * Optional SETU PMC / Niyantran task ID: a reference to that record, never a parallel
+   * tracker. Absent from older API responses; omitted in a PATCH it keeps the saved value.
+   */
+  external_ref?: string | null;
 }
+
+/** Backend rule for external_ref (app/schemas/task.py), checked again by the server. */
+export const EXTERNAL_REF_MAX = 80;
+export const EXTERNAL_REF_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:/#-]*$/;
+/**
+ * The same rule as an HTML `pattern` (valid in the browsers' `v`-flag regex mode). Like the
+ * server, it ignores surrounding whitespace, and whitespace alone means "no reference".
+ */
+export const EXTERNAL_REF_HTML_PATTERN = String.raw`\s*(?:[A-Za-z0-9][A-Za-z0-9._:\/#\-]*\s*)?`;
+
+/** Why a typed reference would be refused, or null when it is blank or valid. */
+export function externalRefProblem(value: string | null | undefined): string | null {
+  const text = (value ?? '').trim();
+  if (!text) return null;
+  if (text.length > EXTERNAL_REF_MAX) return `Use at most ${EXTERNAL_REF_MAX} characters.`;
+  if (!EXTERNAL_REF_PATTERN.test(text))
+    return 'Start with a letter or digit, then use only letters, digits and . _ : / # -';
+  return null;
+}
+
+/** The value sent for a typed reference: trimmed, with blank meaning "none". */
+export const normalizeExternalRef = (value: string | null | undefined) =>
+  (value ?? '').trim() || null;
 export interface BuilderTask extends TaskInput {
   id: string;
   creator_id: string;
@@ -33,8 +61,17 @@ export interface BuilderTask extends TaskInput {
   plan: Plan | null;
   review_status: 'draft' | 'pending_review' | 'approved' | 'changes_requested';
   active_generation_id: string | null;
+  /** The Builder project this task is delivered in. Absent from older API responses. */
+  project_id?: string | null;
   created_at: string;
   updated_at: string;
+}
+/** Body of "Create project from task"; the backend creates it for the acting builder. */
+export interface TaskProjectDraft {
+  name: string;
+  description: string;
+  language: string;
+  framework: string;
 }
 export interface ModuleContext {
   id: string;
@@ -93,4 +130,29 @@ export interface TaskEvent {
   task_revision: number;
   data: Record<string, unknown>;
   created_at: string;
+}
+
+/**
+ * A coding run started from a task (GET /coding/runs?task_id=<id>): only runs the viewer
+ * owns or reviews. Fields newer than the original run summary are optional.
+ */
+export interface TaskCodingRun {
+  id: string;
+  owner_id: string;
+  reviewer_id: string;
+  revision: number;
+  status: string;
+  created_at: string;
+  updated_at: string;
+  task_ref: string;
+  repository_id: string;
+  goal: string;
+  task_id?: string | null;
+  project_id?: string | null;
+  /** 1 for the first attempt; revisions count up (5 at most). */
+  attempt_number?: number | null;
+  /** The distinct reviewer's decision, or null until reviewed. */
+  review_decision?: 'accept' | 'reject' | 'request_revision' | null;
+  /** The task revision whose approved plan the run implements. */
+  task_revision?: number | null;
 }

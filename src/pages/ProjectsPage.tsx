@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   FolderGit2,
@@ -11,12 +11,57 @@ import {
   ArrowRight,
   Loader2,
   AlertCircle,
+  ListChecks,
 } from 'lucide-react';
 import { useProjects } from '../hooks/useProjects';
+import { tasksApi } from '../services/tasks';
+import type { BuilderTask } from '../types/tasks';
 import { Card } from '../components/common/Card';
 import { Button } from '../components/common/Button';
 import { Badge } from '../components/common/Badge';
 import { EmptyState } from '../components/common/EmptyState';
+
+export type LinkedTasksState =
+  | { status: 'loading' }
+  | { status: 'ready'; tasks: BuilderTask[] }
+  | { status: 'error'; error: string };
+
+const SHOWN_TASKS = 3;
+
+/** Tasks delivered in one project (GET /projects/{id}/tasks), as text and task links. */
+export function LinkedTasks({ state }: { state?: LinkedTasksState }) {
+  if (!state || state.status === 'loading')
+    return <p className="mt-3 text-sm text-surface-400">Checking linked tasks…</p>;
+  if (state.status === 'error')
+    return <p className="mt-3 text-sm text-rose-300">Linked tasks unavailable: {state.error}</p>;
+  if (state.tasks.length === 0)
+    return <p className="mt-3 text-sm text-surface-400">No linked tasks yet.</p>;
+  const hidden = state.tasks.length - SHOWN_TASKS;
+  return (
+    <div className="mt-3 border-t border-surface-800 pt-3" data-testid="linked-tasks">
+      <p className="text-sm font-medium text-surface-300 flex items-center gap-1.5">
+        <ListChecks className="w-4 h-4 text-brand-400" />
+        {state.tasks.length} linked task{state.tasks.length === 1 ? '' : 's'}
+      </p>
+      <ul className="mt-2 space-y-1.5">
+        {state.tasks.slice(0, SHOWN_TASKS).map((task) => (
+          <li key={task.id} className="flex items-center justify-between gap-3 text-sm">
+            <Link
+              to={`/tasks/${encodeURIComponent(task.id)}`}
+              className="min-w-0 truncate text-brand-300 hover:underline"
+            >
+              {task.title}
+            </Link>
+            <span className="shrink-0 text-surface-400">
+              {task.archived ? 'archived' : task.review_status.split('_').join(' ')}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {hidden > 0 && <p className="mt-1 text-sm text-surface-400">+{hidden} more</p>}
+    </div>
+  );
+}
 
 export const ProjectsPage: React.FC = () => {
   const { projects, deleteProject, setActiveProjectId, loading, error } = useProjects();
@@ -24,6 +69,37 @@ export const ProjectsPage: React.FC = () => {
   const [selectedLanguage, setSelectedLanguage] = useState<string>('all');
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [linked, setLinked] = useState<Record<string, LinkedTasksState>>({});
+  const projectIds = projects.map((p) => p.id).join('\n');
+
+  // Linked tasks per project; one failed lookup only affects its own card.
+  useEffect(() => {
+    let cancelled = false;
+    const ids = projectIds ? projectIds.split('\n') : [];
+    setLinked((current) =>
+      Object.fromEntries(ids.map((id) => [id, current[id] ?? { status: 'loading' }])),
+    );
+    for (const id of ids)
+      tasksApi.projectTasks(id).then(
+        (tasks) => {
+          if (!cancelled)
+            setLinked((current) => ({ ...current, [id]: { status: 'ready', tasks } }));
+        },
+        (err: unknown) => {
+          if (!cancelled)
+            setLinked((current) => ({
+              ...current,
+              [id]: {
+                status: 'error',
+                error: err instanceof Error ? err.message : 'Request failed',
+              },
+            }));
+        },
+      );
+    return () => {
+      cancelled = true;
+    };
+  }, [projectIds]);
 
   const handleDelete = async (id: string) => {
     if (!window.confirm('Are you sure you want to delete this project and all its files?')) {
@@ -58,7 +134,7 @@ export const ProjectsPage: React.FC = () => {
             <FolderGit2 className="w-5 h-5 text-brand-400" />
             Software Projects
           </h1>
-          <p className="text-xs text-surface-400 mt-1">
+          <p className="text-sm text-surface-400 mt-1">
             Manage your agent-generated software projects and workspaces.
           </p>
         </div>
@@ -71,7 +147,7 @@ export const ProjectsPage: React.FC = () => {
 
       {/* Filter and Search Bar */}
       {(error || actionError) && (
-        <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300 flex items-center gap-2">
+        <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-sm text-rose-300 flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
           <span>{actionError || error}</span>
         </div>
@@ -85,7 +161,7 @@ export const ProjectsPage: React.FC = () => {
             placeholder="Search projects by name or description..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-surface-900 border border-surface-800 rounded-lg pl-9 pr-4 py-2 text-xs text-surface-100 placeholder-surface-500 focus:outline-none focus:border-brand-500 transition-colors"
+            className="w-full bg-surface-900 border border-surface-800 rounded-lg pl-9 pr-4 py-2 text-sm text-surface-100 placeholder:text-surface-400 focus:outline-none focus:border-brand-500 transition-colors"
           />
         </div>
         <div className="flex items-center gap-2 w-full sm:w-auto">
@@ -93,7 +169,7 @@ export const ProjectsPage: React.FC = () => {
           <select
             value={selectedLanguage}
             onChange={(e) => setSelectedLanguage(e.target.value)}
-            className="bg-surface-900 border border-surface-800 rounded-lg px-3 py-2 text-xs text-surface-200 focus:outline-none focus:border-brand-500"
+            className="bg-surface-900 border border-surface-800 rounded-lg px-3 py-2 text-sm text-surface-200 focus:outline-none focus:border-brand-500"
           >
             <option value="all">All Languages</option>
             <option value="python">Python</option>
@@ -107,7 +183,7 @@ export const ProjectsPage: React.FC = () => {
 
       {/* Projects Grid */}
       {loading ? (
-        <div className="py-16 flex flex-col items-center justify-center font-mono text-xs text-surface-400 gap-3">
+        <div className="py-16 flex flex-col items-center justify-center font-mono text-sm text-surface-400 gap-3">
           <Loader2 className="w-6 h-6 animate-spin text-brand-400" />
           <p>Loading projects from backend database...</p>
         </div>
@@ -143,28 +219,29 @@ export const ProjectsPage: React.FC = () => {
               }
               footer={
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-mono text-surface-500 flex items-center gap-1">
+                  <span className="text-sm font-mono text-surface-400 flex items-center gap-1">
                     <Calendar className="w-3 h-3" />
                     {new Date(project.created_at || (project as any).createdAt || Date.now()).toLocaleDateString()}
                   </span>
                   <Link
                     to="/workspace"
                     onClick={() => setActiveProjectId(project.id)}
-                    className="text-brand-400 hover:text-brand-300 font-medium text-xs flex items-center gap-1"
+                    className="text-brand-400 hover:text-brand-300 font-medium text-sm flex items-center gap-1"
                   >
                     Open Workspace <ArrowRight className="w-3 h-3" />
                   </Link>
                 </div>
               }
             >
-              <p className="text-xs text-surface-400 line-clamp-2 leading-relaxed min-h-[32px]">
+              <p className="text-sm text-surface-400 line-clamp-2 leading-relaxed min-h-[46px]">
                 {project.description || 'No project description.'}
               </p>
-              <div className="mt-3 flex items-center gap-2">
-                <Badge variant="brand" size="sm">{project.language}</Badge>
-                <Badge variant="cyan" size="sm">{project.framework}</Badge>
-                <Badge variant="neutral" size="sm">{project.status}</Badge>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <Badge variant="brand">{project.language}</Badge>
+                <Badge variant="cyan">{project.framework}</Badge>
+                <Badge variant="neutral">{project.status}</Badge>
               </div>
+              <LinkedTasks state={linked[project.id]} />
             </Card>
           ))}
         </div>

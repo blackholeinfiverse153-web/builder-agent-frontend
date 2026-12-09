@@ -1,32 +1,646 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { BookOpen, Download, FileCheck2, Save, Sparkles } from 'lucide-react';
+import {
+  BookOpen,
+  Code2,
+  Download,
+  FileCheck2,
+  FolderGit2,
+  Link2,
+  Save,
+  Sparkles,
+  Unlink,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Button } from '../components/common/Button';
 import { TaskFields, inputClass, labelClass } from '../components/tasks/TaskFields';
 import { TaskRecords } from '../components/tasks/TaskRecords';
-import { tasksApi } from '../services/tasks';
+import { ApiError, projectsApi } from '../services/api';
+import { codingStatus } from '../services/coding';
+import { rankProjectsForTask, tasksApi } from '../services/tasks';
+import type { Project } from '../types';
 import {
   BuilderTask,
   emptyPlan,
   GuidanceAttempt,
+  normalizeExternalRef,
   PLAN_SECTIONS,
   Plan,
   Registry,
   SectionKey,
+  TaskCodingRun,
   TaskEvent,
   TaskInput,
+  TaskProjectDraft,
   TaskRecord,
 } from '../types/tasks';
 
-const inputOf = (t: BuilderTask): TaskInput => ({
+export const inputOf = (t: BuilderTask): TaskInput => ({
   title: t.title,
   description: t.description,
   owner: t.owner,
   module_ids: t.module_ids,
   due_date: t.due_date,
+  // Older servers neither return nor accept the PMC reference: send it back only when the
+  // server returned it (or the user types one).
+  ...(t.external_ref !== undefined ? { external_ref: t.external_ref } : {}),
 });
+/** Brief fields as the server would store them (a typed PMC reference is trimmed). */
+export const savedForm = (input: TaskInput) =>
+  JSON.stringify({ ...input, external_ref: normalizeExternalRef(input.external_ref) });
 const card = 'rounded-xl border border-surface-800 bg-surface-900/40 p-5 sm:p-6';
+
+export interface PlanReviewProvenance {
+  /** Who recorded the latest plan review, and what they decided. */
+  text: string;
+  /** Present when that review is a self-approval or no mentor can review independently. */
+  warning: string | null;
+}
+
+/**
+ * The latest recorded plan review from the task's own audit events. The server records
+ * `self_review` when the reviewer created the task or saved its current plan: an honest
+ * record, but not separation of duties, so it is labelled here whatever the reviewer's
+ * role. Reviews recorded before that flag existed fall back to "the creator approved",
+ * also regardless of who the mentor is, so a creator assigned as mentor is still flagged.
+ */
+export function planReviewProvenance(
+  task: Pick<BuilderTask, 'creator_id' | 'mentor_id'>,
+  events: TaskEvent[],
+  userId: string | undefined,
+): PlanReviewProvenance | null {
+  let latest: TaskEvent | undefined;
+  for (let i = events.length - 1; i >= 0; i -= 1) {
+    if (events[i].action === 'plan_reviewed') {
+      latest = events[i];
+      break;
+    }
+  }
+  if (!latest) return null;
+  const data = latest.data ?? {};
+  const decision = String(data.decision ?? 'unknown').split('_').join(' ');
+  const who = latest.actor_id === userId ? 'you' : `account ${latest.actor_id.slice(0, 8)}`;
+  const byCreator = latest.actor_id === task.creator_id;
+  const byMentor = latest.actor_id === task.mentor_id;
+  // The role the server recorded at review time; older events have none.
+  const recorded =
+    data.reviewer_role === 'mentor'
+      ? 'assigned mentor'
+      : data.reviewer_role === 'creator'
+        ? 'task creator'
+        : null;
+  const role =
+    byCreator && byMentor
+      ? 'task creator and assigned mentor'
+      : (recorded ?? (byMentor ? 'assigned mentor' : byCreator ? 'task creator' : 'reviewer'));
+  const when = new Date(latest.created_at).toLocaleString();
+  const text = `Latest plan review: ${decision} by ${who} (${role}) · revision ${latest.task_revision} · ${when}.`;
+  let warning: string | null = null;
+  if (data.decision === 'approved' && (data.self_review === true || byCreator)) {
+    if (!byCreator)
+      warning =
+        'Self-approval: the approving account also saved the plan it approved. This is not separation of duties; ask a mentor who did not write the plan to review it.';
+    else if (byMentor)
+      warning =
+        'Self-approval: the task creator approved their own plan while also assigned as its mentor. This is not separation of duties; assign a different mentor for an independent plan review.';
+    else if (task.mentor_id)
+      warning =
+        'Self-approval: the task creator approved their own plan. This is not separation of duties; ask the assigned mentor to review it for an independent decision.';
+    else
+      warning =
+        'Self-approval: the task creator approved their own plan and no mentor is assigned. Assign a mentor for an independent plan review.';
+  }
+  return { text, warning };
+}
+
+/** Why "Start coding" is unavailable; empty when coding can start. Mirrors the server rules. */
+export function startCodingBlockers(
+  task: Pick<BuilderTask, 'review_status' | 'project_id' | 'archived'>,
+  viewer: { canEdit: boolean; candidate?: boolean; dirty?: boolean },
+): string[] {
+  const reasons: string[] = [];
+  if (task.review_status !== 'approved')
+    reasons.push(
+      `Approve the plan first (review status: ${task.review_status.split('_').join(' ')}).`,
+    );
+  if (!task.project_id) reasons.push('Link or create a delivery project first.');
+  if (task.archived) reasons.push('Restore the archived task first.');
+  if (viewer.candidate) reasons.push('Coding runs are started by builder accounts.');
+  else if (!viewer.canEdit)
+    reasons.push('Only the task owner or the assigned builder can start coding.');
+  if (viewer.dirty) reasons.push('Save or reload your unsaved edits first.');
+  return reasons;
+}
+
+/** The project name the server recorded when the current link was made (or null). */
+export function recordedProjectName(events: TaskEvent[], projectId?: string | null) {
+  let latest: TaskEvent | null = null;
+  for (const e of events)
+    if (
+      e.action === 'project_linked' &&
+      projectId &&
+      e.data.project_id === projectId &&
+      (!latest || e.task_revision > latest.task_revision)
+    )
+      latest = e;
+  const name = latest?.data.project_name;
+  return typeof name === 'string' && name ? name : null;
+}
+
+export type ProjectsStatus = 'loading' | 'ready' | 'error' | 'skipped';
+export interface ProjectMessage {
+  kind: 'notice' | 'error';
+  text: string;
+  /** Offer a reload: a revision conflict, or an outcome that may still be pending. */
+  reload?: boolean;
+}
+const LANGUAGES: [string, string][] = [
+  ['python', 'Python'],
+  ['typescript', 'TypeScript'],
+  ['javascript', 'JavaScript'],
+  ['go', 'Go'],
+  ['rust', 'Rust'],
+];
+const FRAMEWORKS: [string, string][] = [
+  ['fastapi', 'FastAPI'],
+  ['react', 'React'],
+  ['express', 'Express'],
+  ['node', 'Node.js Clean'],
+  ['vanilla', 'Vanilla'],
+];
+
+export interface DeliveryProjectPanelProps {
+  task: BuilderTask;
+  canEdit: boolean;
+  candidate: boolean;
+  /** Busy, archived or unsaved edits: link, create and unlink are unavailable. */
+  locked: boolean;
+  dirty: boolean;
+  /** The viewer's own projects; only these can be linked or opened. */
+  projects: Project[] | null;
+  projectsStatus: ProjectsStatus;
+  projectsError: string;
+  recordedName: string | null;
+  message: ProjectMessage | null;
+  /** The plan approval in effect is a self-approval (see planReviewProvenance). */
+  selfApprovalWarning?: string | null;
+  onLink: (projectId: string) => void;
+  onCreate: (draft: TaskProjectDraft) => void;
+  onUnlink: () => void;
+  onReload: () => void;
+}
+
+/**
+ * Task <-> delivery project. Only the task's editors see link controls, and only their own
+ * projects are offered. Anyone else sees at most a name the server returned: never files.
+ */
+export function DeliveryProjectPanel({
+  task,
+  canEdit,
+  candidate,
+  locked,
+  dirty,
+  projects,
+  projectsStatus,
+  projectsError,
+  recordedName,
+  message,
+  selfApprovalWarning = null,
+  onLink,
+  onCreate,
+  onUnlink,
+  onReload,
+}: DeliveryProjectPanelProps) {
+  const linkedId = task.project_id || null;
+  const owned = (linkedId && projects?.find((p) => p.id === linkedId)) || null;
+  const ranked = useMemo(
+    () =>
+      rankProjectsForTask(task, projects || []).filter((entry) => entry.project.id !== linkedId),
+    [task.title, task.description, projects, linkedId],
+  );
+  const suggested = ranked.filter((entry) => entry.score > 0);
+  const others = ranked.filter((entry) => entry.score === 0);
+  const [selected, setSelected] = useState('');
+  const choice = ranked.some((entry) => entry.project.id === selected)
+    ? selected
+    : suggested[0]?.project.id || '';
+  const [draft, setDraft] = useState<TaskProjectDraft>(() => ({
+    name: task.title.slice(0, 120),
+    description: task.description.slice(0, 2000),
+    language: 'python',
+    framework: 'fastapi',
+  }));
+  const blockers = startCodingBlockers(task, { canEdit, candidate, dirty });
+  const option = (entry: (typeof ranked)[number]) => (
+    <option key={entry.project.id} value={entry.project.id}>
+      {entry.project.name} ({entry.project.language} / {entry.project.framework})
+      {entry.matches.length ? ` — shared words: ${entry.matches.join(', ')}` : ''}
+    </option>
+  );
+  const controls = (
+    <div className="grid lg:grid-cols-2 gap-6 mt-4">
+      <form
+        aria-labelledby="link-existing-title"
+        className="space-y-3 min-w-0"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (choice) onLink(choice);
+        }}
+      >
+        <h3 id="link-existing-title" className="font-medium">
+          Link existing project
+        </h3>
+        {projectsStatus === 'loading' && (
+          <p role="status" className="text-sm text-surface-400">
+            Loading your projects…
+          </p>
+        )}
+        {projectsStatus === 'error' && (
+          <p role="alert" className="text-sm text-rose-300">
+            Your projects could not load: {projectsError}
+          </p>
+        )}
+        {projectsStatus === 'ready' && ranked.length === 0 && (
+          <p className="text-sm text-surface-400">
+            No other project of yours is available. Create one from this task instead.
+          </p>
+        )}
+        <label className={labelClass}>
+          Your projects
+          <select
+            className={inputClass}
+            value={choice}
+            disabled={locked || ranked.length === 0}
+            onChange={(e) => setSelected(e.target.value)}
+          >
+            {!choice && <option value="">Choose a project…</option>}
+            {suggested.length > 0 && (
+              <optgroup label="Suggested: shares words with this task">
+                {suggested.map(option)}
+              </optgroup>
+            )}
+            {others.length > 0 && (
+              <optgroup label={suggested.length ? 'Other projects' : 'Your projects'}>
+                {others.map(option)}
+              </optgroup>
+            )}
+          </select>
+        </label>
+        <p className="text-sm text-surface-400">
+          Suggestions compare words in the task title and description with each project's name
+          and description. No AI is used.
+        </p>
+        <Button
+          type="submit"
+          variant="secondary"
+          disabled={locked || !choice}
+          icon={<Link2 className="w-4 h-4" />}
+        >
+          {linkedId ? 'Switch to selected project' : 'Link selected project'}
+        </Button>
+      </form>
+      <form
+        aria-labelledby="create-project-title"
+        className="space-y-3 min-w-0"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (draft.name.trim()) onCreate(draft);
+        }}
+      >
+        <h3 id="create-project-title" className="font-medium">
+          Create project from task
+        </h3>
+        <label className={labelClass}>
+          Project name
+          <input
+            className={inputClass}
+            required
+            maxLength={120}
+            value={draft.name}
+            disabled={locked}
+            onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+          />
+        </label>
+        <label className={labelClass}>
+          Project description
+          <textarea
+            className={inputClass + ' resize-y'}
+            rows={3}
+            maxLength={2000}
+            value={draft.description}
+            disabled={locked}
+            onChange={(e) => setDraft({ ...draft, description: e.target.value })}
+          />
+        </label>
+        <div className="grid sm:grid-cols-2 gap-3">
+          <label className={labelClass}>
+            Language
+            <select
+              className={inputClass}
+              value={draft.language}
+              disabled={locked}
+              onChange={(e) => setDraft({ ...draft, language: e.target.value })}
+            >
+              {LANGUAGES.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className={labelClass}>
+            Framework
+            <select
+              className={inputClass}
+              value={draft.framework}
+              disabled={locked}
+              onChange={(e) => setDraft({ ...draft, framework: e.target.value })}
+            >
+              {FRAMEWORKS.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <p className="text-sm text-surface-400">
+          Creates a project owned by you, with a starter README, and links it to this task.
+        </p>
+        <Button
+          type="submit"
+          disabled={locked || !draft.name.trim()}
+          icon={<FolderGit2 className="w-4 h-4" />}
+        >
+          Create and link project
+        </Button>
+      </form>
+    </div>
+  );
+  return (
+    <section aria-labelledby="delivery-project-title" className={card}>
+      <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h2 id="delivery-project-title" className="text-lg font-semibold flex items-center gap-2">
+            <FolderGit2 className="w-5 h-5 text-brand-300" />
+            Delivery project
+          </h2>
+          <p className="text-sm text-surface-400 mt-1">
+            A record of the Builder project this task is delivered in. Coding runs start from
+            the approved plan and work on the operator-enrolled repository chosen at intake,
+            not on this project&apos;s files. Accepted changes are not yet written back into
+            this project.
+          </p>
+        </div>
+        <div className="shrink-0 md:max-w-xs">
+          {blockers.length === 0 ? (
+            <Link
+              to={`/coding?task=${encodeURIComponent(task.id)}`}
+              className="inline-flex items-center gap-2 rounded-lg border border-brand-500/30 bg-brand-600 px-4 py-2.5 text-sm font-medium text-on-accent hover:bg-brand-500"
+            >
+              <Code2 className="w-4 h-4" />
+              Start coding
+            </Link>
+          ) : (
+            <>
+              <Button
+                disabled
+                aria-describedby="start-coding-blockers"
+                icon={<Code2 className="w-4 h-4" />}
+              >
+                Start coding
+              </Button>
+              <ul
+                id="start-coding-blockers"
+                className="mt-2 list-disc pl-5 text-sm text-amber-200 space-y-1"
+              >
+                {blockers.map((reason) => (
+                  <li key={reason}>{reason}</li>
+                ))}
+              </ul>
+            </>
+          )}
+          {selfApprovalWarning && task.review_status === 'approved' && (
+            <p
+              role="note"
+              data-testid="start-coding-self-approval"
+              className="mt-2 rounded-md border border-amber-700/60 bg-amber-950/30 p-2 text-sm text-amber-200"
+            >
+              {selfApprovalWarning}
+            </p>
+          )}
+        </div>
+      </div>
+      {linkedId ? (
+        <div
+          data-testid="linked-project"
+          className="mt-4 rounded-lg border border-surface-800 bg-surface-950/40 p-4 flex flex-wrap items-center justify-between gap-3"
+        >
+          <div className="min-w-0 text-sm">
+            <p className="text-surface-400">Linked project</p>
+            {owned ? (
+              <>
+                <p className="text-base font-medium break-words">{owned.name}</p>
+                <p className="text-surface-400">
+                  {owned.language} / {owned.framework}
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="text-base font-medium break-words">
+                  {recordedName ?? `Project ${linkedId.slice(0, 8)}`}
+                </p>
+                <p className="text-surface-400">
+                  {projectsStatus === 'loading'
+                    ? 'Checking your projects…'
+                    : projectsStatus === 'error'
+                      ? 'Your projects could not load, so the workspace link is unavailable.'
+                      : 'This project belongs to another account. Only its owner can open its files.'}
+                  {recordedName ? ' Name as recorded when it was linked.' : ''}
+                </p>
+              </>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {owned && (
+              <Link
+                to={`/workspace?project=${encodeURIComponent(owned.id)}`}
+                className="inline-flex items-center gap-2 rounded-lg border border-surface-700 px-3.5 py-2 text-sm font-medium text-surface-200 hover:bg-surface-800"
+              >
+                Open in Builder Workspace
+              </Link>
+            )}
+            {canEdit && (
+              <Button
+                variant="outline"
+                disabled={locked}
+                onClick={onUnlink}
+                icon={<Unlink className="w-4 h-4" />}
+              >
+                Unlink project
+              </Button>
+            )}
+          </div>
+        </div>
+      ) : (
+        <p className="mt-4 text-sm text-surface-400">
+          No delivery project is linked yet.
+          {!canEdit && ' The task owner or assigned builder links one.'}
+        </p>
+      )}
+      {message && (
+        <div
+          role={message.kind === 'error' ? 'alert' : 'status'}
+          className={`mt-4 rounded-lg border p-4 text-sm flex flex-wrap items-center justify-between gap-3 ${
+            message.kind === 'error'
+              ? 'border-rose-800 bg-rose-950/30 text-rose-200'
+              : 'border-emerald-800 bg-emerald-950/20 text-emerald-200'
+          }`}
+        >
+          <span>{message.text}</span>
+          {message.reload && (
+            <Button variant="outline" onClick={onReload}>
+              Reload task
+            </Button>
+          )}
+        </div>
+      )}
+      {canEdit && (
+        <>
+          {task.archived && (
+            <p className="mt-4 text-sm text-amber-200">
+              Restore the archived task to change its delivery project.
+            </p>
+          )}
+          {dirty && !task.archived && (
+            <p className="mt-4 text-sm text-amber-200">
+              Save or reload your unsaved edits before changing the delivery project.
+            </p>
+          )}
+          {linkedId ? (
+            <details className="mt-4">
+              <summary className="cursor-pointer text-sm font-medium text-brand-300">
+                Change delivery project
+              </summary>
+              {controls}
+            </details>
+          ) : (
+            controls
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+export type CodingRunsState =
+  | { status: 'loading' }
+  | { status: 'ready'; runs: TaskCodingRun[] }
+  | { status: 'unavailable'; message: string }
+  | { status: 'error'; message: string };
+
+const REVIEW_DECISIONS: Record<string, string> = {
+  accept: 'accepted',
+  reject: 'rejected',
+  request_revision: 'revision requested',
+};
+
+/** Coding-run times may come without an offset (SQLite); the server writes UTC. */
+export function runDate(value: string): Date | null {
+  const zoned = /(?:[zZ]|[+-]\d{2}:?\d{2})$/.test(value);
+  const date = new Date(zoned ? value : value + 'Z');
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+export const runTime = (value: string) => runDate(value)?.toLocaleString() ?? value;
+
+/** A list state from a failed GET /coding/runs?task_id: an unconfigured runtime is not an error. */
+export function codingRunsFailure(error: unknown): CodingRunsState {
+  const code = error instanceof ApiError ? error.data?.code : undefined;
+  if (error instanceof ApiError && error.status === 503 && code === 'setup_failed')
+    return {
+      status: 'unavailable',
+      message: 'The Coding Runtime is not configured on this server, so no coding runs are listed.',
+    };
+  return { status: 'error', message: (error as Error).message };
+}
+
+/**
+ * Runs started from this task (status, attempt, review decision, last update) with links to
+ * the Coding page. Only runs the viewer owns or reviews are listed by the server.
+ */
+export function TaskCodingRuns({
+  state,
+  onRefresh,
+}: {
+  state: CodingRunsState;
+  onRefresh: () => void;
+}) {
+  return (
+    <section aria-labelledby="task-coding-runs-title" data-testid="task-coding-runs" className={card}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 id="task-coding-runs-title" className="text-lg font-semibold flex items-center gap-2">
+            <Code2 className="w-5 h-5 text-brand-300" />
+            Coding runs
+          </h2>
+          <p className="text-sm text-surface-400 mt-1">
+            Runs started from this task that you own or review. Their plans, diffs, tests and
+            reviews are on the Coding page.
+          </p>
+        </div>
+        <Button variant="outline" disabled={state.status === 'loading'} onClick={onRefresh}>
+          Refresh runs
+        </Button>
+      </div>
+      {state.status === 'loading' && (
+        <p role="status" className="mt-4 text-sm text-surface-400">
+          Loading coding runs…
+        </p>
+      )}
+      {state.status === 'unavailable' && (
+        <p className="mt-4 text-sm text-surface-400">{state.message}</p>
+      )}
+      {state.status === 'error' && (
+        <p role="alert" className="mt-4 text-sm text-rose-300">
+          Coding runs could not load: {state.message}
+        </p>
+      )}
+      {state.status === 'ready' && state.runs.length === 0 && (
+        <p className="mt-4 text-sm text-surface-400">
+          No coding runs have been started from this task yet.
+        </p>
+      )}
+      {state.status === 'ready' && state.runs.length > 0 && (
+        <ul aria-label="Coding runs of this task" className="mt-4 divide-y divide-surface-800">
+          {state.runs.map((run) => (
+            <li
+              key={run.id}
+              className="py-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm"
+            >
+              <div className="min-w-0">
+                <Link
+                  to={`/coding?run=${encodeURIComponent(run.id)}`}
+                  className="font-medium text-brand-300 hover:underline break-words"
+                >
+                  {codingStatus(run.status)}
+                </Link>
+                <p className="text-surface-400 break-words">
+                  Attempt {run.attempt_number ?? 'not recorded'} · Review:{' '}
+                  {run.review_decision
+                    ? REVIEW_DECISIONS[run.review_decision] || run.review_decision
+                    : 'not yet reviewed'}
+                  {run.task_revision ? ` · Plan of task revision ${run.task_revision}` : ''} ·
+                  Updated {runTime(run.updated_at)}
+                </p>
+              </div>
+              <span className="font-mono text-surface-400">Run {run.id.slice(0, 8)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
 
 export function TaskDetailPage() {
   const { id } = useParams();
@@ -50,8 +664,15 @@ function TaskWorkspace({ id }: { id: string }) {
   const [reviewComment, setReviewComment] = useState('');
   const [assignee, setAssignee] = useState('');
   const [mentor, setMentor] = useState('');
+  const [projects, setProjects] = useState<Project[] | null>(null);
+  const [projectsStatus, setProjectsStatus] = useState<ProjectsStatus>('loading');
+  const [projectsError, setProjectsError] = useState('');
+  const [projectMessage, setProjectMessage] = useState<ProjectMessage | null>(null);
+  const [codingRuns, setCodingRuns] = useState<CodingRunsState>({ status: 'loading' });
   const live = useRef(true);
   const requestSequence = useRef(0);
+  const projectSequence = useRef(0);
+  const runsSequence = useRef(0);
   const canEdit =
     !!task &&
     user?.role !== 'candidate' &&
@@ -63,7 +684,7 @@ function TaskWorkspace({ id }: { id: string }) {
   const dirtyTask =
     !!task &&
     !!draft &&
-    (JSON.stringify(draft) !== JSON.stringify(inputOf(task)) || status !== task.status);
+    (savedForm(draft) !== savedForm(inputOf(task)) || status !== task.status);
   const dirtyPlan = !!task && JSON.stringify(plan) !== JSON.stringify(task.plan || emptyPlan());
   const dirty = dirtyTask || dirtyPlan;
   const acceptTask = (value: BuilderTask, preserve?: 'task' | 'plan') => {
@@ -88,10 +709,47 @@ function TaskWorkspace({ id }: { id: string }) {
     setRecords(values[1]);
     setEvents(values[2]);
   };
+  // The viewer's own projects: the only ones they may link or open. Failure is not fatal.
+  const loadProjects = async () => {
+    const seq = ++projectSequence.current;
+    if (user?.role === 'candidate') {
+      setProjectsStatus('skipped');
+      return;
+    }
+    setProjectsStatus('loading');
+    try {
+      const list = await projectsApi.list();
+      if (!live.current || seq !== projectSequence.current) return;
+      setProjects(list);
+      setProjectsStatus('ready');
+      setProjectsError('');
+    } catch (e) {
+      if (!live.current || seq !== projectSequence.current) return;
+      setProjectsStatus('error');
+      setProjectsError((e as Error).message);
+    }
+  };
+  // Coding runs started from this task (builder accounts only); failure is not fatal.
+  const loadCodingRuns = async () => {
+    const seq = ++runsSequence.current;
+    if (user?.role === 'candidate') return;
+    setCodingRuns({ status: 'loading' });
+    try {
+      const runs = await tasksApi.codingRuns(id);
+      if (!live.current || seq !== runsSequence.current) return;
+      setCodingRuns({ status: 'ready', runs });
+    } catch (e) {
+      if (!live.current || seq !== runsSequence.current) return;
+      setCodingRuns(codingRunsFailure(e));
+    }
+  };
   const reload = async () => {
     const seq = ++requestSequence.current;
     setBusy(true);
     setError('');
+    setProjectMessage(null);
+    void loadProjects();
+    void loadCodingRuns();
     try {
       // GET task performs expired-request recovery before the other reads.
       const current = await tasksApi.get(id);
@@ -175,6 +833,41 @@ function TaskWorkspace({ id }: { id: string }) {
       if (live.current) setBusy(false);
     }
   }
+  // Link, create or unlink the delivery project; outcomes are shown next to the panel.
+  async function projectMutation(
+    action: () => Promise<BuilderTask>,
+    message: string,
+    refreshProjects = false,
+  ) {
+    setBusy(true);
+    setProjectMessage(null);
+    try {
+      const saved = await action();
+      if (!live.current) return;
+      acceptTask(saved);
+      setProjectMessage({ kind: 'notice', text: message });
+      if (refreshProjects) void loadProjects();
+      try {
+        await extras();
+      } catch {
+        if (live.current)
+          setProjectMessage({
+            kind: 'notice',
+            text: message + ' History could not refresh; reload to view it.',
+          });
+      }
+    } catch (e) {
+      if (!live.current) return;
+      const status = e instanceof ApiError ? e.status : 0;
+      setProjectMessage({
+        kind: 'error',
+        text: (e as Error).message,
+        reload: status === 409 || status === 0 || status >= 500,
+      });
+    } finally {
+      if (live.current) setBusy(false);
+    }
+  }
   const download = async (format: 'json' | 'markdown') => {
     setError('');
     try {
@@ -218,6 +911,7 @@ function TaskWorkspace({ id }: { id: string }) {
       </div>
     );
   const locked = busy || task.archived;
+  const reviewProvenance = planReviewProvenance(task, events, user?.id);
   return (
     <div className="max-w-6xl mx-auto space-y-6">
       <div className="flex flex-wrap justify-between gap-3">
@@ -238,18 +932,26 @@ function TaskWorkspace({ id }: { id: string }) {
         <div className="min-w-0">
           <div className="flex flex-wrap gap-2 text-sm mb-3">
             <span className="bg-surface-800 rounded-md px-2 py-1">
-              {task.archived ? 'Archived' : task.status.split('_').join(' ')}
+              Status: {task.archived ? 'archived' : task.status.split('_').join(' ')}
             </span>
             <span
               data-testid="plan-review-status"
               className={`rounded-md px-2 py-1 ${task.review_status === 'approved' ? 'bg-emerald-900/50 text-emerald-200' : 'bg-amber-900/40 text-amber-200'}`}
             >
-              {task.review_status.split('_').join(' ')}
+              Plan: {task.review_status.split('_').join(' ')}
             </span>
           </div>
           <h1 className="text-3xl font-semibold break-words">{task.title}</h1>
           <p className="text-surface-400 mt-2">
             {task.owner} · {task.due_date ? `Due ${task.due_date}` : 'No due date'}
+          </p>
+          <p data-testid="task-external-ref" className="text-sm text-surface-400 mt-1 break-words">
+            SETU PMC / Niyantran task ID:{' '}
+            {task.external_ref ? (
+              <span className="font-mono text-white break-all">{task.external_ref}</span>
+            ) : (
+              'not recorded'
+            )}
           </p>
         </div>
         <div className="flex flex-wrap items-start gap-2 shrink-0">
@@ -396,6 +1098,10 @@ function TaskWorkspace({ id }: { id: string }) {
                 <p className="text-sm text-surface-400">
                   Enter both desired accounts. A blank field removes that assignment.
                 </p>
+                <p className="text-sm text-surface-400">
+                  The mentor must be a different account from you (the task creator) and from
+                  the assignee, so the plan review stays independent.
+                </p>
                 <Button type="submit" variant="secondary" disabled={locked || dirty}>
                   Update assignment
                 </Button>
@@ -408,6 +1114,44 @@ function TaskWorkspace({ id }: { id: string }) {
           </div>
         </div>
       </details>
+      <DeliveryProjectPanel
+        task={task}
+        canEdit={canEdit}
+        candidate={user?.role === 'candidate'}
+        locked={locked || dirty}
+        dirty={dirty}
+        projects={projects}
+        projectsStatus={projectsStatus}
+        projectsError={projectsError}
+        recordedName={recordedProjectName(events, task.project_id)}
+        message={projectMessage}
+        selfApprovalWarning={
+          task.review_status === 'approved' ? (reviewProvenance?.warning ?? null) : null
+        }
+        onLink={(projectId) =>
+          void projectMutation(
+            () => tasksApi.linkProject(task, projectId),
+            'Delivery project linked.',
+          )
+        }
+        onCreate={(projectDraft) =>
+          void projectMutation(
+            () => tasksApi.createProjectForTask(task, projectDraft),
+            'Project created from this task and linked.',
+            true,
+          )
+        }
+        onUnlink={() =>
+          void projectMutation(
+            () => tasksApi.unlinkProject(task),
+            'Delivery project unlinked. The project and its files are unchanged.',
+          )
+        }
+        onReload={() => void reload()}
+      />
+      {user?.role !== 'candidate' && (
+        <TaskCodingRuns state={codingRuns} onRefresh={() => void loadCodingRuns()} />
+      )}
       <div
         role="tablist"
         aria-label="Task workspace sections"
@@ -426,7 +1170,7 @@ function TaskWorkspace({ id }: { id: string }) {
             aria-controls={`panel-${key}`}
             id={`tab-${key}`}
             onClick={() => setTab(key)}
-            className={`px-4 py-2.5 rounded-lg text-sm font-medium ${tab === key ? 'bg-brand-600 text-white' : 'bg-surface-900 text-surface-300 hover:bg-surface-800'}`}
+            className={`px-4 py-2.5 rounded-lg text-sm font-medium ${tab === key ? 'bg-brand-600 text-on-accent' : 'bg-surface-900 text-surface-300 hover:bg-surface-800'}`}
           >
             {label}
           </button>
@@ -556,6 +1300,16 @@ function TaskWorkspace({ id }: { id: string }) {
                 <p className="text-sm text-surface-400 mt-3">
                   Edits to scope, assignment or plan invalidate approval.
                 </p>
+                {reviewProvenance && (
+                  <div data-testid="plan-review-provenance" className="mt-3 space-y-2 text-sm">
+                    <p className="text-surface-300">{reviewProvenance.text}</p>
+                    {reviewProvenance.warning && (
+                      <p role="note" className="rounded-md border border-amber-700/60 bg-amber-950/30 p-2 text-amber-200">
+                        {reviewProvenance.warning}
+                      </p>
+                    )}
+                  </div>
+                )}
                 {canReview ? (
                   <div className="space-y-3 mt-5">
                     <label className={labelClass}>

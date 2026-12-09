@@ -7,23 +7,67 @@ import { TaskFields, inputClass } from '../components/tasks/TaskFields';
 import { tasksApi } from '../services/tasks';
 import type { BuilderTask, Registry, TaskInput } from '../types/tasks';
 
+/** Active, archived, or the mentor's queue of saved plans waiting for their review. */
+export type TaskFilter = 'active' | 'archived' | 'review';
+
+/** What "Search loaded tasks" matches, including the SETU PMC / Niyantran task ID. */
+export const taskSearchText = (task: BuilderTask) =>
+  `${task.title} ${task.owner} ${task.description} ${task.external_ref || ''}`.toLowerCase();
+
+/** One task in the list: labelled status badges, brief summary and PMC reference. */
+export function TaskCard({ task }: { task: BuilderTask }) {
+  return (
+    <Link
+      to={`/tasks/${task.id}`}
+      className="rounded-xl border border-surface-800 bg-surface-900/50 p-5 hover:border-brand-500 focus-visible:outline focus-visible:outline-brand-400 transition-colors"
+    >
+      <div className="flex flex-wrap gap-2 text-sm mb-4">
+        <span className="rounded-md px-2 py-1 bg-surface-800 text-surface-200">
+          Status: {task.status.split('_').join(' ')}
+        </span>
+        <span
+          className={`rounded-md px-2 py-1 ${task.review_status === 'approved' ? 'bg-emerald-900/40 text-emerald-200' : 'bg-amber-900/30 text-amber-200'}`}
+        >
+          Plan: {task.review_status.split('_').join(' ')}
+        </span>
+      </div>
+      <h2 className="text-xl font-medium text-white break-words">{task.title}</h2>
+      <p className="text-base text-surface-400 mt-2 line-clamp-2 break-words">
+        {task.description}
+      </p>
+      <div className="text-sm text-surface-400 mt-5 flex flex-wrap justify-between gap-2">
+        <span>{task.owner}</span>
+        <span>{task.due_date ? `Due ${task.due_date}` : 'No due date'}</span>
+      </div>
+      {task.external_ref && (
+        <p className="text-sm text-surface-400 mt-2 break-words">
+          SETU PMC / Niyantran task ID:{' '}
+          <span className="font-mono text-surface-200 break-all">{task.external_ref}</span>
+        </p>
+      )}
+    </Link>
+  );
+}
+
 export function TasksPage() {
   const { user } = useAuth();
   const [tasks, setTasks] = useState<BuilderTask[]>([]);
-  const [archived, setArchived] = useState(false);
+  const [filter, setFilter] = useState<TaskFilter>('active');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [more, setMore] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const epoch = useRef(0);
+  const archived = filter === 'archived';
+  const awaitingReview = filter === 'review';
   useEffect(() => {
     const token = ++epoch.current;
     setLoading(true);
     setError('');
     setTasks([]);
     tasksApi
-      .list(archived)
+      .list(archived, 0, awaitingReview)
       .then((data) => {
         if (epoch.current !== token) return;
         setTasks(data);
@@ -38,9 +82,16 @@ export function TasksPage() {
     return () => {
       epoch.current++;
     };
-  }, [archived, refresh]);
-  const filtered = tasks.filter((t) =>
-    `${t.title} ${t.owner} ${t.description}`.toLowerCase().includes(search.toLowerCase()),
+  }, [filter, refresh]);
+  const filtered = tasks.filter((t) => taskSearchText(t).includes(search.toLowerCase()));
+  const filterButton = (value: TaskFilter, label: string) => (
+    <Button
+      variant={filter === value ? 'primary' : 'secondary'}
+      aria-pressed={filter === value}
+      onClick={() => setFilter(value)}
+    >
+      {label}
+    </Button>
   );
   return (
     <div className="max-w-6xl mx-auto space-y-6">
@@ -63,7 +114,8 @@ export function TasksPage() {
           </Link>
         )}
       </header>
-      <div className="grid sm:grid-cols-3 gap-3">
+      {/* Guidance cards take a phone's first screen, so they start at the small breakpoint. */}
+      <div data-testid="task-guide" className="hidden sm:grid sm:grid-cols-3 gap-3">
         {[
           'Define scope and module context',
           'Review the seven-section plan',
@@ -83,8 +135,8 @@ export function TasksPage() {
           reviews your submissions.
         </p>
       )}
-      <div className="flex flex-wrap items-center gap-3">
-        <label className="flex-1 min-w-[180px] relative">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+        <label className="relative min-w-0 sm:flex-1 sm:min-w-[180px]">
           <span className="sr-only">Search tasks</span>
           <Search className="absolute left-3 top-3 w-5 h-5 text-surface-400" />
           <input
@@ -94,16 +146,26 @@ export function TasksPage() {
             placeholder="Search loaded tasks"
           />
         </label>
-        <Button variant={!archived ? 'primary' : 'secondary'} onClick={() => setArchived(false)}>
-          Active
-        </Button>
-        <Button variant={archived ? 'primary' : 'secondary'} onClick={() => setArchived(true)}>
-          Archived
-        </Button>
-        <Button variant="outline" onClick={() => setRefresh((n) => n + 1)}>
-          Refresh
-        </Button>
+        {/* On phones the filters get their own full-width rows instead of wrapping unevenly. */}
+        <div
+          role="group"
+          aria-label="Task filters"
+          data-testid="task-filters"
+          className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-3"
+        >
+          {filterButton('active', 'Active')}
+          {filterButton('archived', 'Archived')}
+          {user?.role !== 'candidate' && filterButton('review', 'Awaiting my review')}
+          <Button variant="outline" onClick={() => setRefresh((n) => n + 1)}>
+            Refresh
+          </Button>
+        </div>
       </div>
+      {awaitingReview && (
+        <p className="text-sm text-surface-400">
+          Saved plans where you are the assigned mentor and the plan is pending review.
+        </p>
+      )}
       {error && (
         <p
           role="alert"
@@ -122,41 +184,22 @@ export function TasksPage() {
               ? 'No matching tasks'
               : archived
                 ? 'No archived tasks'
-                : 'Your next task starts here'}
+                : awaitingReview
+                  ? 'Nothing is waiting for your review'
+                  : 'Your next task starts here'}
           </h2>
           <p className="text-surface-400 mt-2">
-            {user?.role === 'candidate'
-              ? 'An approved mentor must assign a task to your account.'
-              : 'Create a brief with a clear outcome and relevant module context.'}
+            {awaitingReview
+              ? 'A task appears here when you are its mentor and its saved plan needs review.'
+              : user?.role === 'candidate'
+                ? 'An approved mentor must assign a task to your account.'
+                : 'Create a brief with a clear outcome and relevant module context.'}
           </p>
         </div>
       ) : (
         <div className="grid md:grid-cols-2 gap-4">
           {filtered.map((task) => (
-            <Link
-              key={task.id}
-              to={`/tasks/${task.id}`}
-              className="rounded-xl border border-surface-800 bg-surface-900/50 p-5 hover:border-brand-500 focus-visible:outline focus-visible:outline-brand-400 transition-colors"
-            >
-              <div className="flex flex-wrap gap-2 text-sm mb-4">
-                <span className="rounded-md px-2 py-1 bg-surface-800 text-surface-200">
-                  {task.status.split('_').join(' ')}
-                </span>
-                <span
-                  className={`rounded-md px-2 py-1 ${task.review_status === 'approved' ? 'bg-emerald-900/40 text-emerald-200' : 'bg-amber-900/30 text-amber-200'}`}
-                >
-                  {task.review_status.split('_').join(' ')}
-                </span>
-              </div>
-              <h2 className="text-xl font-medium text-white break-words">{task.title}</h2>
-              <p className="text-base text-surface-400 mt-2 line-clamp-2 break-words">
-                {task.description}
-              </p>
-              <div className="text-sm text-surface-400 mt-5 flex flex-wrap justify-between gap-2">
-                <span>{task.owner}</span>
-                <span>{task.due_date ? `Due ${task.due_date}` : 'No due date'}</span>
-              </div>
-            </Link>
+            <TaskCard key={task.id} task={task} />
           ))}
         </div>
       )}
@@ -168,7 +211,7 @@ export function TasksPage() {
             const token = epoch.current;
             setLoading(true);
             try {
-              const data = await tasksApi.list(archived, tasks.length);
+              const data = await tasksApi.list(archived, tasks.length, awaitingReview);
               if (token === epoch.current) {
                 setTasks((old) => [...old, ...data]);
                 setMore(data.length === 50);

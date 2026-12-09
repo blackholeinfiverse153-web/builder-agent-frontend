@@ -15,6 +15,7 @@ import {
   ChevronRight,
   ShieldCheck,
   ClipboardList,
+  Bot,
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -38,16 +39,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onCloseMobile,
 }) => {
   const { user } = useAuth();
+  // Ordered by the delivery flow: task -> project -> build -> governed coding -> agent definitions.
   const navItems: NavItem[] = [
     { name: 'Task Workspace', to: '/tasks', icon: <ClipboardList className="w-4 h-4 shrink-0" /> },
-    { name: 'Coding Runtime', to: '/coding', icon: <Code2 className="w-4 h-4 shrink-0" /> },
-    { name: 'Dashboard', to: '/', icon: <LayoutDashboard className="w-4 h-4 shrink-0" /> },
     { name: 'Projects', to: '/projects', icon: <FolderGit2 className="w-4 h-4 shrink-0" /> },
     {
       name: 'Builder Workspace',
       to: '/workspace',
       icon: <Terminal className="w-4 h-4 shrink-0" />,
     },
+    { name: 'Coding Runtime', to: '/coding', icon: <Code2 className="w-4 h-4 shrink-0" /> },
+    { name: 'Builder Studio', to: '/studio', icon: <Bot className="w-4 h-4 shrink-0" /> },
+    { name: 'Dashboard', to: '/', icon: <LayoutDashboard className="w-4 h-4 shrink-0" /> },
     { name: 'Code Editor', to: '/editor', icon: <Code2 className="w-4 h-4 shrink-0" /> },
     { name: 'Preview', to: '/preview', icon: <Eye className="w-4 h-4 shrink-0" /> },
     { name: 'Sandbox', to: '/sandbox', icon: <Shield className="w-4 h-4 shrink-0" /> },
@@ -77,18 +80,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div className="h-14 border-b border-surface-800 px-4 flex items-center justify-between">
           {!collapsed ? (
             <div className="flex items-center gap-2.5 overflow-hidden">
-              <div className="w-7 h-7 rounded-lg bg-brand-600 flex items-center justify-center text-white font-bold text-xs shadow-md shrink-0">
+              <div className="w-7 h-7 rounded-lg bg-brand-600 flex items-center justify-center text-on-accent font-bold text-xs shadow-md shrink-0">
                 B
               </div>
               <div className="flex flex-col">
                 <span className="font-bold text-sm tracking-tight text-white leading-none">
                   BHIV BUILDER
                 </span>
-                <span className="text-[10px] font-mono text-brand-400 mt-0.5">AGENT SANDBOX</span>
+                <span className="text-xs font-mono text-brand-400 mt-0.5">AGENT SANDBOX</span>
               </div>
             </div>
           ) : (
-            <div className="w-7 h-7 mx-auto rounded-lg bg-brand-600 flex items-center justify-center text-white font-bold text-xs shadow-md">
+            <div className="w-7 h-7 mx-auto rounded-lg bg-brand-600 flex items-center justify-center text-on-accent font-bold text-xs shadow-md">
               B
             </div>
           )}
@@ -132,13 +135,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {/* Security / Isolation footer */}
         <div className="p-3 border-t border-surface-800/80 bg-surface-900/30">
           {!collapsed ? (
-            <div className="flex items-center gap-2.5 text-xs">
+            <div className="flex items-center gap-2.5 text-sm">
               <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
               <div className="overflow-hidden">
-                <p className="font-mono text-[11px] text-surface-300 font-medium truncate">
+                <p className="font-mono text-sm text-surface-300 font-medium truncate">
                   Sandbox Guard
                 </p>
-                <p className="text-[10px] text-surface-500 truncate">Approval Enforced</p>
+                <p className="text-sm text-surface-400 truncate">Approval Enforced</p>
               </div>
             </div>
           ) : (
