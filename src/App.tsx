@@ -37,6 +37,9 @@ const SettingsPage = lazy(() =>
   import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })),
 );
 const CodingPage = lazy(() => import('./pages/CodingPage').then((m) => ({ default: m.CodingPage })));
+const BuilderStudioPage = lazy(() =>
+  import('./pages/BuilderStudioPage').then((m) => ({ default: m.BuilderStudioPage })),
+);
 const TasksPage = lazy(() => import('./pages/TasksPage').then((m) => ({ default: m.TasksPage })));
 const NewTaskPage = lazy(() =>
   import('./pages/TasksPage').then((m) => ({ default: m.NewTaskPage })),
@@ -53,46 +56,47 @@ function BuilderArea() {
 export default function App() {
   return (
     <ThemeProvider>
-      <HashRouter>
-        <AuthProvider>
-          <Suspense
-            fallback={
-              <p role="status" className="p-6 text-ink-muted bg-canvas min-h-screen">
-                Loading workspace…
-              </p>
-            }
-          >
-            <Routes>
-              <Route path="/login" element={<LoginPage />} />
-              <Route
-                element={
-                  <ProtectedRoute>
-                    <AppShell />
-                  </ProtectedRoute>
-                }
-              >
-                <Route path="/tasks" element={<TasksPage />} />
-                <Route path="/tasks/new" element={<NewTaskPage />} />
-                <Route path="/tasks/:id" element={<TaskDetailPage />} />
-                <Route element={<BuilderArea />}>
-                  <Route path="/" element={<DashboardPage />} />
-                  <Route path="/projects" element={<ProjectsPage />} />
-                  <Route path="/projects/new" element={<NewProjectPage />} />
-                  <Route path="/workspace" element={<WorkspacePage />} />
-                  <Route path="/editor" element={<EditorPage />} />
-                  <Route path="/preview" element={<PreviewPage />} />
-                  <Route path="/sandbox" element={<SandboxPage />} />
-                  <Route path="/testing" element={<TestingPage />} />
-                  <Route path="/history" element={<HistoryPage />} />
-                  <Route path="/coding" element={<CodingPage />} />
-                </Route>
-                <Route path="/settings" element={<SettingsPage />} />
-                <Route path="*" element={<Navigate to="/" replace />} />
+    <HashRouter>
+      <AuthProvider>
+        <Suspense
+          fallback={
+            <p role="status" className="p-6 text-surface-300">
+              Loading workspace…
+            </p>
+          }
+        >
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+            <Route
+              element={
+                <ProtectedRoute>
+                  <AppShell />
+                </ProtectedRoute>
+              }
+            >
+              <Route path="/tasks" element={<TasksPage />} />
+              <Route path="/tasks/new" element={<NewTaskPage />} />
+              <Route path="/tasks/:id" element={<TaskDetailPage />} />
+              <Route element={<BuilderArea />}>
+                <Route path="/" element={<DashboardPage />} />
+                <Route path="/projects" element={<ProjectsPage />} />
+                <Route path="/projects/new" element={<NewProjectPage />} />
+                <Route path="/workspace" element={<WorkspacePage />} />
+                <Route path="/editor" element={<EditorPage />} />
+                <Route path="/preview" element={<PreviewPage />} />
+                <Route path="/sandbox" element={<SandboxPage />} />
+                <Route path="/testing" element={<TestingPage />} />
+                <Route path="/history" element={<HistoryPage />} />
+                <Route path="/coding" element={<CodingPage />} />
+                <Route path="/studio" element={<BuilderStudioPage />} />
               </Route>
-            </Routes>
-          </Suspense>
-        </AuthProvider>
-      </HashRouter>
+              <Route path="/settings" element={<SettingsPage />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Route>
+          </Routes>
+        </Suspense>
+      </AuthProvider>
+    </HashRouter>
     </ThemeProvider>
   );
 }

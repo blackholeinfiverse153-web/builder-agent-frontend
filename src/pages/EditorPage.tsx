@@ -163,13 +163,13 @@ export const EditorPage: React.FC = () => {
   return (
     <div className="h-[calc(100vh-5rem)] flex flex-col gap-3">
       {(errorMessage || filesError) && (
-        <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs font-mono flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400" />
+        <div className="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs font-mono flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
           <span className="flex-1">{errorMessage || filesError}</span>
           {errorMessage && (
             <button
               onClick={() => setErrorMessage(null)}
-              className="text-ink-muted hover:text-ink"
+              className="text-surface-500 hover:text-white"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -177,10 +177,10 @@ export const EditorPage: React.FC = () => {
         </div>
       )}
       {/* Editor Top Control Bar */}
-      <div className="flex items-center justify-between px-4 py-2 bg-panel border border-line rounded-lg text-xs shadow-sm">
+      <div className="flex items-center justify-between px-4 py-2 bg-surface-900/60 border border-surface-800 rounded-lg text-xs">
         <div className="flex items-center gap-3">
-          <Code2 className="w-4 h-4 text-brand-600 dark:text-brand-400" />
-          <span className="font-semibold text-ink font-mono">
+          <Code2 className="w-4 h-4 text-brand-400" />
+          <span className="font-semibold text-white font-mono">
             {activeFile ? activeFile.path : 'No file selected'}
           </span>
           {activeFile && (
@@ -189,24 +189,21 @@ export const EditorPage: React.FC = () => {
             </Badge>
           )}
           {isDirty ? (
-            <span className="flex items-center gap-1 text-[11px] font-mono text-amber-700 dark:text-amber-400">
-              <Circle className="w-2 h-2 fill-amber-500 dark:fill-amber-400" /> Unsaved changes
+            <span className="flex items-center gap-1 text-xs font-mono text-amber-400">
+              <Circle className="w-2 h-2 fill-amber-400" /> Unsaved changes
             </span>
           ) : savedMessage ? (
-            <span className="flex items-center gap-1 text-[11px] font-mono text-emerald-700 dark:text-emerald-400">
+            <span className="flex items-center gap-1 text-xs font-mono text-emerald-400">
               <Check className="w-3 h-3" /> All changes saved in SQLite
             </span>
           ) : (
-            <span className="text-[11px] font-mono text-ink-muted">Saved</span>
+            <span className="text-xs font-mono text-surface-400">Saved</span>
           )}
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="text-[11px] font-mono text-ink-muted mr-2 hidden sm:inline">
-            Shortcut:{' '}
-            <kbd className="px-1.5 py-0.5 rounded bg-elevated border border-line text-ink-secondary">
-              Ctrl+S
-            </kbd>
+          <span className="text-xs font-mono text-surface-400 mr-2 hidden sm:inline">
+            Shortcut: <kbd className="px-1.5 py-0.5 rounded bg-surface-800 text-surface-300">Ctrl+S</kbd>
           </span>
           <Button
             size="sm"
@@ -224,32 +221,32 @@ export const EditorPage: React.FC = () => {
       {/* Editor Main Grid */}
       <div className="flex-1 grid grid-cols-1 md:grid-cols-12 gap-3 min-h-0">
         {/* Left Column: File Selector (3 cols) */}
-        <div className="md:col-span-3 rounded-lg border border-line bg-panel flex flex-col overflow-hidden shadow-sm">
-          <div className="px-3 py-2 border-b border-line bg-elevated/60 flex items-center justify-between text-xs">
-            <span className="font-semibold text-ink-secondary font-mono flex items-center gap-1.5">
-              <FolderTree className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400" /> Project Files
+        <div className="md:col-span-3 rounded-lg border border-surface-800 bg-surface-900/40 flex flex-col overflow-hidden">
+          <div className="px-3 py-2 border-b border-surface-800 bg-surface-950/60 flex items-center justify-between text-xs">
+            <span className="font-semibold text-surface-300 font-mono flex items-center gap-1.5">
+              <FolderTree className="w-3.5 h-3.5 text-brand-400" /> Project Files
             </span>
             <div className="flex items-center gap-1">
               <button
                 onClick={handleCreateFile}
                 disabled={!activeProject}
-                className="p-1 rounded text-ink-muted hover:text-brand-600 dark:hover:text-brand-300 hover:bg-subtle transition-colors disabled:opacity-50"
+                className="p-1 rounded text-surface-400 hover:text-brand-300 hover:bg-surface-800 transition-colors disabled:opacity-50"
                 title="Create file"
               >
                 <Plus className="w-3.5 h-3.5" />
               </button>
-              <span className="text-[10px] font-mono text-ink-muted">
+              <span className="text-xs font-mono text-surface-400">
                 {currentFiles.length} files
               </span>
             </div>
           </div>
           <div className="flex-1 p-2 overflow-y-auto space-y-1">
             {projectsLoading || filesLoading ? (
-              <div className="p-4 text-center text-ink-muted font-mono text-xs flex items-center justify-center gap-2">
+              <div className="p-4 text-center text-surface-400 font-mono text-xs flex items-center justify-center gap-2">
                 <Loader2 className="w-4 h-4 animate-spin" /> Loading files...
               </div>
             ) : currentFiles.length === 0 ? (
-              <p className="text-ink-muted text-xs font-mono p-3 text-center">
+              <p className="text-surface-400 text-xs font-mono p-3 text-center">
                 {activeProject ? 'No files in this project yet.' : 'Select a project to view files.'}
               </p>
             ) : (
@@ -259,8 +256,8 @@ export const EditorPage: React.FC = () => {
                   onClick={() => handleSelectFile(file)}
                   className={`group flex items-center justify-between px-2.5 py-1.5 text-xs font-mono rounded cursor-pointer transition-colors ${
                     activeFile?.id === file.id
-                      ? 'bg-brand-50 text-brand-700 border border-brand-200 dark:bg-brand-600/20 dark:text-brand-300 dark:border-brand-500/30'
-                      : 'text-ink-muted hover:text-ink hover:bg-elevated border border-transparent'
+                      ? 'bg-brand-600/20 text-brand-300 border border-brand-500/30'
+                      : 'text-surface-400 hover:text-surface-200 hover:bg-surface-800/40 border border-transparent'
                   }`}
                 >
                   <div className="flex items-center gap-2 truncate">
@@ -272,7 +269,7 @@ export const EditorPage: React.FC = () => {
                       e.stopPropagation();
                       handleDeleteFile(file.id, file.path);
                     }}
-                    className="opacity-0 group-hover:opacity-100 p-0.5 rounded text-ink-muted hover:text-rose-600 dark:hover:text-rose-400 transition-opacity"
+                    className="opacity-0 group-hover:opacity-100 p-0.5 rounded text-surface-500 hover:text-rose-400 transition-opacity"
                     title="Delete file"
                   >
                     <Trash2 className="w-3 h-3" />
@@ -284,7 +281,7 @@ export const EditorPage: React.FC = () => {
         </div>
 
         {/* Right Column: CodeMirror Editor (9 cols) */}
-        <div className="md:col-span-9 rounded-lg border border-line bg-panel flex flex-col overflow-hidden shadow-sm">
+        <div className="md:col-span-9 rounded-lg border border-surface-800 bg-surface-950 flex flex-col overflow-hidden">
           {activeFile ? (
             <div className="flex-1 p-1 overflow-hidden">
               <CodeMirrorEditor
@@ -295,10 +292,10 @@ export const EditorPage: React.FC = () => {
               />
             </div>
           ) : (
-            <div className="h-full flex flex-col items-center justify-center text-ink-muted font-mono text-xs p-6 text-center">
-              <FileCode className="w-8 h-8 text-ink-faint mb-2" />
+            <div className="h-full flex flex-col items-center justify-center text-surface-400 font-mono text-xs p-6 text-center">
+              <FileCode className="w-8 h-8 text-surface-600 mb-2" />
               <p>No file selected</p>
-              <p className="text-[11px] text-ink-faint mt-1">
+              <p className="text-xs text-surface-400 mt-1">
                 Select a file from the explorer or create a new file to start editing.
               </p>
             </div>

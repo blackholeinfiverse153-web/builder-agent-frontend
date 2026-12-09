@@ -1,8 +1,16 @@
 # BHIV Builder Agent Frontend
 
-The new **Coding Runtime** at `/#/coding` adds assignment intake, server model selection, pinned source/diffs, plan approval, isolated test results, distinct review, revisions and feedback exports. Read [the workflow guide](docs/CODING_WORKFLOW.md) and [current coding evidence](review_packets/CODING_REVIEW_PACKET.md). Pair this build with the backend coding branch and its additive database migration. Actual runtime and external integration acceptance remain separate from a successful UI build.
+The new **Coding Runtime** at `/#/coding` adds assignment intake, server model selection, pinned source/diffs, plan approval, isolated test results, distinct review, revisions and feedback exports. Read [the workflow guide](docs/CODING_WORKFLOW.md) and the [review packet](review_packets/REVIEW_PACKET.md), whose newest section has the current evidence ([CODING_REVIEW_PACKET.md](review_packets/CODING_REVIEW_PACKET.md) is the 5 December record). Pair this build with the backend coding branch and its additive database migration. Actual runtime and external integration acceptance remain separate from a successful UI build.
 
 The **Task Workspace** at `/#/tasks` implements the foundation brief: task creation/edit/archive, module context, seven-section guidance/editing/review, assignments, candidate-safe testing/evidence records and exports. Existing source-workspace features remain available to builders. See [foundation workflows and setup](docs/FOUNDATION_WORKFLOW.md), [contribution rules](CONTRIBUTING.md) and the current [review packet](review_packets/REVIEW_PACKET.md).
+
+**Task → project → coding.** On a task's page, the **Delivery project** panel links the task to one of your projects or creates a project from the task, and **Start coding** opens `/#/coding?task=<id>` with the assignment prefilled from the task. Start coding is offered only when the plan is approved, a project is linked, the task is not archived and you are the task owner or its assigned builder. The **Projects** page lists the tasks linked to each project. The link is a record: a coding run works in the repository enrolled in the operator's runtime manifest, not in the project's files, and nothing is written back to the project yet.
+
+**Builder Studio** at `/#/studio` keeps versioned coding-agent definitions (instruction, model profiles, repositories and operations) with a governed lifecycle: draft, deterministic server checks, approval by a builder who did not create or edit that version (or a version it was cloned from), activation by the supervisor (or the creator when no supervisor is set), suspension (kill switch) and retirement. An active version can be pinned to a Coding Runtime run, where it can only narrow the operator's grant. It is a local development stand-in, not BHIV Agent Builder/Registry approval.
+
+**Light and dark themes.** Switch with the sun/moon button in the top bar, on the sign-in page (so you can choose before signing in) or under **Settings → Appearance**. The choice is saved in this browser only (`localStorage` key `bhiv-theme`); until you choose, the app follows the operating-system setting. A choice saved by the earlier upstream theme build under `bhiv_theme` is still read but never written, and `bhiv-theme` wins when both exist.
+
+**Backend design notes** live in the paired backend repository, [builder-agent-backend](https://github.com/blackholeinfiverse153-web/builder-agent-backend): `docs/ARCHITECTURE_AND_LEARNING.md` (the brief → plan → project → coding flow, components and the status of the learning loop) and `docs/BUILDER_STUDIO.md` (the Studio API, lifecycle rules and Coding Runtime binding). In the usual sibling checkout, open [ARCHITECTURE_AND_LEARNING.md](../upstream-backend/docs/ARCHITECTURE_AND_LEARNING.md) and [BUILDER_STUDIO.md](../upstream-backend/docs/BUILDER_STUDIO.md).
 
 The existing React/TypeScript/Vite workspace, enhanced for versioned source review. Project management, CodeMirror editing, authentication and Gemini proposal review remain. Route loading defers editor code until it is needed.
 
@@ -42,7 +50,7 @@ The downloaded JSON packet contains bounded proposed source, per-file hashes, va
 
 ## Real browser checks
 
-`npm run test:browser` serves the production build and starts the sibling backend's `tests/browser_server.py` with a temporary migrated SQLite database. It exercises actual HTTP and browser behavior with a **deterministic offline provider double**; it does not call Gemini. Install the backend dependencies first and set these paths if your layout differs:
+`npm run test:browser` serves the production build and starts the sibling backend's `tests/browser_server.py` with a temporary migrated SQLite database. It exercises actual HTTP and browser behavior with **deterministic offline doubles** for the AI provider, the coding model and the container runner; it does not call Gemini or any other live model, and it runs no real container. Install the backend dependencies first and set these paths if your layout differs:
 
 ```powershell
 $env:BHIV_BACKEND_DIR = 'C:\path\to\builder-agent-backend'

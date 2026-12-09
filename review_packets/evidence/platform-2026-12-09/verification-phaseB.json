@@ -1,0 +1,144 @@
+{
+  "schema": "bhiv-verification/2026-12-09-phaseB",
+  "scope": "Uncommitted Phase A (people directory, account pickers, notifications, Builder email) and Phase B (local Niyantran stack, Niyantran adapter and UI, Parikshak stand-in, SETU outbox, BIQOS snapshot, demo launcher) on top of backend f89574d / frontend e51be7e",
+  "backend": {
+    "full_suite": {
+      "command": "python -m pytest -q -p no:cacheprovider",
+      "passed": 811,
+      "skipped": 15,
+      "failed": 0,
+      "duration_seconds": 397.6,
+      "skipped_reasons": "12 PostgreSQL (no disposable server), 2 real-Docker gated, 1 opt-in live model"
+    },
+    "ci_lint": "all 8 ruff steps in .github/workflows/verify.yml passed; 56 changed Python files formatted",
+    "developer_db_copy_migration": {
+      "alembic_exit": 0,
+      "alembic_stderr_tail": [
+        "INFO  [alembic.runtime.migration] Context impl SQLiteImpl.",
+        "INFO  [alembic.runtime.migration] Will assume non-transactional DDL.",
+        "INFO  [alembic.runtime.migration] Running upgrade b715c4d20a61 -> c41d7e2a9b10, Link Builder tasks to the project they are delivered in, and to their PMC task.",
+        "INFO  [alembic.runtime.migration] Running upgrade c41d7e2a9b10 -> d5a8e3f1c2b4, Builder Studio: local development agent definitions, versions and events.",
+        "INFO  [alembic.runtime.migration] Running upgrade d5a8e3f1c2b4 -> e3f1a9c7b2d4, People directory notifications: in-app notifications and Builder email state.",
+        "INFO  [alembic.runtime.migration] Running upgrade e3f1a9c7b2d4 -> f8c2d4a6b9e1, Niyantran adapter: linked identities, imported tasks and the action audit."
+      ],
+      "before": {
+        "revision": "b715c4d20a61",
+        "integrity": "ok"
+      },
+      "after": {
+        "revision": "f8c2d4a6b9e1",
+        "integrity": "ok"
+      },
+      "existing_tables_row_counts_preserved": true,
+      "row_counts": {
+        "activity_history": [
+          5,
+          5
+        ],
+        "builder_tasks": [
+          2,
+          2
+        ],
+        "coding_budgets": [
+          0,
+          0
+        ],
+        "coding_leases": [
+          0,
+          0
+        ],
+        "coding_runs": [
+          0,
+          0
+        ],
+        "execution_jobs": [
+          0,
+          0
+        ],
+        "generation_jobs": [
+          1,
+          1
+        ],
+        "guidance_attempts": [
+          1,
+          1
+        ],
+        "project_files": [
+          2,
+          2
+        ],
+        "projects": [
+          1,
+          1
+        ],
+        "prompts": [
+          1,
+          1
+        ],
+        "task_events": [
+          8,
+          8
+        ],
+        "task_records": [
+          0,
+          0
+        ],
+        "test_results": [
+          0,
+          0
+        ],
+        "users": [
+          2,
+          2
+        ]
+      },
+      "new_tables": [
+        "agent_definitions",
+        "agent_events",
+        "agent_versions",
+        "external_identities",
+        "external_task_imports",
+        "integration_actions",
+        "notifications"
+      ],
+      "builder_tasks_new_columns": [
+        "project_id",
+        "external_ref"
+      ],
+      "agent_versions_has_author_ids": true,
+      "note": "Read-only copy via the SQLite backup API; the developer database itself was not modified."
+    },
+    "secret_scan": "No credential patterns and none of the 14 locally generated secret values (Niyantran local env keys, demo account passwords) appear in any file to be committed; .local/ and .runtime/ are git-ignored."
+  },
+  "frontend": {
+    "typecheck": "npx tsc -p tsconfig.json --noEmit: exit 0",
+    "unit": {
+      "files": 22,
+      "passed": 323,
+      "failed": 0
+    },
+    "build": "npm run build: passed (existing >500 kB CodeMirror chunk warning only)",
+    "browser_suite": {
+      "result": "passed",
+      "checks": 56,
+      "run_at": "2026-12-09T11:22:21.863Z",
+      "provider": "deterministic offline test double",
+      "coding_runner": "explicit offline test double; no real container execution",
+      "live_model_tested": false
+    }
+  },
+  "local_demo_e2e": {
+    "command": "python -m scripts.demo.demo e2e --confirm-reset",
+    "result": "PASSED 37/37 steps",
+    "what_was_real": "the locally run Niyantran (BHIV-SYSTEM/bhiv-workflow-blackhole @ ae0ed40, Docker, internal network without an internet route), the local Parikshak stand-in (our code, labelled), Mailpit",
+    "what_was_a_double": "Builder's coding model and container runner (fixture doubles); no live model call and no real container in this automated check",
+    "evidence": "review_packets/evidence/niyantran-demo-2026-12-09/ (e2e.json, mailpit-messages.json, standin-ledger-excerpt.json, screenshots)",
+    "stack_state_after": "reset and reseeded: two Approved demo tasks, no submissions, Mailpit empty"
+  },
+  "not_verified": [
+    "Live Gemini planning and real Docker test execution through the demo UI (they run at demo time)",
+    "PostgreSQL for the new tables; hosted CI on GitHub",
+    "Any deployed BHIV service (deliberately never contacted); real Parikshak (a local stand-in is used); Pravesh SSO",
+    "Human acceptance of the demo flow"
+  ]
+}

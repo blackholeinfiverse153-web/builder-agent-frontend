@@ -19,8 +19,6 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     switch (pathname) {
       case '/':
         return 'Developer Dashboard';
-      case '/coding':
-        return 'Coding Runtime';
       case '/projects':
         return 'Projects Directory';
       case '/projects/new':
@@ -37,6 +35,10 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         return 'Test Suite & Runner';
       case '/history':
         return 'Activity & Generation History';
+      case '/coding':
+        return 'Coding Runtime';
+      case '/studio':
+        return 'Builder Studio';
       case '/settings':
         return 'Platform Settings';
       default:
@@ -45,7 +47,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   };
 
   return (
-    <div className="min-h-screen bg-canvas text-ink flex flex-col font-sans antialiased selection:bg-brand-500 selection:text-white transition-colors duration-200">
+    <div className="min-h-screen bg-surface-950 text-slate-100 flex flex-col font-sans antialiased selection:bg-brand-500 selection:text-on-accent">
       <Sidebar
         collapsed={collapsed}
         onToggleCollapse={() => setCollapsed(!collapsed)}

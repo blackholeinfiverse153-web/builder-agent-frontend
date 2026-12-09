@@ -12,10 +12,10 @@ export const StatusIndicator: React.FC<StatusIndicatorProps> = ({
   size = 'md',
 }) => {
   const dotStyles = {
-    online: 'bg-emerald-500 dark:bg-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.45)]',
-    offline: 'bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.45)]',
-    warning: 'bg-amber-500 dark:bg-amber-400 shadow-[0_0_8px_rgba(245,158,11,0.45)]',
-    idle: 'bg-ink-faint',
+    online: 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.5)]',
+    offline: 'bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.5)]',
+    warning: 'bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.5)]',
+    idle: 'bg-surface-500',
   }[status];
 
   const dotSize = size === 'sm' ? 'w-2 h-2' : 'w-2.5 h-2.5';
@@ -28,7 +28,7 @@ export const StatusIndicator: React.FC<StatusIndicatorProps> = ({
         )}
         <span className={`relative inline-flex rounded-full ${dotSize} ${dotStyles}`} />
       </span>
-      {label && <span className="text-xs font-mono text-ink-secondary">{label}</span>}
+      {label && <span className="text-xs font-mono text-surface-300">{label}</span>}
     </div>
   );
 };

@@ -1,0 +1,157 @@
+{
+  "schema": "bhiv-verification/2026-12-09",
+  "recorded_at": "2026-12-09",
+  "scope": "Uncommitted 8-9 Dec change set on feat/governed-coding-runtime (backend parent f1cb4ba, frontend parent d84381f)",
+  "backend": {
+    "full_suite": {
+      "command": "python -m pytest -q -p no:cacheprovider",
+      "passed": 565,
+      "skipped": 15,
+      "failed": 0,
+      "errors": 0,
+      "started": "2026-12-09T10:29:04+04:00",
+      "duration_seconds": 195.4,
+      "skipped_reasons": {
+        "no disposable PostgreSQL test database configured": 12,
+        "actual Docker integration requires an explicitly enabled authorised Linux daemon and pinned images": 2,
+        "live model inference is opt-in (private key, may be billed)": 1
+      }
+    },
+    "ci_lint_set": {
+      "command": "python -m ruff check --select E4,E7,E9,F,I <all paths listed in .github/workflows/verify.yml>",
+      "result": "All checks passed (50 paths)"
+    },
+    "format": {
+      "command": "python -m ruff format --check <changed Python files>",
+      "result": "32 files already formatted"
+    },
+    "developer_db_copy_migration": {
+      "alembic_exit": 0,
+      "alembic_stderr_tail": [
+        "INFO  [alembic.runtime.migration] Context impl SQLiteImpl.",
+        "INFO  [alembic.runtime.migration] Will assume non-transactional DDL.",
+        "INFO  [alembic.runtime.migration] Running upgrade b715c4d20a61 -> c41d7e2a9b10, Link Builder tasks to the project they are delivered in, and to their PMC task.",
+        "INFO  [alembic.runtime.migration] Running upgrade c41d7e2a9b10 -> d5a8e3f1c2b4, Builder Studio: local development agent definitions, versions and events."
+      ],
+      "before": {
+        "revision": "b715c4d20a61",
+        "integrity": "ok"
+      },
+      "after": {
+        "revision": "d5a8e3f1c2b4",
+        "integrity": "ok"
+      },
+      "existing_tables_row_counts_preserved": true,
+      "row_counts": {
+        "activity_history": [
+          5,
+          5
+        ],
+        "builder_tasks": [
+          2,
+          2
+        ],
+        "coding_budgets": [
+          0,
+          0
+        ],
+        "coding_leases": [
+          0,
+          0
+        ],
+        "coding_runs": [
+          0,
+          0
+        ],
+        "execution_jobs": [
+          0,
+          0
+        ],
+        "generation_jobs": [
+          1,
+          1
+        ],
+        "guidance_attempts": [
+          1,
+          1
+        ],
+        "project_files": [
+          2,
+          2
+        ],
+        "projects": [
+          1,
+          1
+        ],
+        "prompts": [
+          1,
+          1
+        ],
+        "task_events": [
+          8,
+          8
+        ],
+        "task_records": [
+          0,
+          0
+        ],
+        "test_results": [
+          0,
+          0
+        ],
+        "users": [
+          2,
+          2
+        ]
+      },
+      "new_tables": [
+        "agent_definitions",
+        "agent_events",
+        "agent_versions"
+      ],
+      "builder_tasks_new_columns": [
+        "project_id",
+        "external_ref"
+      ],
+      "agent_versions_has_author_ids": true,
+      "note": "Read-only copy of the developer SQLite database made with the SQLite backup API; the original database was not modified or migrated."
+    },
+    "secret_pattern_scan": "No credential patterns in changed/new files; one match is the pre-existing commented placeholder DATABASE_URL example in .env.example (not a secret)."
+  },
+  "frontend": {
+    "typecheck": {
+      "command": "npx tsc -p tsconfig.json --noEmit",
+      "exit": 0
+    },
+    "unit": {
+      "command": "npx vitest run",
+      "files": 14,
+      "passed": 199,
+      "failed": 0
+    },
+    "build": {
+      "command": "npm run build",
+      "result": "passed (existing >500 kB CodeMirror chunk warning only)"
+    },
+    "browser_suite": {
+      "command": "npm run test:browser",
+      "result": "passed",
+      "checks": 56,
+      "run_at": "2026-12-09T06:30:05.773Z",
+      "transport": "real HTTP",
+      "database": "fresh migrated SQLite",
+      "provider": "deterministic offline test double",
+      "coding_runner": "explicit offline test double; no real container execution",
+      "live_model_tested": false,
+      "generated_code_executed": false
+    }
+  },
+  "not_verified": [
+    "PostgreSQL runtime (12 PostgreSQL tests skipped; two new PostgreSQL race tests written, not run)",
+    "Real Docker execution in this run (2 tests skipped; last real-container evidence is from 8 Dec)",
+    "Live model calls (none made in this verification)",
+    "Hosted CI on GitHub",
+    "Human UI acceptance, PARIKSHAK validation, BHIV Registry approval and SETU PMC closure",
+    "Live UniGuru, TANTRA, Niyantran, SETU and BIQOS integrations"
+  ]
+}

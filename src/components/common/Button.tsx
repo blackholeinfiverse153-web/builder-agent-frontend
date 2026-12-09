@@ -18,16 +18,18 @@ export const Button: React.FC<ButtonProps> = ({
   disabled,
   ...props
 }) => {
-  const baseStyles = 'inline-flex items-center justify-center font-medium rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500/50 disabled:opacity-50 disabled:cursor-not-allowed select-none';
+  const baseStyles = 'inline-flex items-center justify-center font-medium rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500/50 disabled:cursor-not-allowed select-none';
 
+  // Disabled buttons switch to neutral colours instead of fading to 50% opacity, so the label
+  // stays legible in both themes while clearly reading as unavailable. `disabled:` utilities
+  // come after `hover:` in the generated CSS, so hovering a disabled button changes nothing.
+  const solidDisabled = 'disabled:bg-surface-800 disabled:text-surface-400 disabled:border-surface-700 disabled:shadow-none';
   const variantStyles = {
-    primary:
-      'bg-brand-600 hover:bg-brand-700 dark:hover:bg-brand-500 text-white shadow-sm border border-brand-600 dark:border-brand-500/30',
-    secondary: 'bg-elevated hover:bg-subtle text-ink border border-line-strong',
-    outline: 'border border-line-strong hover:bg-elevated text-ink-secondary hover:text-ink',
-    danger:
-      'bg-rose-600 hover:bg-rose-700 dark:hover:bg-rose-500 text-white border border-rose-600 dark:border-rose-500/30',
-    ghost: 'text-ink-muted hover:text-ink hover:bg-elevated',
+    primary: `bg-brand-600 hover:bg-brand-500 text-on-accent shadow-sm border border-brand-500/30 ${solidDisabled}`,
+    secondary: 'bg-surface-800 hover:bg-surface-700 text-surface-100 border border-surface-700 disabled:bg-surface-900 disabled:text-surface-400 disabled:border-surface-800',
+    outline: 'border border-surface-700 hover:bg-surface-800 text-surface-300 hover:text-white disabled:bg-transparent disabled:text-surface-500 disabled:border-surface-800',
+    danger: `bg-rose-600 hover:bg-rose-500 text-on-accent border border-rose-500/30 ${solidDisabled}`,
+    ghost: 'text-surface-400 hover:text-surface-100 hover:bg-surface-800/60 disabled:bg-transparent disabled:text-surface-500',
   }[variant];
 
   const sizeStyles = {

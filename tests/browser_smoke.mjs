@@ -5,11 +5,13 @@ import { createServer } from 'node:http';
 import { createServer as createSocket } from 'node:net';
 import { spawn } from 'node:child_process';
 import { promises as fs } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer-core';
 import { runFoundationWorkflow } from './foundation_workflow.mjs';
 import { runCodingWorkflow } from './coding_workflow.mjs';
+import { runPlatformWorkflow } from './platform_workflow.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const backend = path.resolve(
@@ -18,6 +20,9 @@ const backend = path.resolve(
 const cacheRoot = path.join(root, '.cache');
 await fs.mkdir(cacheRoot, { recursive: true });
 const temporary = await fs.mkdtemp(path.join(cacheRoot, 'browser-'));
+// Coding workspaces live outside the project tree: a running Vite dev server watches
+// this folder, and on Windows its directory handles block the atomic workspace rename.
+const codingTemporary = await fs.mkdtemp(path.join(os.tmpdir(), 'bhiv-coding-browser-'));
 const schemaRecovery = process.argv.includes('--schema-recovery');
 const evidenceDir = process.env.BHIV_EVIDENCE_DIR
   ? path.resolve(process.env.BHIV_EVIDENCE_DIR)
@@ -100,7 +105,7 @@ try {
     GEMINI_API_KEY: 'offline-test-double',
     PROMPT_RATE_LIMIT_SECONDS: '0',
     REQUIRE_HUMAN_APPROVAL: 'true',
-    BHIV_BROWSER_CODING_BASE: temporary,
+    BHIV_BROWSER_CODING_BASE: codingTemporary,
     GROQ_API_KEY: '',
     OPENROUTER_API_KEY: '',
   };
@@ -284,7 +289,7 @@ try {
   const files = () => api(`/projects/${project.id}/files`);
   await page.evaluate((id) => sessionStorage.setItem('bhiv_active_project_id', id), project.id);
   await page.goto(uiBase + '/#/workspace');
-  await page.waitForSelector('input[aria-label="Build instruction"]');
+  await page.waitForSelector('textarea[aria-label="Build instruction"]');
   await until(
     async () =>
       (await page.$eval('select[aria-label="Active project"]', (s) => s.value).catch(() => '')) ===
@@ -292,7 +297,7 @@ try {
     'project selected',
   );
   const submit = async (instruction) => {
-    const input = await page.$('input[aria-label="Build instruction"]');
+    const input = await page.$('textarea[aria-label="Build instruction"]');
     await input.click();
     await input.evaluate((element) => element.select());
     await input.press('Backspace');
@@ -366,7 +371,7 @@ try {
   await submit('fail provider');
   await waitText('Generation Failed');
   assert.equal(
-    await page.$eval('input[aria-label="Build instruction"]', (input) => input.value),
+    await page.$eval('textarea[aria-label="Build instruction"]', (input) => input.value),
     'fail provider',
   );
   results.push('provider failure preserves instruction for manual retry');
@@ -411,12 +416,81 @@ try {
   assert.equal(await page.evaluate(() => window.generatedCodeExecuted), undefined);
   assert.equal(await textVisible('<script>window.generatedCodeExecuted'), true);
   results.push('proposed HTML rendered as inert text');
+
+  // Short laptop screen with a pending proposal: the page itself does not scroll, the
+  // conversation keeps most of its column, the review strip is one line, and the approval
+  // card sits above its source preview with every control unclipped.
+  await page.setViewport({ width: 1280, height: 720 });
+  await delay(400);
+  const laptop = await page.evaluate(() => {
+    const q = (selector) => document.querySelector(selector);
+    const card = q('[data-testid="pending-proposal"]');
+    const unclipped = (el) => {
+      if (!el) return 'missing';
+      const r = el.getBoundingClientRect();
+      if (r.height <= 0 || r.top < 0 || r.bottom > innerHeight + 0.5 || r.right > innerWidth + 0.5)
+        return `outside the viewport (${Math.round(r.top)}..${Math.round(r.bottom)})`;
+      for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+        const style = getComputedStyle(a);
+        if (style.overflowX === 'visible' && style.overflowY === 'visible') continue;
+        const b = a.getBoundingClientRect();
+        if (r.top < b.top - 0.5 || r.bottom > b.bottom + 0.5) return `clipped by ${a.getAttribute('data-testid') || a.tagName}`;
+      }
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return hit === el || el.contains(hit) ? 'ok' : 'covered';
+    };
+    const button = (text) => [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === text);
+    const list = q('[data-testid="workspace-messages"]');
+    return {
+      pageHeight: document.documentElement.scrollHeight,
+      pageWidth: document.documentElement.scrollWidth,
+      messages: list?.clientHeight ?? 0,
+      // The list was following the newest message before the resize; it still shows it.
+      fromEnd: list ? Math.round(list.scrollHeight - list.scrollTop - list.clientHeight) : -1,
+      placement: card?.getAttribute('data-placement'),
+      inPreview: !!card?.closest('[data-testid="workspace-preview-column"]'),
+      reviewStrip: q('[aria-label="Review evidence"]')?.getBoundingClientRect().height ?? Infinity,
+      output: q('[aria-controls="workspace-output-body"]')?.getAttribute('aria-expanded'),
+      controls: {
+        instruction: unclipped(q('textarea[aria-label="Build instruction"]')),
+        submit: unclipped(button('Submit')),
+        approve: unclipped(button('Approve & Apply Changes')),
+        reject: unclipped(button('Reject Proposal')),
+        download: unclipped(button('Download review packet')),
+        firstFile: unclipped(card?.querySelector('button[aria-pressed]')),
+      },
+    };
+  });
+  assert.ok(laptop.pageHeight <= 721, `1280x720 workspace page scrolls (${laptop.pageHeight}px)`);
+  assert.ok(laptop.pageWidth <= 1281, `1280x720 workspace page is ${laptop.pageWidth}px wide`);
+  assert.ok(laptop.messages >= 200, `conversation list is only ${laptop.messages}px tall at 1280x720`);
+  assert.ok(
+    laptop.fromEnd >= 0 && laptop.fromEnd <= 2,
+    `the newest message left view after the resize (${laptop.fromEnd}px from the end)`,
+  );
+  assert.equal(laptop.placement, 'review');
+  assert.ok(laptop.inPreview, 'the pending card sits in the preview column');
+  assert.ok(laptop.reviewStrip <= 60, `review strip is ${laptop.reviewStrip}px tall`);
+  assert.equal(laptop.output, 'false', 'the output panel starts collapsed');
+  for (const [name, state] of Object.entries(laptop.controls)) assert.equal(state, 'ok', `${name}: ${state}`);
+  await page.screenshot({ path: path.join(evidenceDir, 'workspace-1280x720.png') });
+  results.push(
+    '1280x720 workspace with a pending proposal: no page scroll, conversation keeps its column, one-line review strip, approval card above its preview with files, Approve/Reject and Submit unclipped',
+  );
+
   await page.setViewport({ width: 390, height: 844 });
   await delay(400); // Let the sidebar's responsive transition finish before measuring.
   await page.screenshot({ path: path.join(evidenceDir, 'workspace-mobile.png'), fullPage: true });
   assert.ok(
     await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
     'Mobile layout overflows horizontally',
+  );
+  assert.equal(
+    await page.$eval('[data-testid="pending-proposal"]', (card) =>
+      card.closest('[data-testid="workspace-chat-column"]') ? card.getAttribute('data-placement') : 'elsewhere',
+    ),
+    'chat',
+    'on a phone the pending card stays in the conversation column',
   );
   results.push('390px workspace fits the viewport');
   await page.goto(uiBase + '/#/sandbox');
@@ -438,6 +512,7 @@ try {
     results,
   });
   await runCodingWorkflow({page, click, waitText, textVisible, until, uiBase, apiBase, evidenceDir, results});
+  await runPlatformWorkflow({page, click, waitText, textVisible, until, uiBase, apiBase, evidenceDir, results});
   assert.deepEqual(errors, []);
   results.push('no browser page errors');
   await fs.writeFile(
@@ -464,6 +539,8 @@ try {
   );
   console.log(JSON.stringify({ result: 'passed', checks: results }, null, 2));
 } catch (error) {
+  // The fixture API's own log (e.g. a server-side traceback) explains UI timeouts.
+  await fs.writeFile(path.join(cacheRoot, 'browser-server.log'), String(serverOutput || '')).catch(() => {});
   if (page) {
     await page
       .screenshot({ path: path.join(cacheRoot, 'browser-failure.png'), fullPage: true })
@@ -494,4 +571,14 @@ try {
   if (!path.resolve(temporary).startsWith(path.resolve(cacheRoot) + path.sep))
     throw new Error('Unsafe temporary path');
   await fs.rm(temporary, { recursive: true, force: true });
+  if (!path.basename(codingTemporary).startsWith('bhiv-coding-browser-') ||
+      !path.resolve(codingTemporary).startsWith(path.resolve(os.tmpdir()) + path.sep))
+    throw new Error('Unsafe coding temporary path');
+  // Workspace files are read-only by design; make them writable before removal.
+  await fs.rm(codingTemporary, { recursive: true, force: true, maxRetries: 3 }).catch(async () => {
+    for (const name of await fs.readdir(codingTemporary, { recursive: true })) {
+      await fs.chmod(path.join(codingTemporary, name), 0o666).catch(() => {});
+    }
+    await fs.rm(codingTemporary, { recursive: true, force: true });
+  });
 }

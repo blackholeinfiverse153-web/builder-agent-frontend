@@ -33,29 +33,29 @@ export const DashboardPage: React.FC = () => {
     <div className="space-y-6 max-w-7xl mx-auto">
       <Link
         to="/tasks"
-        className="block rounded-xl border border-brand-200 dark:border-brand-500/40 bg-brand-50/70 dark:bg-brand-600/10 p-5 hover:bg-brand-100/70 dark:hover:bg-brand-600/20 transition-colors"
+        className="block rounded-xl border border-brand-500/40 bg-brand-600/10 p-5 hover:bg-brand-600/20"
       >
-        <span className="block text-xl font-semibold text-ink">Open the task workspace</span>
-        <span className="block text-base text-ink-secondary mt-2">
+        <span className="block text-xl font-semibold text-white">Open the task workspace</span>
+        <span className="block text-base text-surface-300 mt-2">
           Plan assigned work, review seven-section guidance, and collect testing and handover
           evidence.
         </span>
       </Link>
       {/* Welcome & Platform Overview */}
-      <div className="rounded-xl border border-line bg-panel p-6 shadow-sm dark:shadow-xl relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-brand-500/10 rounded-full blur-3xl -z-10" />
+      <div className="rounded-xl border border-surface-800 bg-gradient-to-r from-surface-900/80 via-surface-900/40 to-surface-950 p-6 shadow-xl relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-96 h-96 bg-brand-600/10 rounded-full blur-3xl -z-10" />
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2 mb-1">
-              <span className="text-xs font-mono uppercase tracking-wider text-brand-700 dark:text-brand-400 bg-brand-50 dark:bg-brand-500/10 px-2.5 py-0.5 rounded border border-brand-200 dark:border-brand-500/20">
+              <span className="text-xs font-mono uppercase tracking-wider text-brand-400 bg-brand-500/10 px-2.5 py-0.5 rounded border border-brand-500/20">
                 Source review workspace
               </span>
-              <span className="text-xs text-ink-muted font-mono">v0.1.0</span>
+              <span className="text-xs text-surface-400 font-mono">v0.1.0</span>
             </div>
-            <h1 className="text-2xl font-bold text-ink tracking-tight">
+            <h1 className="text-2xl font-bold text-white tracking-tight">
               BHIV Builder Agent Sandbox
             </h1>
-            <p className="text-ink-muted text-xs sm:text-sm mt-1 max-w-2xl leading-relaxed">
+            <p className="text-surface-400 text-xs sm:text-sm mt-1 max-w-2xl leading-relaxed">
               Generate bounded source proposals, inspect changes, and record human approval with
               persistent review evidence. Code execution is unavailable in this release.
             </p>
@@ -81,17 +81,17 @@ export const DashboardPage: React.FC = () => {
         <Card
           title="Backend Service"
           subtitle="FastAPI Runtime"
-          icon={<Server className="w-4 h-4 text-brand-600 dark:text-brand-400" />}
+          icon={<Server className="w-4 h-4 text-brand-400" />}
           footer={
-            <div className="flex items-center justify-between font-mono text-[11px]">
-              <span className="text-ink-muted">Endpoint:</span>
-              <span className="text-ink-secondary truncate max-w-[180px]">/api/v1/health</span>
+            <div className="flex items-center justify-between font-mono text-xs">
+              <span className="text-surface-400">Endpoint:</span>
+              <span className="text-surface-400 truncate max-w-[180px]">/api/v1/health</span>
             </div>
           }
         >
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs text-ink-muted">Connection:</span>
+              <span className="text-xs text-surface-400">Connection:</span>
               {isConnected ? (
                 <Badge variant="success">Connected</Badge>
               ) : healthLoading ? (
@@ -101,14 +101,14 @@ export const DashboardPage: React.FC = () => {
               )}
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-xs text-ink-muted">Python Environment:</span>
-              <span className="text-xs font-mono text-ink">
+              <span className="text-xs text-surface-400">Python Environment:</span>
+              <span className="text-xs font-mono text-surface-200">
                 {health?.python_version ? `Python ${health.python_version}` : 'Unknown'}
               </span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-xs text-ink-muted">Database configuration:</span>
-              <span className="text-xs font-mono text-ink">
+              <span className="text-xs text-surface-400">Database configuration:</span>
+              <span className="text-xs font-mono text-surface-200">
                 {!health
                   ? healthLoading
                     ? 'Checking...'
@@ -125,28 +125,28 @@ export const DashboardPage: React.FC = () => {
         <Card
           title="AI Provider Adapter"
           subtitle="Inference Configuration"
-          icon={<Cpu className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />}
+          icon={<Cpu className="w-4 h-4 text-cyan-400" />}
           footer={
-            <div className="flex items-center justify-between font-mono text-[11px]">
-              <span className="text-ink-muted">Generation Gate:</span>
+            <div className="flex items-center justify-between font-mono text-xs">
+              <span className="text-surface-400">Generation Gate:</span>
               <span className={aiStatus.gateTextClass}>{aiStatus.gateLabel}</span>
             </div>
           }
         >
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs text-ink-muted">Configured Provider:</span>
+              <span className="text-xs text-surface-400">Configured Provider:</span>
               <Badge variant={aiStatus.badgeVariant}>{aiStatus.badgeLabel}</Badge>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-xs text-ink-muted">Pluggable Interface:</span>
+              <span className="text-xs text-surface-400">Pluggable Interface:</span>
               <span
-                className={`text-xs font-mono ${aiStatus.state === 'unavailable' ? 'text-rose-700 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}`}
+                className={`text-xs font-mono ${aiStatus.state === 'unavailable' ? 'text-rose-400' : 'text-emerald-400'}`}
               >
                 {aiStatus.state === 'unavailable' ? 'Offline' : 'Ready'}
               </span>
             </div>
-            <p className="text-[11px] text-ink-muted leading-relaxed">{aiStatus.description}</p>
+            <p className="text-xs text-surface-400 leading-relaxed">{aiStatus.description}</p>
           </div>
         </Card>
 
@@ -154,10 +154,10 @@ export const DashboardPage: React.FC = () => {
         <Card
           title="Execution Sandbox"
           subtitle="Security & Isolation"
-          icon={<Shield className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />}
+          icon={<Shield className="w-4 h-4 text-emerald-400" />}
           footer={
-            <div className="flex items-center justify-between font-mono text-[11px]">
-              <span className="text-ink-muted">Approval Policy:</span>
+            <div className="flex items-center justify-between font-mono text-xs">
+              <span className="text-surface-400">Approval Policy:</span>
               <span className={`font-medium ${approvalStatus.textClass}`}>
                 {approvalStatus.policyLabel}
               </span>
@@ -166,14 +166,14 @@ export const DashboardPage: React.FC = () => {
         >
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs text-ink-muted">Human Approval:</span>
+              <span className="text-xs text-surface-400">Human Approval:</span>
               <Badge variant={approvalStatus.badgeVariant}>{approvalStatus.badgeLabel}</Badge>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-xs text-ink-muted">Code execution:</span>
-              <span className="text-xs font-mono text-ink">Unavailable</span>
+              <span className="text-xs text-surface-400">Code execution:</span>
+              <span className="text-xs font-mono text-surface-200">Unavailable</span>
             </div>
-            <p className="text-[11px] text-ink-muted leading-relaxed">
+            <p className="text-xs text-surface-400 leading-relaxed">
               AI proposals never write project files automatically; explicit human approval is
               required before changes are applied.
             </p>
@@ -185,11 +185,11 @@ export const DashboardPage: React.FC = () => {
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-base font-semibold text-ink tracking-tight flex items-center gap-2">
-              <FolderGit2 className="w-4 h-4 text-brand-600 dark:text-brand-400" />
+            <h2 className="text-base font-semibold text-white tracking-tight flex items-center gap-2">
+              <FolderGit2 className="w-4 h-4 text-brand-400" />
               Software Projects
             </h2>
-            <p className="text-xs text-ink-muted mt-0.5">
+            <p className="text-xs text-surface-400 mt-0.5">
               {projectsLoading
                 ? 'Loading projects from backend...'
                 : `${projects.length} project${projects.length === 1 ? '' : 's'} loaded from the backend`}
@@ -203,8 +203,8 @@ export const DashboardPage: React.FC = () => {
         </div>
 
         {projectsLoading ? (
-          <div className="flex items-center justify-center p-12 border border-line rounded-xl bg-panel text-xs font-mono text-ink-muted">
-            <Loader2 className="w-5 h-5 animate-spin mr-2 text-brand-500" />
+          <div className="flex items-center justify-center p-12 border border-surface-800 rounded-xl bg-surface-900/20 text-xs font-mono text-surface-400">
+            <Loader2 className="w-5 h-5 animate-spin mr-2 text-brand-400" />
             Loading projects from backend database...
           </div>
         ) : projects.length === 0 ? (
@@ -224,21 +224,21 @@ export const DashboardPage: React.FC = () => {
                 key={project.id}
                 title={project.name}
                 subtitle={`${project.language} • ${project.framework}`}
-                icon={<FileCode className="w-4 h-4 text-brand-600 dark:text-brand-400" />}
+                icon={<FileCode className="w-4 h-4 text-brand-400" />}
                 footer={
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-mono text-ink-muted">
+                    <span className="text-xs font-mono text-surface-400">
                       ID: {project.id.slice(0, 8)}...
                     </span>
                     <Link to="/workspace" onClick={() => setActiveProjectId(project.id)}>
-                      <span className="text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300 font-medium text-xs flex items-center gap-1">
+                      <span className="text-brand-400 hover:text-brand-300 font-medium text-xs flex items-center gap-1">
                         Open Workspace <ArrowRight className="w-3 h-3" />
                       </span>
                     </Link>
                   </div>
                 }
               >
-                <p className="text-xs text-ink-muted line-clamp-2 leading-relaxed">
+                <p className="text-xs text-surface-400 line-clamp-2 leading-relaxed">
                   {project.description || 'No description provided.'}
                 </p>
                 <div className="mt-3 flex items-center gap-2">
@@ -261,37 +261,37 @@ export const DashboardPage: React.FC = () => {
       {/* Quick Action Shortcuts Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Link to="/workspace" className="group">
-          <div className="p-4 rounded-xl border border-line bg-panel hover:bg-elevated/70 hover:border-brand-300 dark:hover:border-brand-500/40 shadow-sm transition-all">
-            <Terminal className="w-5 h-5 text-brand-600 dark:text-brand-400 mb-2 group-hover:scale-110 transition-transform" />
-            <h3 className="text-xs font-semibold text-ink">Builder Workspace</h3>
-            <p className="text-[11px] text-ink-muted mt-1">
+          <div className="p-4 rounded-xl border border-surface-800 bg-surface-900/30 hover:bg-surface-800/40 hover:border-brand-500/40 transition-all">
+            <Terminal className="w-5 h-5 text-brand-400 mb-2 group-hover:scale-110 transition-transform" />
+            <h3 className="text-xs font-semibold text-white">Builder Workspace</h3>
+            <p className="text-xs text-surface-400 mt-1">
               Chat with agent and view project files.
             </p>
           </div>
         </Link>
         <Link to="/editor" className="group">
-          <div className="p-4 rounded-xl border border-line bg-panel hover:bg-elevated/70 hover:border-brand-300 dark:hover:border-brand-500/40 shadow-sm transition-all">
-            <Code2 className="w-5 h-5 text-indigo-600 dark:text-indigo-400 mb-2 group-hover:scale-110 transition-transform" />
-            <h3 className="text-xs font-semibold text-ink">Code Editor</h3>
-            <p className="text-[11px] text-ink-muted mt-1">
+          <div className="p-4 rounded-xl border border-surface-800 bg-surface-900/30 hover:bg-surface-800/40 hover:border-brand-500/40 transition-all">
+            <Code2 className="w-5 h-5 text-indigo-400 mb-2 group-hover:scale-110 transition-transform" />
+            <h3 className="text-xs font-semibold text-white">Code Editor</h3>
+            <p className="text-xs text-surface-400 mt-1">
               Inspect and edit files with CodeMirror 6.
             </p>
           </div>
         </Link>
         <Link to="/sandbox" className="group">
-          <div className="p-4 rounded-xl border border-line bg-panel hover:bg-elevated/70 hover:border-brand-300 dark:hover:border-brand-500/40 shadow-sm transition-all">
-            <ShieldCheck className="w-5 h-5 text-emerald-600 dark:text-emerald-400 mb-2 group-hover:scale-110 transition-transform" />
-            <h3 className="text-xs font-semibold text-ink">Execution Sandbox</h3>
-            <p className="text-[11px] text-ink-muted mt-1">
+          <div className="p-4 rounded-xl border border-surface-800 bg-surface-900/30 hover:bg-surface-800/40 hover:border-brand-500/40 transition-all">
+            <ShieldCheck className="w-5 h-5 text-emerald-400 mb-2 group-hover:scale-110 transition-transform" />
+            <h3 className="text-xs font-semibold text-white">Execution Sandbox</h3>
+            <p className="text-xs text-surface-400 mt-1">
               Review approval gates and security policies.
             </p>
           </div>
         </Link>
         <Link to="/settings" className="group">
-          <div className="p-4 rounded-xl border border-line bg-panel hover:bg-elevated/70 hover:border-brand-300 dark:hover:border-brand-500/40 shadow-sm transition-all">
-            <Server className="w-5 h-5 text-cyan-600 dark:text-cyan-400 mb-2 group-hover:scale-110 transition-transform" />
-            <h3 className="text-xs font-semibold text-ink">API Settings</h3>
-            <p className="text-[11px] text-ink-muted mt-1">
+          <div className="p-4 rounded-xl border border-surface-800 bg-surface-900/30 hover:bg-surface-800/40 hover:border-brand-500/40 transition-all">
+            <Server className="w-5 h-5 text-cyan-400 mb-2 group-hover:scale-110 transition-transform" />
+            <h3 className="text-xs font-semibold text-white">API Settings</h3>
+            <p className="text-xs text-surface-400 mt-1">
               Configure endpoints and AI credentials.
             </p>
           </div>

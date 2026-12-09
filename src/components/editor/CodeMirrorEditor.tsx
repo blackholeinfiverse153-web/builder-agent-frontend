@@ -1,5 +1,5 @@
-import React, { useEffect, useRef } from 'react';
-import { EditorState } from '@codemirror/state';
+import React, { useEffect, useRef, useState } from 'react';
+import { Compartment, EditorState, type Extension } from '@codemirror/state';
 import { EditorView, keymap, lineNumbers, highlightActiveLineGutter, highlightSpecialChars } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { oneDark } from '@codemirror/theme-one-dark';
@@ -18,6 +18,33 @@ interface CodeMirrorEditorProps {
   className?: string;
 }
 
+/**
+ * The theme-dependent editor extensions: the gutter colours, plus One Dark in the dark theme. The
+ * editor holds them in a Compartment and swaps them with `compartment.reconfigure(...)` when the app
+ * theme changes, so the same view keeps its document, selection and undo history.
+ *
+ * Line numbers (13px) stay at or above 4.5:1:
+ * - light: slate-500 on slate-50 (4.55:1) and slate-900 on slate-200 on the active line (14.5:1),
+ *   the colours of the upstream light editor (89bf44d); CodeMirror's default active-line gutter
+ *   (#e2f2ff) would otherwise show through;
+ * - dark: One Dark's gutter backgrounds (#282c34, active line #2c313a) with slate-400 numbers
+ *   (5.5:1 and 5.1:1) instead of One Dark's #7d8799 (3.9:1). This theme is listed before One Dark
+ *   because, at equal specificity, CodeMirror gives the extension that comes first precedence.
+ */
+export function editorTheme(light: boolean): Extension {
+  if (light)
+    return EditorView.theme({
+      '.cm-gutters': { backgroundColor: '#f8fafc', color: '#64748b', borderRight: '1px solid #e2e8f0' },
+      '.cm-activeLineGutter': { backgroundColor: '#e2e8f0', color: '#0f172a' },
+    });
+  return [EditorView.theme({ '.cm-gutters': { color: '#94a3b8' } }), oneDark];
+}
+
+/** The transaction spec that switches an existing editor to the given theme in place. */
+export const themeSwitch = (compartment: Compartment, light: boolean) => ({
+  effects: compartment.reconfigure(editorTheme(light)),
+});
+
 export const CodeMirrorEditor: React.FC<CodeMirrorEditorProps> = ({
   value,
   onChange,
@@ -26,12 +53,13 @@ export const CodeMirrorEditor: React.FC<CodeMirrorEditorProps> = ({
   onSave,
   className = '',
 }) => {
-  const { theme } = useTheme();
-  const isDark = theme === 'dark';
   const editorRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
-  const latestValueRef = useRef(value);
-  latestValueRef.current = value;
+  const { theme } = useTheme();
+  const light = theme === 'light';
+  // One compartment per editor instance holds the theme, so a theme change never rebuilds the view.
+  const [themeCompartment] = useState(() => new Compartment());
+  const appliedLight = useRef(light);
 
   // Helper to determine language extension
   const getLanguageExtension = (lang: string) => {
@@ -68,67 +96,8 @@ export const CodeMirrorEditor: React.FC<CodeMirrorEditorProps> = ({
       },
     ]);
 
-    const themeExtensions = isDark
-      ? [
-          oneDark,
-          EditorView.theme({
-            '&': {
-              height: '100%',
-              fontSize: '13px',
-              backgroundColor: '#0c0f16',
-              color: '#f1f5f9',
-              fontFamily:
-                'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
-            },
-            '.cm-scroller': {
-              overflow: 'auto',
-            },
-            '.cm-gutters': {
-              backgroundColor: '#121620',
-              color: '#64748b',
-              borderRight: '1px solid #242b3b',
-            },
-            '&.cm-focused .cm-cursor': {
-              borderLeftColor: '#818cf8',
-            },
-          }),
-        ]
-      : [
-          EditorView.theme(
-            {
-              '&': {
-                height: '100%',
-                fontSize: '13px',
-                backgroundColor: '#ffffff',
-                color: '#0f172a',
-                fontFamily:
-                  'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
-              },
-              '.cm-scroller': {
-                overflow: 'auto',
-              },
-              '.cm-gutters': {
-                backgroundColor: '#f8fafc',
-                color: '#64748b',
-                borderRight: '1px solid #e2e8f0',
-              },
-              '.cm-activeLine': {
-                backgroundColor: '#f1f5f9',
-              },
-              '.cm-activeLineGutter': {
-                backgroundColor: '#e2e8f0',
-                color: '#0f172a',
-              },
-              '&.cm-focused .cm-cursor': {
-                borderLeftColor: '#4f46e5',
-              },
-            },
-            { dark: false },
-          ),
-        ];
-
     const state = EditorState.create({
-      doc: viewRef.current ? viewRef.current.state.doc.toString() : latestValueRef.current,
+      doc: value,
       extensions: [
         lineNumbers(),
         highlightActiveLineGutter(),
@@ -137,12 +106,26 @@ export const CodeMirrorEditor: React.FC<CodeMirrorEditorProps> = ({
         keymap.of([...defaultKeymap, ...historyKeymap]),
         saveKeymap,
         getLanguageExtension(language),
-        ...themeExtensions,
+        // Uses the theme current at (re)creation; later theme changes go through the compartment.
+        themeCompartment.of(editorTheme(light)),
         EditorView.editable.of(!readOnly),
         EditorView.updateListener.of((update) => {
           if (update.docChanged && onChange) {
             onChange(update.state.doc.toString());
           }
+        }),
+        EditorView.theme({
+          '&': {
+            height: '100%',
+            fontSize: '13px',
+            fontFamily: '"JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+          },
+          '.cm-scroller': {
+            overflow: 'auto',
+          },
+          '&.cm-focused .cm-cursor': {
+            borderLeftColor: '#6366f1',
+          },
         }),
       ],
     });
@@ -153,12 +136,22 @@ export const CodeMirrorEditor: React.FC<CodeMirrorEditorProps> = ({
     });
 
     viewRef.current = view;
+    appliedLight.current = light;
 
     return () => {
       view.destroy();
       viewRef.current = null;
     };
-  }, [language, readOnly, isDark]);
+    // The theme is deliberately not a dependency: rebuilding would drop undo history and selection.
+  }, [language, readOnly]);
+
+  // Switch the theme of the existing view in place.
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view || appliedLight.current === light) return;
+    view.dispatch(themeSwitch(themeCompartment, light));
+    appliedLight.current = light;
+  }, [light, themeCompartment]);
 
   // Sync external document changes
   useEffect(() => {
@@ -175,7 +168,7 @@ export const CodeMirrorEditor: React.FC<CodeMirrorEditorProps> = ({
   return (
     <div
       ref={editorRef}
-      className={`h-full w-full overflow-hidden bg-panel font-mono rounded-lg border border-line ${className}`}
+      className={`h-full w-full overflow-hidden bg-surface-950 font-mono rounded-lg border border-surface-800 ${className}`}
     />
   );
 };
