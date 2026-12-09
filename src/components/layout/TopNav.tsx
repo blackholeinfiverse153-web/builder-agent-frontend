@@ -1,8 +1,8 @@
 import React from 'react';
-import { Menu, Activity, ShieldAlert, Cpu, LogOut, User as UserIcon, Sun, Moon } from 'lucide-react';
-import { useTheme } from '../../context/ThemeContext';
+import { Menu, Activity, ShieldAlert, Cpu, LogOut, User as UserIcon } from 'lucide-react';
 import { HealthData } from '../../types';
 import { StatusIndicator } from '../common/StatusIndicator';
+import { ThemeToggle } from '../common/ThemeToggle';
 import { useAuth } from '../../context/AuthContext';
 import { getAiProviderStatus, getApprovalPolicyStatus } from '../../utils/aiWorkflow';
 import { NotificationsBell } from './NotificationsBell';
@@ -23,7 +23,6 @@ export const TopNav: React.FC<TopNavProps> = ({
   onOpenMobileSidebar,
 }) => {
   const { user, logout } = useAuth();
-  const { theme, toggleTheme } = useTheme();
   const isConnected = !healthLoading && !healthError && health !== null;
   const aiStatus = getAiProviderStatus(health, healthLoading, healthError);
   const approvalStatus = getApprovalPolicyStatus(health, healthLoading, healthError);
@@ -37,14 +36,15 @@ export const TopNav: React.FC<TopNavProps> = ({
           onClick={onOpenMobileSidebar}
           className="lg:hidden p-1.5 rounded-lg text-surface-400 hover:text-white hover:bg-surface-800"
           title="Open menu"
+          aria-label="Open menu"
         >
           <Menu className="w-5 h-5" />
         </button>
         <h1 className="text-sm font-semibold text-white tracking-tight truncate">{pageTitle}</h1>
       </div>
 
-      {/* Right section: System telemetry & user auth pills */}
-      <div className="flex items-center gap-3">
+      {/* Right section: System telemetry, theme toggle & user auth pills */}
+      <div className="flex items-center gap-2.5 sm:gap-3">
         {/* Backend health status indicator */}
         <div className="hidden sm:flex items-center gap-2 px-2.5 py-1 rounded-md bg-surface-900 border border-surface-800 text-xs">
           <Activity className="w-3.5 h-3.5 text-surface-400" />
@@ -76,15 +76,8 @@ export const TopNav: React.FC<TopNavProps> = ({
           <span>{approvalStatus.navLabel}</span>
         </div>
 
-        <button
-          type="button"
-          onClick={toggleTheme}
-          className="p-1.5 rounded-lg border border-surface-800 bg-surface-900 text-surface-300 hover:text-white hover:bg-surface-800 transition-colors"
-          title={theme === 'light' ? 'Switch to dark theme' : 'Switch to light theme'}
-          aria-label={theme === 'light' ? 'Switch to dark theme' : 'Switch to light theme'}
-        >
-          {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
-        </button>
+        {/* Light / dark theme toggle (same setting as Settings -> Appearance) */}
+        <ThemeToggle />
 
         {/* Notifications for the signed-in account (remounted per account) */}
         {user && <NotificationsBell key={user.id} />}
@@ -104,6 +97,7 @@ export const TopNav: React.FC<TopNavProps> = ({
               onClick={logout}
               className="p-1.5 rounded-lg text-surface-400 hover:text-rose-400 hover:bg-surface-800 transition-colors"
               title="Sign Out"
+              aria-label="Sign Out"
             >
               <LogOut className="w-3.5 h-3.5" />
             </button>

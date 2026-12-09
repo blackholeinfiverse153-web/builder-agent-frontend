@@ -1734,7 +1734,9 @@ function TaskWorkspace({ id }: { id: string }) {
                     {a.status} · {a.provider} / {a.model || 'No model'} ·{' '}
                     {new Date(a.created_at).toLocaleString()}
                   </summary>
-                  <p className="text-amber-200 mt-3">{a.error_message}</p>
+                  {a.error_message && (
+                    <p className="text-amber-200 mt-3">{a.error_message}</p>
+                  )}
                   <pre className="text-sm overflow-auto max-h-96 mt-3 whitespace-pre-wrap break-words">
                     {JSON.stringify(a, null, 2)}
                   </pre>

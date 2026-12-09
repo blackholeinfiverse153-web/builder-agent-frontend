@@ -10,7 +10,8 @@
       (function () {
         var light = false;
         try {
-          var saved = localStorage.getItem('bhiv-theme');
+          // 'bhiv_theme' is the key of the earlier upstream theme build; read only.
+          var saved = localStorage.getItem('bhiv-theme') || localStorage.getItem('bhiv_theme');
           light = saved ? saved === 'light' : window.matchMedia('(prefers-color-scheme: light)').matches;
         } catch (e) {}
         document.documentElement.classList.remove(light ? 'dark' : 'light');

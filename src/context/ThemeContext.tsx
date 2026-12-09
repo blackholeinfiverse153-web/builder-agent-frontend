@@ -2,10 +2,12 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 
 export type Theme = 'light' | 'dark';
 const STORAGE_KEY = 'bhiv-theme';
+/** Key of the earlier upstream theme build (89bf44d). Read only, so a choice saved there still applies. */
+const LEGACY_STORAGE_KEY = 'bhiv_theme';
 
 function savedTheme(): Theme | null {
   try {
-    const value = window.localStorage.getItem(STORAGE_KEY);
+    const value = window.localStorage.getItem(STORAGE_KEY) || window.localStorage.getItem(LEGACY_STORAGE_KEY);
     return value === 'light' || value === 'dark' ? value : null;
   } catch {
     return null;

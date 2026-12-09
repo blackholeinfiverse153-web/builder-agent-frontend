@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Terminal, Shield, Lock, Mail, User as UserIcon, AlertCircle, ArrowRight } from 'lucide-react';
 import { Button } from '../components/common/Button';
+import { ThemeToggle } from '../components/common/ThemeToggle';
 
 export const LoginPage: React.FC = () => {
   const [isRegister, setIsRegister] = useState(false);
@@ -48,7 +49,12 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-surface-950 flex flex-col justify-center items-center p-4 selection:bg-brand-500 selection:text-on-accent">
+    <div className="relative min-h-screen bg-surface-950 flex flex-col justify-center items-center p-4 selection:bg-brand-500 selection:text-on-accent">
+      {/* Theme toggle, so the theme can be switched before signing in */}
+      <div className="absolute top-4 right-4">
+        <ThemeToggle />
+      </div>
+
       {/* Brand Header */}
       <div className="flex items-center gap-3 mb-8">
         <div className="w-10 h-10 rounded-xl bg-brand-600/20 border border-brand-500/40 flex items-center justify-center text-brand-400 font-bold">
