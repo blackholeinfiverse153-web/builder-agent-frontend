@@ -1,3 +1,25 @@
+# Review packet - frontend - 9 December 2026 (night): focus below the sticky top bar; demo honesty line restored
+
+**Overall status: PARTIAL**, not an accepted delivery. A fourth commit on `feat/governed-coding-runtime`, on top of `be5a354`.
+
+- **Focus not obscured (WCAG 2.2, 2.4.11).** The redesign made the window the scroll container under the 56px sticky top bar.
+  - **How it was found:** a scratch probe walked keyboard focus backwards (Shift+Tab) from the bottom of Task detail, Settings and Tasks at 1366x768. At each focused control it asked `elementFromPoint` what is on top.
+  - **Before:** on a build of `be5a354`, 6 Task detail controls were entirely hidden under the bar: *All tasks*, *Reload saved task*, *Generate guidance*, *Save plan*, a plan field and the *Evidence & mentoring* tab.
+  - **The fix:** `src/index.css` gives focusable controls `scroll-margin-top: 4.5rem`. Elements with their own `scroll-mt-*` utility, and the route stations, keep their values.
+  - **After:** none hidden, partly or entirely, among the 101 focus stops.
+- **Honesty line restored.**
+  - For accepted runs, `CodingPage.tsx` again says *PARIKSHAK validation and SETU closure remain external and pending.*, word for word as before the redesign.
+  - The redesign's rewording broke the local demo check: `upstream-backend/scripts/demo/e2e_local_demo.py` waits for "... remain external". The design spec also asked to keep the honesty labels.
+- **Verification (this commit):**
+  - `npx tsc -p tsconfig.json --noEmit`: exit 0.
+  - `npx vitest run`: 455 passed in 26 files.
+  - `npm run build`: passed, with the existing CodeMirror chunk warning.
+  - `npm run test:browser`: passed, 56 checks, `run_at` 2026-12-09T18:34:23Z. It refreshed `review_packets/evidence/`.
+  - **Local Builder and Niyantran demo check:** `python -m scripts.demo.e2e_local_demo --confirm-reset --ui-dist <this build>` passed **37/37 steps** with this exact build. It ran against the real local Niyantran stack, its Parikshak stand-in and Mailpit, with Builder's model and runner doubles. Its screenshots show this design, and its evidence was kept outside this repository. At the end it reset the local stack, reseeded it and left it running.
+- **Label check:** every UI text that the demo check and `tests/niyantran_workflow.mjs` click or wait for exists in the source. Texts that belong to Niyantran's own web pages were excluded. `tests/niyantran_workflow.mjs` itself was not run.
+- **Unchanged:** the curated design screenshots in `review_packets/evidence/design-2026-12-09/`. This commit changes only focus scrolling and the accepted-run sentence, and none of those views shows either.
+- **Known, cosmetic:** the demo check crops some panels with `scrollIntoView({block: 'start'})`. The sticky top bar therefore covers the top edge of those crops (a non-focusable panel keeps no scroll margin).
+
 # Review packet - frontend - 9 December 2026 (night): design evidence retaken on the final tree
 
 **Overall status: PARTIAL**, not an accepted delivery. A third local commit on `feat/governed-coding-runtime`, on top of `65c7a9e`. It changes evidence and documentation only, no source.

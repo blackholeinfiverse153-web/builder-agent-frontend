@@ -48,7 +48,9 @@ const UNCERTAIN: Partial<Record<Scope, string>> = {
   step: ' Reload to confirm the outcome. Retrying reuses the saved request.',
 };
 const RETRIED = 'Retried the previous request with its saved key; the server returned its recorded outcome.';
-const OUTSIDE = 'PARIKSHAK validation and SETU closure happen outside Builder and are still pending.';
+// Kept verbatim from before the redesign: it is an honesty label, and the local demo check
+// (upstream-backend scripts/demo/e2e_local_demo.py) waits for "... remain external".
+const OUTSIDE = 'PARIKSHAK validation and SETU closure remain external and pending.';
 
 // The next step in words, under the turn band's title ("Your turn", "With Priya Rao (reviewer)").
 const OWNER_NEXT: Record<string, string> = {
