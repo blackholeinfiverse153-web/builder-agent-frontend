@@ -49,8 +49,9 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="relative min-h-screen bg-surface-950 flex flex-col justify-center items-center p-4 selection:bg-brand-500 selection:text-on-accent">
-      {/* Theme toggle, so the theme can be switched before signing in */}
+    <div className="relative min-h-screen bg-surface-950 flex flex-col justify-center items-center p-4 pt-16 sm:pt-4 selection:bg-brand-500 selection:text-on-accent">
+      {/* Theme toggle, so the theme can be switched before signing in. On phones the page keeps
+          64px (pt-16) above the brand header, so at 320px the heading never runs into the toggle. */}
       <div className="absolute top-4 right-4">
         <ThemeToggle />
       </div>

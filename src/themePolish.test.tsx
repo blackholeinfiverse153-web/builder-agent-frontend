@@ -266,3 +266,44 @@ describe('CodeMirror theme switch (FE-LOGIC FE-7)', () => {
     expect(state.update(themeSwitch(compartment, false)).state.facet(EditorView.darkTheme)).toBe(true);
   });
 });
+
+describe('Editor line numbers (theme merge review F1)', () => {
+  /**
+   * The value CodeMirror applies for a gutter property. Its theme rules all have the same
+   * specificity, and the view mounts the style modules so that the one that comes first in the
+   * styleModule facet wins, so the first declaration found in facet order counts.
+   */
+  const applied = (light: boolean) => {
+    const modules = EditorState.create({ extensions: editorTheme(light) }).facet(EditorView.styleModule);
+    return (selector: string, property: string): string | undefined => {
+      for (const module of modules)
+        for (const rule of module.getRules().split('\n')) {
+          const match = rule.match(/^\S+ (\.cm-[\w-]+) \{(.*)\}$/);
+          if (match?.[1] !== selector) continue;
+          const value = match[2].match(new RegExp(`(?:^|; )${property}: (#[0-9a-f]{6})`, 'i'))?.[1];
+          if (value) return value;
+        }
+      return undefined;
+    };
+  };
+
+  it('keeps the 13px line numbers at or above 4.5:1 in both themes, on the active line too', () => {
+    for (const light of [true, false]) {
+      const theme = light ? 'light' : 'dark';
+      const value = applied(light);
+      const text = value('.cm-gutters', 'color');
+      const background = value('.cm-gutters', 'background-color');
+      const activeText = value('.cm-activeLineGutter', 'color') ?? text; // inherited from the gutter
+      const activeBackground = value('.cm-activeLineGutter', 'background-color');
+      // Light: the upstream light editor colours (CodeMirror's default light gutter is 2.7-2.9:1 with
+      // the old #8c959f). Dark: One Dark's own #7d8799 numbers are 3.9:1, so ours must take precedence.
+      expect({ text, background, activeText, activeBackground }, theme).toEqual(
+        light
+          ? { text: '#64748b', background: '#f8fafc', activeText: '#0f172a', activeBackground: '#e2e8f0' }
+          : { text: '#94a3b8', background: '#282c34', activeText: '#94a3b8', activeBackground: '#2c313a' },
+      );
+      expect(contrast(fromHex(text!), fromHex(background!)), `${theme} line numbers`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(fromHex(activeText!), fromHex(activeBackground!)), `${theme} active line number`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});

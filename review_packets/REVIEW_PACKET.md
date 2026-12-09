@@ -1,3 +1,70 @@
+# Review packet - frontend - 9 December 2026 (late evening): theme merge with origin/main and review fixes
+
+**Overall status: PARTIAL**, not an accepted delivery. Two commits on `feat/governed-coding-runtime`:
+- `130b52b` merges `origin/main` (`89bf44d` "feat: add light and dark theme modes", by another developer) into our `9a9497e`. It is a real merge commit: nothing was rebased.
+- The commit that adds this entry fixes six review findings on that merge.
+
+**What the merge did** (details in its commit message)
+- One theme system, ours: palette CSS variables that invert under `html.light`, `text-white` as the theme ink with `text-on-accent` on solid accents, ThemeContext with the `bhiv-theme` key, and the pre-paint script in `index.html`. Their colour tokens, `dark:` variants and second ThemeContext were not taken: under our config the tokens generate no CSS, and `dark:` variants invert our palette a second time.
+- Their functional changes, ported onto our design:
+  - a theme toggle on the sign-in page; `ThemeToggle` is now the one shared toggle (top bar and sign-in page);
+  - the aria labels "Open menu", "Sign Out" and the sidebar collapse/expand, and a tighter top-bar gap on phones;
+  - a darker select chevron in the light theme;
+  - the guidance error paragraph only when there is an error;
+  - their `bhiv_theme` key, read as a fallback.
+- Tests: `src/theme.test.tsx` keeps their six intents, rewritten for our API; `src/themeGuard.test.ts` is new.
+
+**Checks on the merge, before the fixes**
+- `tsc --noEmit` clean; vitest **334 passed** in 24 files; `npm run build` passed.
+- `npm run test:browser` **passed 56 checks**. It ran at 16:30 (+04:00), before the merge was committed at 16:37. The review found the build output of that run identical to a fresh build of `130b52b` (same hashed asset names and `index.html`).
+- An independent review in a scratch harness (real API, disposable SQLite) passed 11 of 14 checks. The failures were the light editor line numbers (F1), the sign-in toggle at 320x568 (F2) and a focus-ring read (I/J, explained under Verification).
+
+**Review fixes (this commit)**
+- **F1, editor line numbers** (`src/components/editor/CodeMirrorEditor.tsx`; this predates the merge).
+  - Light theme: #8c959f on #f6f8fa was 2.85:1, and 2.66:1 on CodeMirror's default active-line gutter. It now uses upstream's light editor colours: #64748b on #f8fafc (4.55:1), and #0f172a on #e2e8f0 on the active line (14.48:1).
+  - Dark theme: One Dark overrode our gutter colours, so its #7d8799 numbers were 3.86:1 on #282c34 (3.61:1 on the active line). Our gutter theme is now listed before One Dark, so it takes precedence, with #94a3b8 numbers: 5.46:1, and 5.09:1 on the active line. The gutter background stays One Dark's.
+- **F2, sign-in toggle at 320px** (`src/pages/LoginPage.tsx`).
+  - Below 640px the page keeps 64px (`pt-16`) above the brand header, so the heading no longer runs into the top-right toggle. Before, it did at 320x480 and 320x568, in both modes and both themes.
+  - Trade-off on a 320x568 screen: Sign In now scrolls by 20px (588px tall; it fitted in 568px before), and Create Account, which already scrolled, grows from 620px to 668px.
+- **F3, first paint** (`index.html`; this predates the merge). An unknown saved value (such as `sepia`) or blocked storage made the pre-paint script choose dark while ThemeContext followed a light system setting, so the page flashed dark on every load. The script now checks the value and reads storage in its own `try`, as ThemeContext does.
+- **F4, guard** (`src/themeGuard.test.ts`).
+  - It now also rejects the light-default colours: `bg-white` (also with an opacity), `border-white` (also one side), `ring-white`, `ring-offset-white`, `divide`/`outline`/`from`/`via`/`to`/`fill`/`stroke-white`, and `text-black`. The `bg-black/60` overlays stay allowed. Nothing in `src` or `index.html` uses these classes today.
+  - The merge message says the two systems "cannot be mixed silently again"; that was too strong. The guard reads class names as text, so a class built at runtime is not checked.
+- **F5, documentation**: this entry. README now mentions the sign-in toggle and the read-only `bhiv_theme` fallback.
+- **F6, check count**: the merge's browser result is 56 checks, as stated above.
+
+**New and changed tests**
+- `src/themePolish.test.tsx`: line numbers stay at or above 4.5:1 in both themes, read from the CodeMirror theme rules in precedence order. The test fails with the old light colours, and also with One Dark listed first.
+- `src/theme.test.tsx`:
+  - the pre-paint equivalence now covers 36 cases (4 system settings × 9 saved states), including unknown values and blocked storage;
+  - the sign-in page shows the toggle and keeps `pt-16` on phones.
+- `src/themeGuard.test.ts`: checks the new pattern against known offenders and allowed classes. As a check, a temporary `bg-white/80` in a component made the guard fail; it was then removed.
+
+**Verification (this commit)**
+- `npx tsc -p tsconfig.json --noEmit`: exit 0.
+- `npx vitest run`: **337 passed** in 24 files (334 plus the 3 new tests).
+- `npm run build`: passed, with the existing >500 kB CodeMirror chunk warning.
+- `npm run test:browser`: **passed, 56 checks**, the same check names as on the merge, `run_at` 2026-12-09T13:12:25Z. It used real HTTP, a fresh migrated SQLite database, and offline model and runner doubles. The evidence went to a scratch folder outside the repository and is not committed; `review_packets/evidence/` was not regenerated.
+- Scratch browser checks (same fixture, not in the repository) passed 4 of 4:
+  - With the JS bundle blocked, the pre-paint theme equals the mounted theme in all 27 cases. That is 3 system settings (light, dark, no preference) × 9 saved states, including `sepia` and theme reads that throw.
+  - Line numbers in both themes, on a fresh load and after an in-place switch, with a contrast scan that includes the editor: light 4.55:1 (active line 14.48:1), dark 5.46:1 (active line 5.09:1).
+  - The in-place switch keeps the same editor, the typed text and the undo history.
+  - The sign-in toggle meets neither the brand header nor the card in 36 cases: 320x480 to 1440x900, both modes, both themes. The gap is at least 18px on phones, and there is no sideways scroll.
+  - The same four checks on the review's build of `130b52b` passed 1 of 4, only the in-place switch. Pre-paint differed in 6 of 27 cases (`sepia` or throwing reads, on a light or no-preference system), the light line numbers were 2.66:1 and 2.85:1, and the toggle met the heading in 8 of 36 cases.
+- The reviewer's own script, unchanged, on this build: **13 of 14** (was 11 of 14). I/J still fails as before, but it is not a defect. The script reads the focus outline at the moment of the Tab press, while the sidebar links animate the outline (`transition-all`). Read 1 s later, the outline is the expected 2px indigo-700 (light) or indigo-400 (dark).
+
+**Seen, not changed**
+- Dark editor: One Dark's identifier colour, #e06c75 on #282c34, is 4.38:1, just below 4.5:1. This comes from One Dark's syntax palette and predates the merge.
+- During a theme switch, text with `transition-colors` passes briefly through lower contrast. In the Code Editor file list it had settled to the normal values when checked at 1.5 s.
+
+**Not verified:**
+- live model calls and real containers;
+- PostgreSQL and hosted CI;
+- human UI acceptance and BHIV Registry approval;
+- any deployed BHIV service.
+
+---
+
 # Review packet - frontend - 9 December 2026 (evening): people, notifications and the Niyantran integration
 
 **Overall status: PARTIAL**, not an accepted delivery. This change set builds on `e51be7e` and was verified locally.

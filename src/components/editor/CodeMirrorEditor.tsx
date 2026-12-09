@@ -19,19 +19,25 @@ interface CodeMirrorEditorProps {
 }
 
 /**
- * The theme-dependent editor extensions: One Dark plus the gutter colours. The editor holds them in
- * a Compartment and swaps them with `compartment.reconfigure(...)` when the app theme changes, so
- * the same view keeps its document, selection and undo history.
+ * The theme-dependent editor extensions: the gutter colours, plus One Dark in the dark theme. The
+ * editor holds them in a Compartment and swaps them with `compartment.reconfigure(...)` when the app
+ * theme changes, so the same view keeps its document, selection and undo history.
+ *
+ * Line numbers (13px) stay at or above 4.5:1:
+ * - light: slate-500 on slate-50 (4.55:1) and slate-900 on slate-200 on the active line (14.5:1),
+ *   the colours of the upstream light editor (89bf44d); CodeMirror's default active-line gutter
+ *   (#e2f2ff) would otherwise show through;
+ * - dark: One Dark's gutter backgrounds (#282c34, active line #2c313a) with slate-400 numbers
+ *   (5.5:1 and 5.1:1) instead of One Dark's #7d8799 (3.9:1). This theme is listed before One Dark
+ *   because, at equal specificity, CodeMirror gives the extension that comes first precedence.
  */
 export function editorTheme(light: boolean): Extension {
-  return [
-    ...(light ? [] : [oneDark]),
-    EditorView.theme({
-      '.cm-gutters': light
-        ? { backgroundColor: '#f6f8fa', color: '#8c959f', borderRight: '1px solid #d0d7de' }
-        : { backgroundColor: '#090d16', color: '#475569', borderRight: '1px solid #1e293b' },
-    }),
-  ];
+  if (light)
+    return EditorView.theme({
+      '.cm-gutters': { backgroundColor: '#f8fafc', color: '#64748b', borderRight: '1px solid #e2e8f0' },
+      '.cm-activeLineGutter': { backgroundColor: '#e2e8f0', color: '#0f172a' },
+    });
+  return [EditorView.theme({ '.cm-gutters': { color: '#94a3b8' } }), oneDark];
 }
 
 /** The transaction spec that switches an existing editor to the given theme in place. */

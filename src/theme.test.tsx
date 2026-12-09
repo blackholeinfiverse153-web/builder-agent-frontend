@@ -8,14 +8,18 @@
  * - an accessible toggle with a sun/moon icon ("renders accessible ThemeToggle ...");
  * - the toggle sits in the top bar next to the telemetry ("includes ThemeToggle inside TopNav ...");
  * - exactly one theme class on <html> and a matching color-scheme ("updates documentElement classes and colorScheme ...").
+ * Added here: the legacy key, blocked storage, the sign-in page toggle (from upstream's LoginPage) and
+ * the index.html pre-paint script choosing the same theme as ThemeContext in every case.
  */
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { StaticRouter } from 'react-router-dom/server';
 import { ThemeProvider, applyTheme, initialTheme } from './context/ThemeContext';
 import { ThemeToggle } from './components/common/ThemeToggle';
 import { TopNav } from './components/layout/TopNav';
+import { LoginPage } from './pages/LoginPage';
 
 const mockUseAuth = vi.fn();
 vi.mock('./context/AuthContext', () => ({ useAuth: () => mockUseAuth() }));
@@ -43,11 +47,15 @@ const systemPrefers = (scheme: Scheme) =>
     removeEventListener: vi.fn(),
   }));
 
-const stubWindow = (scheme: Scheme | 'unavailable') =>
-  vi.stubGlobal(
-    'window',
-    scheme === 'unavailable' ? { localStorage: memoryStorage } : { localStorage: memoryStorage, matchMedia: systemPrefers(scheme) },
-  );
+/** Site storage that the browser blocks: every read throws. */
+const blockedStorage = {
+  getItem: (): string | null => {
+    throw new Error('blocked');
+  },
+};
+
+const stubWindow = (scheme: Scheme | 'unavailable', localStorage: Pick<Storage, 'getItem'> = memoryStorage) =>
+  vi.stubGlobal('window', scheme === 'unavailable' ? { localStorage } : { localStorage, matchMedia: systemPrefers(scheme) });
 
 describe('Theme selection on first visit and after a saved choice', () => {
   beforeEach(() => {
@@ -91,10 +99,7 @@ describe('Theme selection on first visit and after a saved choice', () => {
   });
 
   it('falls back to the system preference when storage is blocked', () => {
-    vi.stubGlobal('window', {
-      localStorage: { getItem: () => { throw new Error('blocked'); } },
-      matchMedia: systemPrefers('light'),
-    });
+    stubWindow('light', blockedStorage);
     expect(initialTheme()).toBe('light');
   });
 
@@ -126,6 +131,22 @@ describe('Theme selection on first visit and after a saved choice', () => {
     expect(html).toContain('aria-label="Switch to light theme"');
     expect(html).toContain('aria-label="Open menu"');
   });
+
+  it('shows the toggle on the sign-in page, in a top-right corner that phones keep clear', () => {
+    stubWindow('dark');
+    const html = renderToStaticMarkup(
+      <ThemeProvider>
+        <StaticRouter location="/login">
+          <LoginPage />
+        </StaticRouter>
+      </ThemeProvider>,
+    );
+    expect(html).toMatch(/<div class="absolute top-4 right-4"><button[^>]*aria-label="Switch to light theme"/);
+    // The toggle ends 46px from the top (top-4 plus its 30px). Phones reserve pt-16 (64px) above
+    // the brand header, so at 320px wide on a short screen the heading cannot run into it.
+    const root = html.match(/^<div class="([^"]+)"/)?.[1].split(' ') ?? [];
+    expect(root).toEqual(expect.arrayContaining(['relative', 'pt-16', 'sm:pt-4']));
+  });
 });
 
 describe('Applying the theme to the document', () => {
@@ -154,24 +175,37 @@ describe('Applying the theme to the document', () => {
     expect(base[':root.light'].colorScheme).toBe('light');
   });
 
-  it('applies the same theme before first paint (index.html) as ThemeContext does after mounting', () => {
+  it('applies the same theme before first paint (index.html) as ThemeContext does after mounting, also for unknown saved values and blocked storage', () => {
     const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
     const prePaint = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1]).join('\n');
     expect(prePaint).toContain("localStorage.getItem('bhiv-theme')");
-    const saved: Array<[string, string] | null> = [null, [STORAGE_KEY, 'light'], [STORAGE_KEY, 'dark'], [LEGACY_STORAGE_KEY, 'light'], [LEGACY_STORAGE_KEY, 'dark']];
+    // Saved entries per case, or 'blocked' when reading site storage throws. Before the pre-paint
+    // fix, 'sepia' and blocked storage painted dark first on a light system, then switched to light.
+    const cases: Array<Array<[string, string]> | 'blocked'> = [
+      [],
+      [[STORAGE_KEY, 'light']],
+      [[STORAGE_KEY, 'dark']],
+      [[LEGACY_STORAGE_KEY, 'light']],
+      [[LEGACY_STORAGE_KEY, 'dark']],
+      [[STORAGE_KEY, 'dark'], [LEGACY_STORAGE_KEY, 'light']],
+      [[STORAGE_KEY, 'sepia']],
+      [[STORAGE_KEY, 'sepia'], [LEGACY_STORAGE_KEY, 'light']],
+      'blocked',
+    ];
     for (const scheme of ['light', 'dark', 'none', 'unavailable'] as const)
-      for (const entry of saved) {
+      for (const entries of cases) {
         memoryStorage.clear();
-        if (entry) memoryStorage.setItem(...entry);
+        if (entries !== 'blocked') for (const entry of entries) memoryStorage.setItem(...entry);
+        const storage = entries === 'blocked' ? blockedStorage : memoryStorage;
         const classes = new Set<string>(['dark']);
         const matchMedia = scheme === 'unavailable' ? undefined : systemPrefers(scheme);
         runInNewContext(prePaint, {
-          localStorage: memoryStorage,
-          window: { localStorage: memoryStorage, matchMedia },
+          localStorage: storage,
+          window: { localStorage: storage, matchMedia },
           document: { documentElement: { classList: { add: (name: string) => void classes.add(name), remove: (name: string) => void classes.delete(name) } } },
         });
-        stubWindow(scheme);
-        expect([...classes], `${scheme} ${JSON.stringify(entry)}`).toEqual([initialTheme()]);
+        stubWindow(scheme, storage);
+        expect([...classes], `${scheme} ${JSON.stringify(entries)}`).toEqual([initialTheme()]);
       }
   });
 });

@@ -6,12 +6,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>BHIV Builder Agent Sandbox</title>
     <script>
-      // Apply the saved or system theme before first paint (no flash).
+      // Apply the saved or system theme before first paint (no flash), choosing exactly as
+      // ThemeContext's initialTheme() does: an unknown saved value or blocked storage counts as no
+      // choice and falls back to the system setting; without matchMedia the theme is dark.
       (function () {
         var light = false;
+        var value = null;
         try {
           // 'bhiv_theme' is the key of the earlier upstream theme build; read only.
-          var saved = localStorage.getItem('bhiv-theme') || localStorage.getItem('bhiv_theme');
+          value = localStorage.getItem('bhiv-theme') || localStorage.getItem('bhiv_theme');
+        } catch (e) {}
+        var saved = value === 'light' || value === 'dark' ? value : null;
+        try {
           light = saved ? saved === 'light' : window.matchMedia('(prefers-color-scheme: light)').matches;
         } catch (e) {}
         document.documentElement.classList.remove(light ? 'dark' : 'light');
