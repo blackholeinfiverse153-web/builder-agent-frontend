@@ -23,6 +23,17 @@ export interface CodingCommand {
   argv: string[];
   timeout_seconds: number;
 }
+/** An enrolled reviewer as the server describes it (newer servers; `reviewer_ids` stays the source of truth). */
+export interface CodingReviewer {
+  id: string;
+  /** Null or empty when the server has no account for this ID. */
+  email: string | null;
+  display_name: string | null;
+  /** An active builder other than the caller: someone who can review the caller's run. */
+  available: boolean;
+  /** Why not, when not available: you, inactive, not_builder or unknown_account. */
+  unavailable_reason?: string | null;
+}
 export interface CodingRepository {
   id: string;
   name: string;
@@ -30,6 +41,8 @@ export interface CodingRepository {
   read_paths: string[];
   write_paths: string[];
   reviewer_ids: string[];
+  /** Names and availability of `reviewer_ids`; absent on older servers. */
+  reviewers?: CodingReviewer[];
   can_create: boolean;
   allow_external_context: boolean;
   owner_operations?: string[];

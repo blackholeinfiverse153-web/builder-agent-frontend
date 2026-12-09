@@ -735,12 +735,15 @@ describe('Builder Studio page and states', () => {
 
   it('renders the create form and validates slug, name and description', () => {
     const html = renderToStaticMarkup(
-      <CreateAgentForm busy={false} knownAccounts={[SUPERVISOR]} onCreate={async () => true} onCancel={() => {}} />,
+      <CreateAgentForm busy={false} userId={AUTHOR} onCreate={async () => true} onCancel={() => {}} />,
     );
-    for (const label of ['Name', 'Slug', 'Role', 'Description (optional)', 'Supervisor account ID (optional)'])
+    for (const label of ['Name', 'Slug', 'Role', 'Description (optional)', 'Supervisor (optional)'])
       expect(html).toContain(label);
     expect(html.match(/<option value="[a-z_]+"/g)).toHaveLength(7);
-    expect(html).toContain(`<option value="${SUPERVISOR}"`);
+    // The supervisor is chosen from the builder directory (a combobox), no longer typed as an ID.
+    expect(html).toMatch(/<input[^>]*id="agent-supervisor-new-input"[^>]*role="combobox"/);
+    expect(html).toContain('placeholder="None (the creator activates)"');
+    expect(html).not.toContain('<datalist');
     expect(html).toMatch(/>Create agent<\/button>/);
     expect(validateAgentInput({ slug: 'python-maintenance', name: 'Python maintenance', description: '' })).toEqual([]);
     expect(validateAgentInput({ slug: 'ab', name: 'x', description: '' })).toEqual([]);

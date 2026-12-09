@@ -1,3 +1,46 @@
+# Review packet - frontend - 9 December 2026 (evening): people, notifications and the Niyantran integration
+
+**Overall status: PARTIAL**, not an accepted delivery. This change set builds on `e51be7e` and was verified locally.
+
+**What changed**
+- **Account pickers:** an accessible `AccountSelect` combobox ("Name <email>") for:
+  - the task assignee and mentor (both preselected, so changing one never clears the other);
+  - the coding reviewer;
+  - the Builder Studio supervisor.
+- **Names:** people, record authors and Studio events show "Name <email>" instead of IDs.
+- **Notifications:** a bell in the top bar with an unread count. Settings has an email opt-out and shows the email mode.
+- **Niyantran screens:**
+  - Settings "Connected accounts": a local test-account link form; the password is cleared on send and never stored.
+  - Tasks: "Import from Niyantran".
+  - Task page: a Niyantran panel showing:
+    - status and the Parikshak result, labelled when it comes from the local stand-in;
+    - a progress note and "Submit to Niyantran for review", each with an exact preview and confirm;
+    - status polling;
+    - resubmit after a rejection.
+  - A BIQOS status snapshot download.
+- **Hardening from the review:**
+  - no autofocus on confirm buttons, so a double Enter cannot skip the preview;
+  - focus containment and return;
+  - a non-live poll answer is never final;
+  - the request key is kept after an unconfirmed write, so a retry cannot post twice;
+  - honest retry advice;
+  - stand-in wording in every verdict line.
+
+**Verification** (record: `review_packets/evidence/platform-2026-12-09/verification-phaseB.json`)
+- `tsc --noEmit` clean; **323 unit tests** passed; production build passed.
+- Official browser suite **passed 56 checks** (foundation, coding and platform workflows, explicit offline doubles).
+- The backend's local demo end-to-end check passed 37/37 against the locally run Niyantran, with screenshots in the backend evidence folder.
+- The opt-in `tests/niyantran_workflow.mjs` runs only with `BHIV_LOCAL_NIYANTRAN=1`.
+
+**Not verified:**
+- live model and real containers through the UI;
+- hosted CI;
+- human acceptance;
+- BHIV Registry approval;
+- any deployed BHIV service.
+
+---
+
 # Builder platform review packet - frontend - 9 December 2026
 
 **Overall status: PARTIAL.** The 8–9 December change set on `feat/governed-coding-runtime` (parent `d84381f`) passes the local checks below. Live model calls, real containers, PostgreSQL, hosted CI, human acceptance and BHIV Registry approval are not verified. The commit ID is to be recorded in the workspace `BUILD_STATUS.md` once this change set is committed.

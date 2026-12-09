@@ -167,6 +167,37 @@ export async function runPlatformWorkflow({
     await until(async () => (await buttonState(label)) === 'enabled', 'button ready: ' + label);
     await click(label);
   };
+  // People pickers are comboboxes: type to search the account directory, then choose the option.
+  const chooseAccount = async (label, email) => {
+    const inputId = await page.evaluate(
+      (text) => [...document.querySelectorAll('label[for]')].find((l) => l.textContent.trim() === text)?.htmlFor,
+      label,
+    );
+    assert.ok(inputId, `Account field missing: ${label}`);
+    const input = await page.$(`[id="${inputId}"]`);
+    await until(() => input.evaluate((el) => !el.disabled), `account field ready: ${label}`);
+    await input.click();
+    await input.evaluate((el) => el.select());
+    await input.press('Backspace');
+    await input.type(email);
+    const listbox = await input.evaluate((el) => el.getAttribute('aria-controls'));
+    const option = await page.waitForFunction(
+      (list, text) =>
+        [...document.querySelectorAll(`[id="${list}"] [role="option"]`)].find(
+          (o) => o.textContent.includes(text) && o.getAttribute('aria-disabled') !== 'true',
+        ),
+      { timeout: 20000 },
+      listbox,
+      email,
+    );
+    await option.asElement().click();
+    await option.dispose();
+    await until(
+      () => input.evaluate((el, text) => el.value.includes(text) && el.getAttribute('aria-expanded') === 'false', email),
+      `account chosen: ${email}`,
+    );
+    await input.dispose();
+  };
   // Builder Studio checkbox choices are identified by their monospace id or operation name.
   const choose = (legend, name) =>
     page.evaluate(
@@ -267,7 +298,7 @@ export async function runPlatformWorkflow({
     assert.match(blockers, /Approve the plan first/);
     assert.match(blockers, /Link or create a delivery project first/);
     // Request review: the creator assigns another builder fixture account as mentor.
-    await field('Mentor account email', 'coding-reviewer-fixture@example.com');
+    await chooseAccount('Mentor', 'coding-reviewer-fixture@example.com');
     await press('Update assignment');
     await waitText('Assignment saved.');
     for (const [title, text] of Object.entries(PLAN)) {

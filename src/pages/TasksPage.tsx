@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ClipboardList, Plus, Search } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Button } from '../components/common/Button';
+import { ImportFromNiyantran } from '../components/niyantran/ImportFromNiyantran';
 import { TaskFields, inputClass } from '../components/tasks/TaskFields';
 import { tasksApi } from '../services/tasks';
 import type { BuilderTask, Registry, TaskInput } from '../types/tasks';
@@ -107,11 +108,15 @@ export function TasksPage() {
           </p>
         </div>
         {user?.role !== 'candidate' && (
-          <Link to="/tasks/new">
-            <Button size="lg" icon={<Plus className="w-4 h-4" />}>
-              New task
-            </Button>
-          </Link>
+          <div className="flex flex-wrap items-center gap-3">
+            {/* Shown only while the operator has the local Niyantran integration on. */}
+            <ImportFromNiyantran />
+            <Link to="/tasks/new">
+              <Button size="lg" icon={<Plus className="w-4 h-4" />}>
+                New task
+              </Button>
+            </Link>
+          </div>
         )}
       </header>
       {/* Guidance cards take a phone's first screen, so they start at the small breakpoint. */}

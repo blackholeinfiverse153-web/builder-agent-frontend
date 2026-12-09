@@ -5,6 +5,7 @@ import {
   Code2,
   Download,
   FileCheck2,
+  FileJson,
   FolderGit2,
   Link2,
   Save,
@@ -12,13 +13,26 @@ import {
   Unlink,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { AccountSelect, type KnownAccount } from '../components/common/AccountSelect';
 import { Button } from '../components/common/Button';
+import { NiyantranPanel } from '../components/niyantran/NiyantranPanel';
 import { TaskFields, inputClass, labelClass } from '../components/tasks/TaskFields';
 import { TaskRecords } from '../components/tasks/TaskRecords';
 import { ApiError, projectsApi } from '../services/api';
 import { codingStatus } from '../services/coding';
+import { isNiyantranRef } from '../services/niyantran';
+import { downloadStatusSnapshot } from '../services/statusSnapshot';
 import { rankProjectsForTask, tasksApi } from '../services/tasks';
+import {
+  CANDIDATE_QUERY_MIN,
+  personLabel,
+  sameEmail,
+  searchBuilders,
+  searchBuildersAndCandidates,
+  usersApi,
+} from '../services/users';
 import type { Project } from '../types';
+import type { DirectoryAccount, TaskPeople, TaskPerson } from '../types/users';
 import {
   BuilderTask,
   emptyPlan,
@@ -68,6 +82,8 @@ export function planReviewProvenance(
   task: Pick<BuilderTask, 'creator_id' | 'mentor_id'>,
   events: TaskEvent[],
   userId: string | undefined,
+  /** "Name <email>" of an account, when known; otherwise its short ID is shown. */
+  nameOf?: (accountId: string) => string | null,
 ): PlanReviewProvenance | null {
   let latest: TaskEvent | undefined;
   for (let i = events.length - 1; i >= 0; i -= 1) {
@@ -79,7 +95,10 @@ export function planReviewProvenance(
   if (!latest) return null;
   const data = latest.data ?? {};
   const decision = String(data.decision ?? 'unknown').split('_').join(' ');
-  const who = latest.actor_id === userId ? 'you' : `account ${latest.actor_id.slice(0, 8)}`;
+  const who =
+    latest.actor_id === userId
+      ? 'you'
+      : (nameOf?.(latest.actor_id) ?? `account ${latest.actor_id.slice(0, 8)}`);
   const byCreator = latest.actor_id === task.creator_id;
   const byMentor = latest.actor_id === task.mentor_id;
   // The role the server recorded at review time; older events have none.
@@ -642,6 +661,216 @@ export function TaskCodingRuns({
   );
 }
 
+// ------------------------------------------------------------------ task people and assignment
+
+export type PeopleState =
+  | { status: 'loading' }
+  /** `refreshing`: a newer read is in flight (for example after an assignment change). */
+  | { status: 'ready'; people: TaskPeople; refreshing?: boolean }
+  | { status: 'error'; message: string };
+
+/** The assignment form: the emails it will post to /assign ('' removes that assignment). */
+export interface AssignmentDraft {
+  assignee: string;
+  mentor: string;
+}
+
+/** Both fields start from the current assignment, so changing one never clears the other. */
+export const assignmentDraftOf = (people: TaskPeople | null | undefined): AssignmentDraft => ({
+  assignee: people?.assignee?.email ?? '',
+  mentor: people?.mentor?.email ?? '',
+});
+
+const sameChoice = (draft: string, current: string | null | undefined) =>
+  draft ? sameEmail(draft, current) : !current;
+
+/** The draft differs from the saved assignment. */
+export const assignmentChanged = (draft: AssignmentDraft, people: TaskPeople) =>
+  !sameChoice(draft.assignee, people.assignee?.email) || !sameChoice(draft.mentor, people.mentor?.email);
+
+/** Why the server would refuse the chosen mentor (separation of duties), or null. */
+export function mentorProblem(draft: AssignmentDraft, creatorEmail: string | null | undefined): string | null {
+  if (!draft.mentor) return null;
+  if (sameEmail(draft.mentor, creatorEmail))
+    return 'Choose a mentor other than the task creator, so the plan review stays independent.';
+  if (sameEmail(draft.mentor, draft.assignee))
+    return 'Choose a mentor other than the assignee, so the plan review stays independent.';
+  return null;
+}
+
+/** Why an account cannot be chosen as the mentor (shown on its option), or null. */
+export function mentorUnavailable(
+  account: KnownAccount,
+  draft: AssignmentDraft,
+  creator: Pick<TaskPerson, 'id' | 'email'> | null | undefined,
+  viewerId?: string | null,
+): string | null {
+  if (account.role && account.role !== 'builder') return 'not a builder';
+  if (creator && (account.id === creator.id || sameEmail(account.email, creator.email)))
+    return account.id === viewerId ? 'you (task creator)' : 'task creator';
+  if (draft.assignee && sameEmail(account.email, draft.assignee)) return 'already assignee';
+  return null;
+}
+
+/** Why an account cannot be chosen as the assignee (the chosen mentor), or null. */
+export const assigneeUnavailable = (account: KnownAccount, draft: AssignmentDraft): string | null =>
+  draft.mentor && sameEmail(account.email, draft.mentor) ? 'already mentor' : null;
+
+/**
+ * "Name <email>" for an account ID: task people first, then accounts looked up by ID
+ * (for example earlier mentors in the history). Null when the account is not known.
+ */
+export function peopleNames(
+  people: TaskPeople | null | undefined,
+  others: Pick<DirectoryAccount, 'id' | 'email' | 'display_name'>[] = [],
+): (accountId: string) => string | null {
+  const names = new Map<string, string>();
+  for (const account of others) if (account?.id && account.email) names.set(account.id, personLabel(account));
+  for (const person of [people?.creator, people?.assignee, people?.mentor])
+    if (person?.id && person.email) names.set(person.id, personLabel(person));
+  return (accountId) => names.get(accountId) ?? null;
+}
+
+const assignmentLabelClass = 'block text-sm font-medium text-surface-300';
+const assignmentInputClass = `${inputClass} placeholder:text-surface-400`;
+
+export interface TaskPeoplePanelProps {
+  task: Pick<BuilderTask, 'creator_id' | 'assignee_id' | 'mentor_id'>;
+  people: PeopleState;
+  viewerId?: string | null;
+  /** Only the task creator changes access. */
+  canAssign: boolean;
+  draft: AssignmentDraft;
+  onDraft: (draft: AssignmentDraft) => void;
+  onSubmit: (draft: AssignmentDraft) => void;
+  onRetryPeople: () => void;
+  /** Busy or archived. */
+  locked: boolean;
+  /** Unsaved brief or plan edits: assignment waits for them. */
+  dirty: boolean;
+}
+
+/**
+ * Access & mentoring: who created, carries out and mentors the task ("Name <email>"), and for
+ * the creator the assignment form. Both pickers start from the current assignment.
+ */
+export function TaskPeoplePanel({
+  task,
+  people,
+  viewerId,
+  canAssign,
+  draft,
+  onDraft,
+  onSubmit,
+  onRetryPeople,
+  locked,
+  dirty,
+}: TaskPeoplePanelProps) {
+  const ready = people.status === 'ready' ? people.people : null;
+  const refreshing = people.status === 'ready' && !!people.refreshing;
+  // The task's own IDs decide who is assigned; people only name them (a stale read never does).
+  const show = (person: TaskPerson | null | undefined, accountId: string | null) => {
+    if (!accountId) return 'Not assigned';
+    if (person && person.id === accountId)
+      return personLabel(person) + (person.id === viewerId ? ' (you)' : '');
+    if (people.status === 'loading' || refreshing) return 'Loading…';
+    return `Account ${accountId.slice(0, 8)}`;
+  };
+  const known = [ready?.assignee, ready?.mentor].filter(Boolean) as TaskPerson[];
+  const problem = ready ? mentorProblem(draft, ready.creator?.email) : null;
+  const changed = !!ready && assignmentChanged(draft, ready);
+  const canSubmit = !!ready && !refreshing && changed && !problem && !locked && !dirty;
+  const rows: [string, TaskPerson | null | undefined, string | null][] = [
+    ['Creator', ready?.creator, task.creator_id],
+    ['Assignee', ready?.assignee, task.assignee_id],
+    ['Mentor', ready?.mentor, task.mentor_id],
+  ];
+  return (
+    <div className="space-y-4 min-w-0">
+      <h2 className="font-medium text-lg">Access & mentoring</h2>
+      <p className="text-sm text-surface-400">
+        Assign existing approved accounts. Assignment shares this task and its full evidence
+        history.
+      </p>
+      <dl data-testid="task-people" className="space-y-1 text-sm break-words">
+        {rows.map(([role, person, accountId]) => (
+          <div key={role}>
+            <dt className="inline text-surface-400">{role}: </dt>
+            <dd className="inline">{show(person, accountId)}</dd>
+          </div>
+        ))}
+      </dl>
+      {people.status === 'error' && (
+        <div role="alert" className="space-y-2 rounded-lg border border-rose-800 bg-rose-950/30 p-3 text-sm text-rose-200">
+          <p>Task people could not load: {people.message}</p>
+          {canAssign && <p>The assignment form waits for them, so no assignment is cleared by mistake.</p>}
+          <Button variant="outline" onClick={onRetryPeople}>
+            Retry
+          </Button>
+        </div>
+      )}
+      {canAssign && (
+        <form
+          aria-label="Task assignment"
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (canSubmit) onSubmit(draft);
+          }}
+        >
+          <AccountSelect
+            id="task-assignee"
+            label="Assignee"
+            value={draft.assignee}
+            onChange={(value) => onDraft({ ...draft, assignee: value })}
+            load={searchBuildersAndCandidates}
+            known={known}
+            noneLabel="Not assigned"
+            disabledReason={(account) => assigneeUnavailable(account, draft)}
+            queryHint={(query) =>
+              query.trim().length < CANDIDATE_QUERY_MIN
+                ? `Builder accounts are listed. Type ${CANDIDATE_QUERY_MIN} or more characters of a name or email to include candidate accounts.`
+                : null
+            }
+            disabled={!ready || locked}
+            labelClassName={assignmentLabelClass}
+            inputClassName={assignmentInputClass}
+          />
+          <AccountSelect
+            id="task-mentor"
+            label="Mentor"
+            value={draft.mentor}
+            onChange={(value) => onDraft({ ...draft, mentor: value })}
+            load={searchBuilders}
+            known={known}
+            noneLabel="Not assigned"
+            disabledReason={(account) => mentorUnavailable(account, draft, ready?.creator, viewerId)}
+            error={problem}
+            disabled={!ready || locked}
+            labelClassName={assignmentLabelClass}
+            inputClassName={assignmentInputClass}
+          />
+          <p className="text-sm text-surface-400">
+            Both fields start with the current assignment; change either one. Choose “Not
+            assigned” to remove that assignment.
+          </p>
+          <p className="text-sm text-surface-400">
+            The mentor must be a builder and a different account from you (the task creator) and
+            from the assignee, so the plan review stays independent.
+          </p>
+          <Button type="submit" variant="secondary" disabled={!canSubmit}>
+            Update assignment
+          </Button>
+        </form>
+      )}
+      <p className="text-sm text-surface-400 border-t border-surface-800 pt-4">
+        Candidate access is supervised. Identity and baseline approval are handled by the
+        maintainer before account provisioning.
+      </p>
+    </div>
+  );
+}
+
 export function TaskDetailPage() {
   const { id } = useParams();
   return <TaskWorkspace key={id} id={id || ''} />;
@@ -662,8 +891,10 @@ function TaskWorkspace({ id }: { id: string }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [reviewComment, setReviewComment] = useState('');
-  const [assignee, setAssignee] = useState('');
-  const [mentor, setMentor] = useState('');
+  const [assignment, setAssignment] = useState<AssignmentDraft>({ assignee: '', mentor: '' });
+  const [people, setPeople] = useState<PeopleState>({ status: 'loading' });
+  // Accounts named in the history that are no longer task people (looked up by ID).
+  const [historyAccounts, setHistoryAccounts] = useState<DirectoryAccount[]>([]);
   const [projects, setProjects] = useState<Project[] | null>(null);
   const [projectsStatus, setProjectsStatus] = useState<ProjectsStatus>('loading');
   const [projectsError, setProjectsError] = useState('');
@@ -673,6 +904,7 @@ function TaskWorkspace({ id }: { id: string }) {
   const requestSequence = useRef(0);
   const projectSequence = useRef(0);
   const runsSequence = useRef(0);
+  const peopleSequence = useRef(0);
   const canEdit =
     !!task &&
     user?.role !== 'candidate' &&
@@ -772,6 +1004,54 @@ function TaskWorkspace({ id }: { id: string }) {
       requestSequence.current++;
     };
   }, [id]);
+  // Names of the creator, assignee and mentor. The assignment form starts from them, so
+  // changing one field never clears the other. Reloaded whenever the task's people change.
+  const loadPeople = async () => {
+    const seq = ++peopleSequence.current;
+    setPeople((current) =>
+      current.status === 'ready' ? { ...current, refreshing: true } : { status: 'loading' },
+    );
+    try {
+      const value = await usersApi.taskPeople(id);
+      if (!live.current || seq !== peopleSequence.current) return;
+      setPeople({ status: 'ready', people: value });
+      setAssignment(assignmentDraftOf(value));
+    } catch (e) {
+      if (!live.current || seq !== peopleSequence.current) return;
+      setPeople({ status: 'error', message: (e as Error).message });
+    }
+  };
+  const peopleKey = task ? [task.creator_id, task.assignee_id, task.mentor_id].join('|') : '';
+  useEffect(() => {
+    if (peopleKey) void loadPeople();
+  }, [peopleKey]);
+  // Builders also see earlier participants in the history, and the authors of evidence and
+  // mentoring records, by name (one bounded lookup, once the task people are known so they
+  // are not looked up twice).
+  const knownIds = people.status === 'ready' ? peopleKey.split('|') : [];
+  const historyIds =
+    people.status === 'loading'
+      ? ''
+      : [...new Set([...events.map((e) => e.actor_id), ...records.map((r) => r.author_id)])]
+          .filter((actor) => actor && actor !== user?.id && !knownIds.includes(actor))
+          .sort()
+          .join(',');
+  useEffect(() => {
+    if (!historyIds || user?.role === 'candidate') return;
+    let active = true;
+    usersApi
+      .lookup(historyIds.split(','))
+      .then((accounts) => {
+        if (active && live.current) setHistoryAccounts(Array.isArray(accounts) ? accounts : []);
+      })
+      .catch(() => {
+        // Names are a convenience: the history keeps short account IDs.
+      });
+    return () => {
+      active = false;
+    };
+  }, [historyIds, user?.role]);
+  const nameOf = peopleNames(people.status === 'ready' ? people.people : null, historyAccounts);
   useEffect(() => {
     const before = (e: BeforeUnloadEvent) => {
       if (dirty) {
@@ -876,6 +1156,17 @@ function TaskWorkspace({ id }: { id: string }) {
       if (live.current) setError((e as Error).message);
     }
   };
+  // Proposed BIQOS status snapshot: a read-only download, never sent anywhere.
+  const downloadSnapshot = async () => {
+    setError('');
+    try {
+      await downloadStatusSnapshot(id);
+      if (live.current)
+        setNotice('Status snapshot downloaded. It uses a proposed BIQOS format; nothing was sent.');
+    } catch (e) {
+      if (live.current) setError(`Status snapshot not downloaded: ${(e as Error).message}`);
+    }
+  };
   const messages = (
     <>
       {error && (
@@ -911,7 +1202,7 @@ function TaskWorkspace({ id }: { id: string }) {
       </div>
     );
   const locked = busy || task.archived;
-  const reviewProvenance = planReviewProvenance(task, events, user?.id);
+  const reviewProvenance = planReviewProvenance(task, events, user?.id, nameOf);
   return (
     <div className="max-w-6xl mx-auto space-y-6">
       <div className="flex flex-wrap justify-between gap-3">
@@ -974,6 +1265,14 @@ function TaskWorkspace({ id }: { id: string }) {
           </Button>
           <Button variant="secondary" onClick={() => download('json')}>
             Export packet
+          </Button>
+          <Button
+            variant="secondary"
+            icon={<FileJson className="w-4 h-4" />}
+            title="A read-only JSON snapshot in a proposed BIQOS format. Nothing is sent anywhere."
+            onClick={() => void downloadSnapshot()}
+          >
+            Status snapshot (proposed BIQOS contract)
           </Button>
         </div>
       </header>
@@ -1054,64 +1353,23 @@ function TaskWorkspace({ id }: { id: string }) {
               </div>
             )}
           </form>
-          <div className="space-y-4 min-w-0">
-            <h2 className="font-medium text-lg">Access & mentoring</h2>
-            <p className="text-sm text-surface-400">
-              Assign existing approved accounts. Assignment shares this task and its full evidence
-              history.
-            </p>
-            <p className="text-sm break-all">
-              Assignee:{' '}
-              {task.assignee_id ? `Account ${task.assignee_id.slice(0, 8)}` : 'Not assigned'}
-              <br />
-              Mentor: {task.mentor_id ? `Account ${task.mentor_id.slice(0, 8)}` : 'Not assigned'}
-            </p>
-            {user?.id === task.creator_id && (
-              <form
-                className="space-y-4"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void mutate(
-                    () => tasksApi.assign(task, assignee, mentor),
-                    'Assignment saved. Any previous plan approval needs review.',
-                  );
-                }}
-              >
-                <label className={labelClass}>
-                  Assignee account email
-                  <input
-                    type="email"
-                    className={inputClass}
-                    value={assignee}
-                    onChange={(e) => setAssignee(e.target.value)}
-                  />
-                </label>
-                <label className={labelClass}>
-                  Mentor account email
-                  <input
-                    type="email"
-                    className={inputClass}
-                    value={mentor}
-                    onChange={(e) => setMentor(e.target.value)}
-                  />
-                </label>
-                <p className="text-sm text-surface-400">
-                  Enter both desired accounts. A blank field removes that assignment.
-                </p>
-                <p className="text-sm text-surface-400">
-                  The mentor must be a different account from you (the task creator) and from
-                  the assignee, so the plan review stays independent.
-                </p>
-                <Button type="submit" variant="secondary" disabled={locked || dirty}>
-                  Update assignment
-                </Button>
-              </form>
-            )}
-            <p className="text-sm text-surface-400 border-t border-surface-800 pt-4">
-              Candidate access is supervised. Identity and baseline approval are handled by the
-              maintainer before account provisioning.
-            </p>
-          </div>
+          <TaskPeoplePanel
+            task={task}
+            people={people}
+            viewerId={user?.id}
+            canAssign={user?.role !== 'candidate' && user?.id === task.creator_id}
+            draft={assignment}
+            onDraft={setAssignment}
+            onSubmit={(next) =>
+              void mutate(
+                () => tasksApi.assign(task, next.assignee, next.mentor),
+                'Assignment saved. Any previous plan approval needs review.',
+              )
+            }
+            onRetryPeople={() => void loadPeople()}
+            locked={locked}
+            dirty={dirty}
+          />
         </div>
       </details>
       <DeliveryProjectPanel
@@ -1151,6 +1409,17 @@ function TaskWorkspace({ id }: { id: string }) {
       />
       {user?.role !== 'candidate' && (
         <TaskCodingRuns state={codingRuns} onRefresh={() => void loadCodingRuns()} />
+      )}
+      {isNiyantranRef(task.external_ref) && (
+        <NiyantranPanel
+          taskId={task.id}
+          externalRef={task.external_ref ?? null}
+          archived={task.archived}
+          viewerId={user?.id ?? ''}
+          canAct={canEdit}
+          candidate={user?.role === 'candidate'}
+          runs={codingRuns}
+        />
       )}
       <div
         role="tablist"
@@ -1439,6 +1708,7 @@ function TaskWorkspace({ id }: { id: string }) {
           <TaskRecords
             records={records}
             userId={user?.id || ''}
+            nameOf={nameOf}
             canReview={canReview}
             disabled={locked || dirty}
             onSave={(data, record) =>
@@ -1483,7 +1753,9 @@ function TaskWorkspace({ id }: { id: string }) {
                     {e.action.split('_').join(' ')} · revision {e.task_revision}
                     <span className="block text-sm text-surface-400 mt-1">
                       {new Date(e.created_at).toLocaleString()} ·{' '}
-                      {e.actor_id === user?.id ? 'You' : `Account ${e.actor_id.slice(0, 8)}`}
+                      {e.actor_id === user?.id
+                        ? 'You'
+                        : (nameOf(e.actor_id) ?? `Account ${e.actor_id.slice(0, 8)}`)}
                     </span>
                   </summary>
                   <pre className="text-sm whitespace-pre-wrap break-words overflow-auto max-h-96 mt-3">

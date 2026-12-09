@@ -5,6 +5,7 @@ import { HealthData } from '../../types';
 import { StatusIndicator } from '../common/StatusIndicator';
 import { useAuth } from '../../context/AuthContext';
 import { getAiProviderStatus, getApprovalPolicyStatus } from '../../utils/aiWorkflow';
+import { NotificationsBell } from './NotificationsBell';
 
 interface TopNavProps {
   pageTitle: string;
@@ -84,6 +85,9 @@ export const TopNav: React.FC<TopNavProps> = ({
         >
           {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
         </button>
+
+        {/* Notifications for the signed-in account (remounted per account) */}
+        {user && <NotificationsBell key={user.id} />}
 
         {/* Authenticated User Menu & Logout */}
         {user ? (

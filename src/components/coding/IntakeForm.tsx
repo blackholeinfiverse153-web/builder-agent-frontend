@@ -8,7 +8,7 @@ import { tasksApi } from '../../services/tasks';
 import type { CodingAssignment, CodingCapabilities } from '../../types/coding';
 import {
   activeAgents, agentScopeNotes, buildAssignment, creatableRepositories, DEFAULT_NON_GOALS, defaultReviewer, LIMITS,
-  selectableModels, taskPrefill, type TaskPrefill,
+  reviewerOptions, selectableModels, taskPrefill, type TaskPrefill,
 } from './intake';
 import { fieldClass, hintClass, labelClass } from './ui';
 
@@ -211,7 +211,7 @@ function TaskIntakeForm({ capabilities, userId, busy, feedback, onSubmit, taskPa
     <label className={labelClass}>Distinct reviewer account
       <select required className={fieldClass} value={reviewerId} onChange={event => { reviewerChosen.current = true; setReviewerId(event.target.value); }}>
         <option value="">Select approved reviewer</option>
-        {repository?.reviewer_ids.map(id => <option key={id} value={id}>{id}{id === mentorId ? ' (task mentor)' : ''}</option>)}
+        {reviewerOptions(repository, mentorId, userId).map(item => <option key={item.id} value={item.id} disabled={item.disabled}>{item.label}</option>)}
       </select>
     </label>
     {repository && mentorId && mentorId !== userId && !repository.reviewer_ids.includes(mentorId) && <p className={hintClass}>

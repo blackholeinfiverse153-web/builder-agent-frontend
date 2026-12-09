@@ -92,9 +92,20 @@ function blank(kind: RecordKind): RecordData {
   };
 }
 
+/** Who wrote a record: "You", "Name <email>" when the account is known, else its short ID. */
+export function recordAuthor(
+  authorId: string,
+  userId: string,
+  nameOf?: (accountId: string) => string | null,
+): string {
+  if (authorId === userId) return 'You';
+  return nameOf?.(authorId) ?? `Account ${authorId.slice(0, 8)}`;
+}
+
 export function TaskRecords({
   records,
   userId,
+  nameOf,
   canReview,
   disabled,
   onSave,
@@ -102,6 +113,8 @@ export function TaskRecords({
 }: {
   records: TaskRecord[];
   userId: string;
+  /** "Name <email>" of an account, when known (task people and looked-up accounts). */
+  nameOf?: (accountId: string) => string | null;
   canReview: boolean;
   disabled: boolean;
   onSave: (data: RecordData, record: TaskRecord | null) => Promise<boolean>;
@@ -287,7 +300,7 @@ export function TaskRecords({
               )}
             </div>
             <p className="text-sm text-surface-400">
-              {record.author_id === userId ? 'You' : `Account ${record.author_id.slice(0, 8)}`} ·{' '}
+              {recordAuthor(record.author_id, userId, nameOf)} ·{' '}
               {new Date(record.updated_at).toLocaleString()}
             </p>
             <dl className="space-y-3">

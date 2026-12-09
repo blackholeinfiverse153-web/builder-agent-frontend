@@ -1,11 +1,14 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Settings, Server, Cpu, Shield, Save, Sun, Moon, Palette } from 'lucide-react';
+import { Settings, Server, Cpu, Shield, Save, Sun, Moon, Palette, Bell, Link2 } from 'lucide-react';
 import { Card } from '../components/common/Card';
 import { Button } from '../components/common/Button';
 import { Badge } from '../components/common/Badge';
+import { ConnectedAccountsCard } from '../components/niyantran/ConnectedAccounts';
 import { useHealth } from '../hooks/useHealth';
 import { useTheme, type Theme } from '../context/ThemeContext';
 import { ApiError, fetchReadiness, getApiBaseUrl, setApiBaseUrl } from '../services/api';
+import { notificationsApi } from '../services/notifications';
+import type { NotificationPreferences } from '../types/notifications';
 import { getAiProviderStatus, getApprovalPolicyStatus } from '../utils/aiWorkflow';
 
 const THEME_OPTIONS: { value: Theme; label: string; Icon: typeof Sun }[] = [
@@ -48,6 +51,193 @@ export const ThemeSelector: React.FC<{ theme: Theme; onSelect: (theme: Theme) =>
     </div>
   </fieldset>
 );
+
+const EMAIL_MODE_NAMES: Record<string, string> = {
+  off: 'Off',
+  file: 'File (local outbox)',
+  smtp: 'SMTP',
+};
+
+/** What the operator's email mode means for this account. */
+export function emailModeText(mode: string): string {
+  switch (mode) {
+    case 'off':
+      return 'The server sends no email right now. Your choice is kept and applies once the operator turns email on.';
+    case 'file':
+      return 'Email is written as files to a local outbox folder on the server, for development. Nothing is sent over the network.';
+    case 'smtp':
+      return 'Email is sent through the mail server the operator configured.';
+    default:
+      return `The server reported the email mode “${mode}”.`;
+  }
+}
+
+export type PreferencesState =
+  | { status: 'loading' }
+  | { status: 'ready'; prefs: NotificationPreferences }
+  | { status: 'error'; message: string };
+export interface PreferencesMessage {
+  kind: 'notice' | 'error';
+  text: string;
+}
+
+/** The saved preferences: the server's answer where it gave one, otherwise the requested value. */
+export function applySavedPreferences(
+  previous: NotificationPreferences,
+  saved: Partial<NotificationPreferences> | null | undefined,
+  requested: boolean,
+): NotificationPreferences {
+  return {
+    email_notifications:
+      typeof saved?.email_notifications === 'boolean' ? saved.email_notifications : requested,
+    email_mode: typeof saved?.email_mode === 'string' && saved.email_mode ? saved.email_mode : previous.email_mode,
+  };
+}
+
+/** The Notifications card's content. No hooks, so each state can be rendered in tests. */
+export function NotificationPreferencesView({
+  state,
+  saving,
+  message,
+  onToggle,
+  onRetry,
+}: {
+  state: PreferencesState;
+  saving: boolean;
+  message: PreferencesMessage | null;
+  onToggle: (emailNotifications: boolean) => void;
+  onRetry: () => void;
+}) {
+  return (
+    <div className="space-y-4" data-testid="notification-preferences">
+      {state.status === 'loading' && (
+        <p className="text-sm text-surface-400">Loading your notification settings…</p>
+      )}
+      {state.status === 'error' && (
+        <div className="space-y-2">
+          <p role="alert" className="text-sm text-rose-300">
+            Notification settings could not load: {state.message}
+          </p>
+          <Button variant="outline" onClick={onRetry}>
+            Retry
+          </Button>
+        </div>
+      )}
+      {state.status === 'ready' && (
+        <>
+          <div className="flex items-start gap-3">
+            <input
+              id="email-notifications"
+              type="checkbox"
+              className="mt-0.5 h-4 w-4 shrink-0 accent-brand-500"
+              checked={state.prefs.email_notifications}
+              disabled={saving}
+              aria-describedby="email-notifications-help"
+              onChange={(event) => onToggle(event.target.checked)}
+            />
+            <div className="min-w-0 space-y-1">
+              <label htmlFor="email-notifications" className="text-sm font-medium text-white">
+                Email me about assignments and reviews
+              </label>
+              <p id="email-notifications-help" className="text-sm text-surface-400">
+                In-app notifications always appear under the bell in the top bar.
+              </p>
+            </div>
+          </div>
+          <div className="space-y-1 rounded-lg border border-surface-800 bg-surface-950/60 p-3 text-sm">
+            <p className="flex flex-wrap justify-between gap-2">
+              <span className="text-surface-400">Email delivery on this server:</span>
+              <span data-testid="email-mode" className="font-medium text-white">
+                {EMAIL_MODE_NAMES[state.prefs.email_mode] ?? state.prefs.email_mode}
+              </span>
+            </p>
+            <p className="text-surface-400">{emailModeText(state.prefs.email_mode)}</p>
+            <p className="text-surface-400">
+              The operator sets the delivery mode on the server (off, file or SMTP); it cannot be
+              changed here.
+            </p>
+          </div>
+        </>
+      )}
+      {message && (
+        <p
+          role={message.kind === 'error' ? 'alert' : 'status'}
+          className={`text-sm ${message.kind === 'error' ? 'text-rose-300' : 'text-emerald-300'}`}
+        >
+          {message.text}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Settings card: the account's email choice and the server's email mode. */
+export function NotificationPreferencesCard() {
+  const [state, setState] = useState<PreferencesState>({ status: 'loading' });
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<PreferencesMessage | null>(null);
+  const live = useRef(true);
+  const sequence = useRef(0);
+  const load = useCallback(async () => {
+    const seq = ++sequence.current;
+    setState((current) => (current.status === 'ready' ? current : { status: 'loading' }));
+    try {
+      const prefs = await notificationsApi.preferences();
+      if (live.current && seq === sequence.current) setState({ status: 'ready', prefs });
+    } catch (error) {
+      if (live.current && seq === sequence.current)
+        setState({ status: 'error', message: (error as Error).message });
+    }
+  }, []);
+  useEffect(() => {
+    live.current = true;
+    void load();
+    return () => {
+      live.current = false;
+      sequence.current += 1;
+    };
+  }, [load]);
+
+  const toggle = async (next: boolean) => {
+    if (state.status !== 'ready' || saving) return;
+    const previous = state.prefs;
+    sequence.current += 1; // A load still in flight must not overwrite this change.
+    setSaving(true);
+    setMessage(null);
+    setState({ status: 'ready', prefs: { ...previous, email_notifications: next } });
+    try {
+      const saved = applySavedPreferences(previous, await notificationsApi.updatePreferences(next), next);
+      if (!live.current) return;
+      setState({ status: 'ready', prefs: saved });
+      setMessage({
+        kind: 'notice',
+        text: saved.email_notifications
+          ? 'Email about assignments and reviews is on.'
+          : 'Email about assignments and reviews is off.',
+      });
+    } catch (error) {
+      if (!live.current) return;
+      setState({ status: 'ready', prefs: previous });
+      setMessage({
+        kind: 'error',
+        text: `Your email choice could not be saved: ${(error as Error).message} The setting shows the last value the server confirmed.`,
+      });
+      void load();
+    } finally {
+      if (live.current) setSaving(false);
+    }
+  };
+
+  return (
+    <NotificationPreferencesView
+      state={state}
+      saving={saving}
+      message={message}
+      onToggle={(value) => void toggle(value)}
+      onRetry={() => void load()}
+    />
+  );
+}
 
 export const SettingsPage: React.FC = () => {
   const { theme, setTheme } = useTheme();
@@ -119,8 +309,8 @@ export const SettingsPage: React.FC = () => {
           Platform Settings
         </h1>
         <p className="text-sm text-surface-400 mt-1">
-          Test the API connection, check database, AI provider, and approval status, and choose the
-          colour theme.
+          Test the API connection, check database, AI provider, and approval status, choose the
+          colour theme, and manage notifications and connected accounts.
         </p>
       </div>
 
@@ -249,6 +439,24 @@ export const SettingsPage: React.FC = () => {
             Saved in this browser only. Until you choose, the theme follows your system setting.
           </p>
         </div>
+      </Card>
+
+      {/* Notifications: the account's own email choice; the delivery mode is the operator's */}
+      <Card
+        title="Notifications"
+        subtitle="Assignments and reviews that need you. Your email choice is saved to your account."
+        icon={<Bell className="w-4 h-4 text-brand-400" />}
+      >
+        <NotificationPreferencesCard />
+      </Card>
+
+      {/* Connected accounts: the local Niyantran test account (server-side link, no token here) */}
+      <Card
+        title="Connected accounts"
+        subtitle="Link a local Niyantran test account to import tasks and submit reviewed work."
+        icon={<Link2 className="w-4 h-4 text-brand-400" />}
+      >
+        <ConnectedAccountsCard />
       </Card>
     </div>
   );

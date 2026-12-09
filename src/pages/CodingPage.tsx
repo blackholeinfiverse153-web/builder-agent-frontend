@@ -23,7 +23,8 @@ import { chipClass, codeClass, fieldClass, hintClass, labelClass } from '../comp
 import { useAuth } from '../context/AuthContext';
 import { ApiError, projectsApi } from '../services/api';
 import { AGENT_STOP_CODES, codingApi, codingStatus, errorCode, errorText, outcomeUncertain, type RepeatOptions } from '../services/coding';
-import type { CodingCapabilities, CodingRun, CodingRunSummary } from '../types/coding';
+import { personLabel, usersApi } from '../services/users';
+import type { CodingCapabilities, CodingRepository, CodingRun, CodingRunSummary } from '../types/coding';
 
 const TABS: { id: RunTab; label: string; icon: typeof ListChecks }[] = [
   { id: 'plan', label: 'Plan', icon: ListChecks },
@@ -94,6 +95,23 @@ function Feedback({ busy, error, notice }: { busy?: string; error?: string; noti
   </div>;
 }
 
+/** "Name <email>" of an enrolled reviewer of the run's repository, from the loaded capabilities. */
+export function enrolledReviewerLabel(repository: Pick<CodingRepository, 'reviewers'> | null | undefined, accountId: string): string | null {
+  const reviewer = repository?.reviewers?.find(item => item.id === accountId && !!item.email?.trim());
+  return reviewer ? personLabel({ id: accountId, email: reviewer.email, display_name: reviewer.display_name }) : null;
+}
+
+/**
+ * Who recorded a run's review, as "Name <email>" (" (you)" for the viewer): the repository's
+ * enrolled reviewers first, then the account lookup (`lookedUp`); the full account ID when
+ * neither knows the account.
+ */
+export function reviewerName(accountId: string, enrolled: string | null, lookedUp: string | null | undefined, viewerId?: string | null): string {
+  const name = enrolled || lookedUp;
+  if (!name) return `account ${accountId}`;
+  return name + (viewerId && viewerId === accountId ? ' (you)' : '');
+}
+
 const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 /** Keeps the newer of two copies of the same run (a slow response never rolls the view back). */
 const newer = (previous: CodingRun | null, next: CodingRun) => (previous && previous.id === next.id && previous.revision > next.revision ? previous : next);
@@ -123,6 +141,9 @@ export function CodingPage() {
   const [revisionGoal, setRevisionGoal] = useState('');
   const [reveal, setReveal] = useState(0);
   const [projectNames, setProjectNames] = useState<Record<string, string>>({});
+  // "Name <email>" of review authors who are not (or no longer) enrolled reviewers, by account ID.
+  const [accountNames, setAccountNames] = useState<Record<string, string>>({});
+  const requestedNames = useRef(new Set<string>());
   const session = useRef(0);
   const selection = useRef(0);
   const loads = useRef(0);
@@ -141,6 +162,10 @@ export function CodingPage() {
   const runBusy = run ? actions.busy[run.id] : undefined;
   const polls = !!runBusy?.polls;
   const projectId = run?.details.assignment.project_id;
+  const reviewActor = run?.details.review?.actor_id || '';
+  const enrolledReviewer = run && reviewActor
+    ? enrolledReviewerLabel(capabilities?.repositories.find(item => item.id === run.details.assignment.repository_id), reviewActor)
+    : null;
   // A run pinned to a Builder Studio version that is no longer advertised as active (suspended or
   // retired): the server refuses its owner steps, so the page says so up front. Unknown on old servers.
   const agentInactive = !!run && pinnedVersionInactive(run, capabilities);
@@ -242,6 +267,19 @@ export function CodingPage() {
       .catch(() => { if (active) setProjectNames(previous => ({ ...previous, [projectId]: '' })); });
     return () => { active = false; };
   }, [projectId, projectNames]);
+
+  // The recorded review names its reviewer: enrolled reviewers come with the capabilities; any
+  // other account is looked up once (builder accounts; the account ID stays if that fails).
+  useEffect(() => {
+    if (!reviewActor || enrolledReviewer || user?.role === 'candidate' || requestedNames.current.has(reviewActor)) return;
+    requestedNames.current.add(reviewActor);
+    usersApi.lookup([reviewActor])
+      .then(accounts => {
+        const account = Array.isArray(accounts) ? accounts.find(item => item?.id === reviewActor) : undefined;
+        if (mounted.current && account?.email) setAccountNames(previous => ({ ...previous, [reviewActor]: personLabel(account) }));
+      })
+      .catch(() => { /* names are a convenience: the review keeps the account ID */ });
+  }, [reviewActor, enrolledReviewer, user?.role]);
 
   /** The tab bar is stuck once the run header has scrolled away; it then also names the run. */
   function onPanelScroll() {
@@ -475,7 +513,7 @@ export function CodingPage() {
           {run.details.failure && <CodingFailureNotice failure={run.details.failure} />}
           {run.details.review && <div className="space-y-0.5 border-l-2 border-surface-600 pl-3">
             <p className="break-words"><span className="font-medium text-white">Recorded review: {run.details.review.decision.replace(/_/g, ' ')}</span> — <span className="whitespace-pre-wrap">{run.details.review.comment}</span></p>
-            <p className="break-all text-surface-400">Reviewer account {run.details.review.actor_id} · <time dateTime={run.details.review.at}>{formatWhen(run.details.review.at)}</time></p>
+            <p data-testid="coding-review-author" className="break-words text-surface-400">Reviewed by {reviewerName(run.details.review.actor_id, enrolledReviewer, accountNames[run.details.review.actor_id], user?.id)} · <time dateTime={run.details.review.at}>{formatWhen(run.details.review.at)}</time></p>
           </div>}
           {owner && (canGenerate || ['awaiting_approval', 'approved', 'running'].includes(run.status)) && <div className="flex flex-wrap items-center gap-3">
             {canGenerate && <Button disabled={ownerStepDisabled} {...gate} onClick={() => void act(run.id, 'step', 'Generating plan', options => codingApi.plan(run.owner_id, run, options), true)}>Generate implementation plan</Button>}

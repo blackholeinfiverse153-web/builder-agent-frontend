@@ -99,7 +99,8 @@ describe('SETU PMC / Niyantran task ID (F13)', () => {
     expect(html).toContain('value="PMC-2026-042"');
     expect(html).toContain('maxLength="80"');
     expect(html).toContain(`pattern="${EXTERNAL_REF_HTML_PATTERN}"`);
-    expect(html).toContain('it never creates, updates or closes PMC tasks');
+    expect(html).toContain('Builder records this ID and never creates or closes PMC tasks.');
+    expect(html).toContain('each after you preview and confirm it');
     expect(html).not.toContain('aria-invalid');
     const invalid = text(fields(input({ external_ref: 'not valid' })));
     expect(invalid).toContain('aria-invalid="true"');

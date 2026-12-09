@@ -15,10 +15,13 @@ import {
   RefreshCw,
   ShieldAlert,
 } from 'lucide-react';
+import { AccountSelect, type KnownAccount } from '../components/common/AccountSelect';
 import { Badge } from '../components/common/Badge';
 import { Button } from '../components/common/Button';
 import { useAuth } from '../context/AuthContext';
 import { codingApi } from '../services/coding';
+import { personLabel, searchBuilders, usersApi } from '../services/users';
+import type { DirectoryAccount } from '../types/users';
 import {
   MAX_INSTRUCTION_CHARS,
   MAX_NOTE_CHARS,
@@ -26,6 +29,8 @@ import {
   ROLE_LABELS,
   STUDIO_LABEL,
   accountLabel,
+  studioAccountIds,
+  type AccountNames,
   actionRequest,
   agentsApi,
   applyAgentResult,
@@ -351,14 +356,34 @@ export function AgentList({
   );
 }
 
+/** The supervisor picker's "none" choice: without a supervisor the creator activates versions. */
+export const NO_SUPERVISOR = 'None (the creator activates)';
+
+/** Why an account cannot be named supervisor here (inactive accounts are never offered). */
+export function supervisorUnavailable(account: KnownAccount, userId?: string | null): string | null {
+  if (account.role && account.role !== 'builder') return 'not a builder';
+  if (userId && account.id === userId) return 'you';
+  return null;
+}
+
+const supervisorFieldProps = {
+  valueKey: 'id' as const,
+  load: searchBuilders,
+  noneLabel: NO_SUPERVISOR,
+  className: 'space-y-1.5',
+  labelClassName: 'block text-sm font-medium text-surface-300',
+  inputClassName: inputClass,
+};
+
 export function CreateAgentForm({
   busy,
-  knownAccounts,
+  userId,
   onCreate,
   onCancel,
 }: {
   busy: boolean;
-  knownAccounts: string[];
+  /** The creator: not offered as their own supervisor. */
+  userId?: string;
   onCreate: (input: AgentCreateInput) => Promise<boolean>;
   onCancel: () => void;
 }) {
@@ -438,22 +463,14 @@ export function CreateAgentForm({
             onChange={(e) => setDescription(e.target.value)}
           />
         </label>
-        <label className={labelClass}>
-          Supervisor account ID (optional)
-          <input
-            list="studio-known-accounts"
-            spellCheck={false}
-            className={inputClass + ' font-mono'}
-            value={supervisor}
-            onChange={(e) => setSupervisor(e.target.value)}
-            placeholder="Account ID of the person who activates approved versions"
-          />
-          <datalist id="studio-known-accounts">
-            {knownAccounts.map((id) => (
-              <option key={id} value={id} />
-            ))}
-          </datalist>
-        </label>
+        <AccountSelect
+          {...supervisorFieldProps}
+          id="agent-supervisor-new"
+          label="Supervisor (optional)"
+          value={supervisor}
+          onChange={(value) => setSupervisor(value)}
+          disabledReason={(account) => supervisorUnavailable(account, userId)}
+        />
         <p className="text-sm text-surface-400">
           The supervisor activates approved versions; without one, you (the creator) activate them.
           Approval must always come from someone other than the version&apos;s author.
@@ -503,6 +520,7 @@ export function VersionActionBar({
   onAction,
   noteAction = null,
   onChooseNote,
+  nameOf,
 }: {
   agent: AgentDetail;
   version: AgentVersion;
@@ -517,8 +535,10 @@ export function VersionActionBar({
   /** The note-requiring action the user chose (two-step mode). */
   noteAction?: AgentVersionAction | null;
   onChooseNote?: (action: AgentVersionAction | null) => void;
+  /** "Name <email>" of accounts the page looked up; others keep their short ID. */
+  nameOf?: AccountNames;
 }) {
-  const { available, notes } = versionActions(agent, version, userId, events);
+  const { available, notes } = versionActions(agent, version, userId, events, nameOf);
   const needsNote = available.some((action) => ACTIONS[action].note);
   const noteReady = note.trim().length > 0 && note.length <= MAX_NOTE_CHARS;
   const twoStep = !!onChooseNote;
@@ -534,7 +554,7 @@ export function VersionActionBar({
         <span className="font-semibold text-white">Selected: v{version.version_no}</span>
         <Badge variant={STATUS_VARIANT[version.status] ?? 'neutral'}>{statusText(version.status)}</Badge>
         <span className="text-surface-400">
-          authored by {accountLabel(version.created_by, userId)} · revision {version.revision}
+          authored by {accountLabel(version.created_by, userId, nameOf)} · revision {version.revision}
         </span>
       </div>
       {available.length > 0 ? (
@@ -640,19 +660,48 @@ export function VersionActionBar({
   );
 }
 
+/** Why the current supervisor can no longer act, as the server decides it, or null. */
+export function supervisorAccountNote(account: Pick<DirectoryAccount, 'active' | 'role'> | null | undefined): string | null {
+  if (!account) return null;
+  const why = account.active === false ? 'inactive' : account.role !== 'builder' ? 'no longer a builder account' : null;
+  return why
+    ? `The current supervisor's account is ${why}. The creator may replace them with another active builder.`
+    : null;
+}
+
 function AgentDetailsForm({
   agent,
   busy,
+  userId,
   onSave,
 }: {
   agent: AgentDetail;
   busy: boolean;
+  userId?: string;
   onSave: (changes: AgentUpdateInput) => Promise<boolean>;
 }) {
   const [name, setName] = useState(agent.name);
   const [role, setRole] = useState<AgentRole>(agent.role);
   const [description, setDescription] = useState(agent.description ?? '');
   const [supervisor, setSupervisor] = useState(agent.supervisor_id ?? '');
+  // The current supervisor by name (and whether they can still act); IDs stay the payload.
+  const [current, setCurrent] = useState<DirectoryAccount[]>([]);
+  useEffect(() => {
+    if (!agent.supervisor_id) return;
+    let active = true;
+    usersApi
+      .lookup([agent.supervisor_id])
+      .then((accounts) => {
+        if (active) setCurrent(Array.isArray(accounts) ? accounts : []);
+      })
+      .catch(() => {
+        // Without the name the field shows the short account ID.
+      });
+    return () => {
+      active = false;
+    };
+  }, [agent.supervisor_id]);
+  const supervisorNote = supervisorAccountNote(current.find((account) => account.id === agent.supervisor_id));
   const changes: AgentUpdateInput = {};
   if (name.trim() !== agent.name) changes.name = name.trim();
   if (role !== agent.role) changes.role = role;
@@ -696,16 +745,16 @@ function AgentDetailsForm({
           onChange={(e) => setDescription(e.target.value)}
         />
       </label>
-      <label className={labelClass}>
-        Supervisor account ID
-        <input
-          spellCheck={false}
-          className={inputClass + ' font-mono'}
-          value={supervisor}
-          onChange={(e) => setSupervisor(e.target.value)}
-          placeholder="Empty: the creator activates approved versions"
-        />
-      </label>
+      <AccountSelect
+        {...supervisorFieldProps}
+        id={`agent-supervisor-${agent.id}`}
+        label="Supervisor"
+        value={supervisor}
+        onChange={(value) => setSupervisor(value)}
+        known={current}
+        disabledReason={(account) => supervisorUnavailable(account, userId)}
+        hint={supervisorNote}
+      />
       <Button type="submit" variant="secondary" disabled={busy || invalid || !changed}>
         Save details
       </Button>
@@ -719,12 +768,15 @@ export function AgentOverview({
   busy,
   onSaveDetails,
   onSelectVersion,
+  nameOf,
 }: {
   agent: AgentDetail;
   userId: string;
   busy: boolean;
   onSaveDetails: (changes: AgentUpdateInput) => Promise<boolean>;
   onSelectVersion: (id: string) => void;
+  /** "Name <email>" of accounts the page looked up; others keep their short ID. */
+  nameOf?: AccountNames;
 }) {
   const active = agent.active_version;
   const facts: [string, string][] = [
@@ -733,10 +785,10 @@ export function AgentOverview({
     [
       'Supervisor',
       agent.supervisor_id
-        ? accountLabel(agent.supervisor_id, userId)
+        ? accountLabel(agent.supervisor_id, userId, nameOf)
         : 'None — the creator activates approved versions',
     ],
-    ['Created by', accountLabel(agent.created_by, userId)],
+    ['Created by', accountLabel(agent.created_by, userId, nameOf)],
     // "You" above refers to this account; others need its full ID to name you as supervisor.
     ['Your account ID', userId || 'unknown'],
     ['Registry status', registryText(agent.registry_status)],
@@ -822,15 +874,15 @@ export function AgentOverview({
                   <td className="px-3 py-2">
                     <Badge variant={STATUS_VARIANT[version.status] ?? 'neutral'}>{statusText(version.status)}</Badge>
                   </td>
-                  <td className="px-3 py-2 text-surface-300">{accountLabel(version.created_by, userId)}</td>
+                  <td className="px-3 py-2 text-surface-300">{accountLabel(version.created_by, userId, nameOf)}</td>
                   <td className="px-3 py-2 text-surface-300">
                     {version.approved_by
-                      ? `${accountLabel(version.approved_by, userId)} · ${time(version.approved_at)}`
+                      ? `${accountLabel(version.approved_by, userId, nameOf)} · ${time(version.approved_at)}`
                       : '—'}
                   </td>
                   <td className="px-3 py-2 text-surface-300">
                     {version.activated_by
-                      ? `${accountLabel(version.activated_by, userId)} · ${time(version.activated_at)}`
+                      ? `${accountLabel(version.activated_by, userId, nameOf)} · ${time(version.activated_at)}`
                       : '—'}
                   </td>
                 </tr>
@@ -840,7 +892,13 @@ export function AgentOverview({
         </div>
       </section>
       {canEditAgent(agent, userId) ? (
-        <AgentDetailsForm key={`${agent.id}:${agent.revision}`} agent={agent} busy={busy} onSave={onSaveDetails} />
+        <AgentDetailsForm
+          key={`${agent.id}:${agent.revision}`}
+          agent={agent}
+          busy={busy}
+          userId={userId}
+          onSave={onSaveDetails}
+        />
       ) : (
         <p className="text-sm text-surface-400">Only the agent&apos;s creator or supervisor can edit these details.</p>
       )}
@@ -1311,11 +1369,14 @@ export function EventList({
   error,
   versions,
   userId,
+  nameOf,
 }: {
   events: AgentEvent[] | null;
   error: string;
   versions: AgentVersion[];
   userId: string;
+  /** "Name <email>" of accounts the page looked up; others keep their short ID. */
+  nameOf?: AccountNames;
 }) {
   if (!events && error)
     return (
@@ -1343,7 +1404,7 @@ export function EventList({
                 <summary className="cursor-pointer text-sm">
                   <span className="font-medium text-white">{statusText(event.action)}</span>
                   {event.version_id && ` · v${numbers.get(event.version_id) ?? '?'}`} ·{' '}
-                  {accountLabel(event.actor_id, userId)} · {time(event.created_at)}
+                  {accountLabel(event.actor_id, userId, nameOf)} · {time(event.created_at)}
                 </summary>
                 <pre className="ide-terminal mt-3 max-h-80 overflow-auto">
                   {JSON.stringify(event.data ?? {}, null, 2)}
@@ -1380,12 +1441,15 @@ export function AgentWorkspace({
   onExport,
   capabilities,
   capabilityError,
+  nameOf,
 }: {
   agent: AgentDetail;
   version: AgentVersion | null;
   events: AgentEvent[] | null;
   eventsError: string;
   userId: string;
+  /** "Name <email>" of accounts the page looked up; others keep their short ID. */
+  nameOf?: AccountNames;
   tab: StudioTab;
   onTab: (tab: StudioTab) => void;
   onSelectVersion: (id: string) => void;
@@ -1459,6 +1523,7 @@ export function AgentWorkspace({
           onAction={onAction}
           noteAction={noteAction}
           onChooseNote={onChooseNote}
+          nameOf={nameOf}
         />
       ) : (
         <p className="border-b border-surface-800 p-4 text-sm text-surface-400 sm:p-5">This agent has no versions.</p>
@@ -1514,6 +1579,7 @@ export function AgentWorkspace({
               busy={!!busy}
               onSaveDetails={onSaveDetails}
               onSelectVersion={onSelectVersion}
+              nameOf={nameOf}
             />
           )}
           {tab === 'evidence' &&
@@ -1524,7 +1590,9 @@ export function AgentWorkspace({
             ) : (
               <p className="text-sm text-surface-400">No version selected.</p>
             ))}
-          {tab === 'events' && <EventList events={events} error={eventsError} versions={agent.versions} userId={userId} />}
+          {tab === 'events' && (
+            <EventList events={events} error={eventsError} versions={agent.versions} userId={userId} nameOf={nameOf} />
+          )}
         </div>
       )}
     </section>
@@ -1889,22 +1957,48 @@ export function BuilderStudioPage() {
     setNoteAction(null);
   }
 
+  // Names of the accounts the agent's views mention (creator, supervisor, version authors and
+  // approvers, event actors): one bounded lookup for the IDs not known yet. A failed lookup
+  // keeps the short account IDs.
+  const [studioAccounts, setStudioAccounts] = useState<DirectoryAccount[]>([]);
+  const knownAccounts = useMemo(() => new Set(studioAccounts.map((account) => account.id)), [studioAccounts]);
+  const missingAccounts = studioAccountIds(detail, events, userId)
+    .filter((id) => !knownAccounts.has(id))
+    .join(',');
+  useEffect(() => {
+    if (!missingAccounts) return;
+    let active = true;
+    usersApi
+      .lookup(missingAccounts.split(','))
+      .then((accounts) => {
+        if (!active || !mounted.current || !Array.isArray(accounts)) return;
+        const found = accounts.filter((account) => account?.id && account.email);
+        if (found.length)
+          setStudioAccounts((current) => [
+            ...current.filter((account) => !found.some((item) => item.id === account.id)),
+            ...found,
+          ]);
+      })
+      .catch(() => {
+        // Names are a convenience: the views keep short account IDs.
+      });
+    return () => {
+      active = false;
+    };
+  }, [missingAccounts]);
+  const nameOf = useMemo<AccountNames>(() => {
+    const names = new Map(studioAccounts.map((account) => [account.id, personLabel(account)]));
+    return (id) => names.get(id) ?? null;
+  }, [studioAccounts]);
+
   const version = detail?.versions.find((item) => item.id === versionId) ?? null;
-  const knownAccounts = [
-    ...new Set(
-      [
-        ...(capabilities?.repositories ?? []).flatMap((repository) => repository.reviewer_ids),
-        ...(agents ?? []).flatMap((agent) => [agent.created_by, agent.supervisor_id ?? '']),
-      ].filter((id) => id && id !== userId),
-    ),
-  ];
 
   let main: ReactNode;
   if (creating)
     main = (
       <CreateAgentForm
         busy={!!busy}
-        knownAccounts={knownAccounts}
+        userId={userId}
         onCreate={createAgent}
         onCancel={() => setCreating(false)}
       />
@@ -1985,6 +2079,7 @@ export function BuilderStudioPage() {
           onExport={() => void exportAgent()}
           capabilities={capabilities}
           capabilityError={capabilityError}
+          nameOf={nameOf}
         />
       </>
     );

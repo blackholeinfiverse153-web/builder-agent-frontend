@@ -1,6 +1,6 @@
 # Foundation UI and user journeys
 
-This increment covers Riddhi's frontend/workflow scope and integrates with Hemanth's backend in the paired repository. The retained React/TypeScript/Vite application adds `/tasks`, `/tasks/new` and `/tasks/:id`. Existing project/source-workspace routes remain available to builders. Candidates are routed to their assigned tasks and denied source APIs by the backend. Updated 9 December 2026 for the delivery project link, **Start coding**, the mentor rule, the PMC task ID and the coding runs list.
+This increment covers Riddhi's frontend/workflow scope and integrates with Hemanth's backend in the paired repository. The retained React/TypeScript/Vite application adds `/tasks`, `/tasks/new` and `/tasks/:id`. Existing project/source-workspace routes remain available to builders. Candidates are routed to their assigned tasks and denied source APIs by the backend. Updated 9 December 2026 for the delivery project link, **Start coding**, the mentor rule, the PMC task ID and the coding runs list, and later that day for the people pickers, the notifications bell and the email preference.
 
 ## Setup
 
@@ -17,14 +17,15 @@ Open `http://127.0.0.1:5173/#/tasks`. Use an approved account, or development-on
 
 1. Create a task: title, non-sensitive scope/context, owner, optional due date, an optional **SETU PMC / Niyantran task ID** and at least one maintained registry module. The registry is fetched from the API; unknown external ownership and implementation are visibly marked.
    - The PMC ID has at most 80 characters, starts with a letter or digit, and may contain letters, digits and `. _ : / # -` (for example `PMC-2026-042`). Blank means none.
-   - Builder only records the ID; it never creates, updates or closes PMC tasks. Changing it later is a brief change, so an approved plan goes back to review.
+   - Builder records the ID and never creates or closes PMC tasks. Only for a task imported from a linked local Niyantran test account does it post progress notes and review submissions, each after a preview and an explicit confirmation (see `docs/NIYANTRAN_UI.md`). Changing the ID later is a brief change, so an approved plan goes back to review.
    - The ID shows in the task header (or *not recorded*), on task cards, in **Search loaded tasks**, and in both exports (its own section in the Markdown brief).
 2. Open the saved task. Request guidance with an explicitly configured provider, or write a manual plan. All seven required sections are editable. There is no fabricated fallback AI output.
 3. Save and review. The task creator or the assigned mentor supplies a comment and explicitly approves or requests changes. Unsaved edits disable review/generation/record changes. Scope/assignment/plan edits invalidate approval; generated advice remains inert text.
    - The server records `self_review` when the reviewer is the task creator or the account that saved the current plan (by a manual edit, or by requesting the guidance that produced it). For such an approval the page shows a *Self-approval: …* warning under **Human review** and, while the plan is approved, under **Start coding**. Any approval by the creator is flagged, including reviews recorded before the flag existed.
    - The warning is a label, not a block: **Start coding** stays available.
-4. Share with an existing approved assignee and builder mentor. Both email fields describe the complete desired assignment; a blank removes it. Assignment grants access to this task's full evidence history, not a global role.
-   - The mentor must be a different account from the task creator and from the assignee. The server refuses other choices with 422: *Choose a mentor who is neither the task creator nor the assignee, so the plan review stays independent*.
+4. Share with an existing approved assignee and builder mentor. **Assignee** and **Mentor** are searchable pickers over the account directory; options read *Name &lt;email&gt;*. Builder accounts are listed; for the assignee, candidate accounts appear once you type 3 or more characters of a name or email (at most 10). Both pickers start with the current assignment, so changing one never clears the other; choose *Not assigned* (or the × button) to remove one. **Update assignment** is available only for a real change and still posts both emails to `POST /tasks/{id}/assign`. Assignment grants access to this task's full evidence history, not a global role.
+   - The mentor must be a builder and a different account from the task creator and from the assignee. Such accounts stay listed but disabled with their reason (*you (task creator)*, *already assignee*, *not a builder*), and a conflict is shown before you save. The server still refuses other choices with 422: *Choose a mentor who is neither the task creator nor the assignee, so the plan review stays independent*.
+   - Keyboard: Down and Up open the list and move through it, Enter chooses the highlighted account (or the one account whose email you typed exactly), Escape restores the current choice.
 5. Use Evidence & mentoring for test cases, defects, submissions, mentor comments, learning logs and AI experiments. Each field maps to the backend contract. No learning activity is prefilled as completed. Gurukul links/integration are excluded by user direction.
 6. Reopen, export a readable Markdown brief or JSON review packet, inspect input/output/edit history, and archive or restore the task.
 
@@ -54,6 +55,13 @@ The Coding page and the server check the same rules again. Starting a linked run
 
 **Coding runs** (builder accounts) lists the runs started from this task that you own or review. Each row shows the run status (a link to `/#/coding?run=<id>`), the attempt number, the review decision (*accepted*, *rejected*, *revision requested* or *not yet reviewed*), the task revision whose plan it implements, the last update in your local time and a short run ID. **Refresh runs** reloads the list. If the server has no Coding Runtime configured, the panel says so instead of showing an error.
 
+## People, notifications and email (9 December 2026)
+
+- **Task people.** The task page names the creator, assignee and mentor as *Name &lt;email&gt;*. Task responses still carry only account IDs (their snapshots go into history and exports); the names come from `GET /tasks/{id}/people`, which follows the task's own visibility. The latest plan review and the saved history name accounts the same way; builders also see earlier participants named through `GET /users/lookup`. Evidence and mentoring records name their author the same way when the account is known (a task person, or for builder accounts an account looked up from the history) and show the short account ID otherwise.
+- **Bell.** The bell in the top bar is labelled *Notifications, N unread* and shows a badge. It refreshes every 30 seconds while the page is visible and whenever the window regains focus. Its list shows the newest 20 notifications with a kind icon, title and time. Opening one marks it read and goes to its page (`/tasks/<id>`, `/coding?run=<id>`, or the agent in Builder Studio). **Mark all read** clears the count. The server writes notifications for assignments, plan reviews, coding reviews and Builder Studio supervision; nobody is notified about their own action.
+- **Email.** **Settings → Notifications** has *Email me about assignments and reviews*, saved to your account, and shows the server's email delivery mode: *Off*, *File (local outbox)* or *SMTP*. Builder sends the emails. The operator chooses the mode on the server (`EMAIL_MODE`; see the backend docs), and this page cannot change it. With *Off* no email is sent, and your choice applies once email is turned on.
+- **Builder Studio and Coding.** An agent's **Supervisor** is chosen from builder accounts; *None (the creator activates)* leaves activation with the creator, and the request still carries `supervisor_id`. The Coding page's **Distinct reviewer account** options read *Name &lt;email&gt;* (the account ID on older servers), keep *(task mentor)*, and show an enrolled reviewer who cannot review your run as disabled with the reason.
+
 ## Candidate and mentor journeys
 
 Candidates see assigned tasks with read-only plans. They can enter and edit their own supervised records; their UI has no generation, scope-editing, source or approval controls. Candidates see no link controls or **Coding runs** panel, and **Start coding** is disabled for them. Server enforcement remains authoritative. A mentor can comment and review submissions/plans on assigned tasks; only creator or assigned builder can edit scope. **Awaiting my review** lists the saved plans where you are the assigned mentor and the plan is pending review. A submission edit clears its saved review and preserves earlier versions in history.
@@ -75,6 +83,9 @@ Onboarding is prepared in the backend's `docs/ONBOARDING_PREPARATION.md`. Identi
 | Expired service request | Reload asks the backend to recover its persisted lease; late provider output cannot overwrite a human edit. |
 | Route change during async work | Detail state is keyed to task ID and guarded against late updates; task-list filters use request sequencing. |
 | Coding Runtime not configured on the server | The **Coding runs** panel says no runs are listed for that reason; other task work is unaffected. |
+| Task people cannot load | People show short account IDs; the assignment form stays disabled with **Retry**, so no assignment is cleared by mistake. |
+| Account directory unavailable | The picker says the accounts could not load; typing again retries. |
+| Notifications unavailable | The bell keeps its last known count; its list shows the error with **Retry**. |
 
 Review means a recorded human action on a saved plan/submission. It is not independent acceptance, code execution, deployment or identity approval. Recorded manual test outcomes are user assertions with evidence references; they are not an automatically executed test suite.
 

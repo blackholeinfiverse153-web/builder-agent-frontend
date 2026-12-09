@@ -1,5 +1,6 @@
 import type { BuilderTask } from '../../types/tasks';
 import type { CodingAgentVersion, CodingAssignment, CodingCapabilities, CodingRepository } from '../../types/coding';
+import { personLabel } from '../../services/users';
 
 /** Backend Assignment limits (app/coding/contracts.py). */
 export const LIMITS = { taskRef: 150, goal: 6000, criteria: 3000, nonGoals: 2000 } as const;
@@ -76,12 +77,46 @@ export function taskPrefill(task: LinkableTask, userId?: string | null): TaskPre
  * The reviewer preselected for a repository: the linked task's mentor when that
  * mentor is one of the repository's enrolled reviewers, otherwise the first
  * enrolled reviewer. The run owner is never preselected (a run needs a distinct
- * reviewer). The server still checks the choice.
+ * reviewer), nor a reviewer the server marks unavailable. The server still checks the choice.
  */
-export function defaultReviewer(repository?: Pick<CodingRepository, 'reviewer_ids'> | null, mentorId?: string | null, userId?: string | null): string {
+export function defaultReviewer(repository?: Pick<CodingRepository, 'reviewer_ids' | 'reviewers'> | null, mentorId?: string | null, userId?: string | null): string {
   if (!repository) return '';
-  if (mentorId && mentorId !== userId && repository.reviewer_ids.includes(mentorId)) return mentorId;
-  return repository.reviewer_ids.find(id => id !== userId) || '';
+  const unavailable = new Set((repository.reviewers || []).filter(item => item.available === false).map(item => item.id));
+  const eligible = (id: string) => id !== userId && !unavailable.has(id);
+  if (mentorId && eligible(mentorId) && repository.reviewer_ids.includes(mentorId)) return mentorId;
+  return repository.reviewer_ids.find(eligible) || '';
+}
+
+export interface ReviewerOption {
+  id: string;
+  label: string;
+  disabled: boolean;
+}
+
+const UNAVAILABLE: Record<string, string> = {
+  you: 'you',
+  inactive: 'inactive',
+  not_builder: 'not a builder',
+  unknown_account: 'unknown account',
+};
+
+/**
+ * Reviewer choices for a repository, in enrolment order: "Name <email>" (the account ID when
+ * the server sends no name), " (task mentor)" for the linked task's mentor, and the reason in
+ * brackets, disabled, for an account the server says cannot review this run (for example
+ * " (inactive)"). The value stays the ID.
+ */
+export function reviewerOptions(repository?: Pick<CodingRepository, 'reviewer_ids' | 'reviewers'> | null, mentorId?: string | null, userId?: string | null): ReviewerOption[] {
+  if (!repository) return [];
+  const details = new Map((repository.reviewers || []).map(item => [item.id, item]));
+  return repository.reviewer_ids.map(id => {
+    const reviewer = details.get(id);
+    const name = reviewer?.email ? personLabel({ id, email: reviewer.email, display_name: reviewer.display_name }) : id;
+    const disabled = reviewer?.available === false;
+    const reason = !disabled ? '' : UNAVAILABLE[reviewer?.unavailable_reason || ''] || (id === userId ? 'you' : 'unavailable');
+    const suffix = (id === mentorId ? ' (task mentor)' : '') + (reason ? ` (${reason})` : '');
+    return { id, label: name + suffix, disabled };
+  });
 }
 
 /** Active Builder Studio versions advertised by the server (absent on older servers). */

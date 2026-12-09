@@ -145,8 +145,34 @@ export function studioErrorText(error: unknown, staleOnConflict = true): string 
 }
 
 export const shortId = (id: string) => (id.length > 12 ? `${id.slice(0, 8)}…` : id);
-export const accountLabel = (id: string | null | undefined, userId: string) =>
-  !id ? 'Not assigned' : id === userId ? 'You' : `Account ${shortId(id)}`;
+/** "Name <email>" of an account the page has looked up, or null when it is not known. */
+export type AccountNames = (id: string) => string | null;
+/** "You", the account's "Name <email>" when known, otherwise its short ID. */
+export const accountLabel = (id: string | null | undefined, userId: string, nameOf?: AccountNames) =>
+  !id ? 'Not assigned' : id === userId ? 'You' : (nameOf?.(id) ?? `Account ${shortId(id)}`);
+
+/** Every account a Studio view names: creator, supervisor, version authors/approvers, event actors. */
+export function studioAccountIds(
+  agent: Pick<AgentDetail, 'created_by' | 'supervisor_id' | 'versions'> | null,
+  events: Pick<AgentEvent, 'actor_id'>[] | null | undefined,
+  userId: string,
+): string[] {
+  const ids = new Set<string>();
+  const add = (id: string | null | undefined) => {
+    if (id && id !== userId) ids.add(id);
+  };
+  if (agent) {
+    add(agent.created_by);
+    add(agent.supervisor_id);
+    for (const version of agent.versions) {
+      add(version.created_by);
+      add(version.approved_by);
+      add(version.activated_by);
+    }
+  }
+  for (const event of events ?? []) add(event.actor_id);
+  return [...ids].sort();
+}
 
 export const openDraftOf = (agent: Pick<AgentDetail, 'versions'>) =>
   agent.versions.find((version) => version.status === 'draft') ?? null;
@@ -219,6 +245,7 @@ export function versionActions(
   version: AgentVersion,
   userId: string,
   events?: AgentEvent[] | null,
+  nameOf?: AccountNames,
 ): VersionActionState {
   const available: AgentVersionAction[] = [];
   const notes: string[] = [];
@@ -248,7 +275,7 @@ export function versionActions(
     else
       notes.push(
         agent.supervisor_id
-          ? `Only the supervisor (${accountLabel(agent.supervisor_id, userId)}) can activate ${label}.`
+          ? `Only the supervisor (${accountLabel(agent.supervisor_id, userId, nameOf)}) can activate ${label}.`
           : `Only the agent's creator can activate ${label}, because no supervisor is assigned.`,
       );
   }
