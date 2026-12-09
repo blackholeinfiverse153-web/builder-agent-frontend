@@ -1,10 +1,12 @@
 # "Hand to hand (route first)" design evidence (9 December 2026)
 
-Sixteen screenshots of the built UI in the light and dark themes, and `design-checks.json`, the measurements taken with them. A scratch visual-tour harness, which is not part of this repository, captured them on 9 December 2026 between **16:54:50 and 16:56:50 UTC**. They show the redesign committed with this folder: the route with seven stations, the turn band, task lanes by whose turn it is, coding runs grouped by turn, and the Builder Studio version lifecycle.
+Sixteen screenshots of the built UI in the light and dark themes, and `design-checks.json`, the measurements taken with them. A scratch visual-tour harness, which is not part of this repository, captured them on 9 December 2026 between **18:15:06 and 18:16:45 UTC**, from commit `65c7a9e`: the design commit `ace1d5a` plus its review fixes. They show the route with seven stations, the turn band, task lanes by whose turn it is, coding runs grouped by turn, and the Builder Studio version lifecycle.
+
+The first set was taken from `ace1d5a` between 16:54:50 and 16:56:50 UTC. It was replaced because the review fixes changed visible text, for example the Tasks dot key (now with *self-approval* and *not known*) and the Coding activity line. Every measurement below comes from the retake.
 
 ## How they were made
 
-- **UI:** this repository's `dist`, built with `npm run build` at 16:53:40 UTC from the working tree that this commit records. The repository's browser suite (`npm run test:browser`, 56 checks, `run_at` 16:54:38 UTC) ran on the same build just before the tour. No source file changed after the build; only documentation and this folder did.
+- **UI:** this repository's `dist`, built with `npm run build` at 18:14:35 UTC from commit `65c7a9e` (1,362,212 bytes). The browser suite (`npm run test:browser`, 56 checks) passed at 18:07:17 UTC on a build of the same commit with the same size. No source file changed after the build; only this folder and the review packet did.
 - **Backend:** `upstream-backend/tests/browser_server.py`, the opt-in loopback fixture, with a fresh migrated SQLite database, real HTTP and real Git inspection.
 - **Explicit test doubles:**
   - the AI providers are `BrowserFixtureProvider` and `GuidanceFixtureProvider` (*offline-test-double*);
@@ -38,9 +40,9 @@ The tour audited 64 views. In each theme that is 23 pages and states at 1366x768
 | Horizontal overflow (the document, and anything sticking out of `<main>` that no inner scroller holds) | none |
 | `h1` elements | exactly one (the top-bar title; on the sign-in page, the brand) |
 | Heading levels skipped | none |
-| Text below WCAG AA (4.5:1, or 3:1 for large text), computed in the page by blending background colours up the DOM, disabled controls included | none, of 7,260 text elements |
+| Text below WCAG AA (4.5:1, or 3:1 for large text), computed in the page by blending background colours up the DOM, disabled controls included | none, of 7,272 text elements |
 | Enabled input, select and textarea edges below 3:1 against what is behind them | none |
-| Route markers (rail, strip, dots, run stages, version lifecycle) whose ring, fill or glyph stays below 3:1 | none, of 676 markers |
+| Route markers (rail, strip, dots, run stages, version lifecycle) whose ring, fill or glyph stays below 3:1 | none, of 688 markers |
 | Disabled buttons without a reason (`aria-describedby` or a title) | none |
 | Buttons or links without an accessible name | none |
 | Interactive elements nested inside another | none |
@@ -58,7 +60,7 @@ Other checks:
   - This is the known limitation in `docs/CODING_WORKFLOW.md`. The redesign made the run header taller, so less shows right after opening and more shows once a tab is chosen.
 - **Builder Studio first screen** (1366x768): the banner is 42px tall and the tab bar ends 579px down. The browser suite allows at most 60px and 648px.
 
-The tour found these problems, which this commit fixes:
+The first tour found these problems, which the design commit `ace1d5a` fixed:
 - Rows of tasks marked done showed a "your turn" dot.
 - For a viewer who is not the task's editor and owns no run of it, a task's coding step read "start a coding run", with no way to know. It now reads *not known*.
 - After changes were requested, the turn band jumped to sign-off instead of the plan.

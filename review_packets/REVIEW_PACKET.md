@@ -1,3 +1,19 @@
+# Review packet - frontend - 9 December 2026 (night): design evidence retaken on the final tree
+
+**Overall status: PARTIAL**, not an accepted delivery. A third local commit on `feat/governed-coding-runtime`, on top of `65c7a9e`. It changes evidence and documentation only, no source.
+
+- **Why:** the 16 screenshots and `design-checks.json` in `review_packets/evidence/design-2026-12-09/` came from `ace1d5a`, before the review fixes. Those fixes changed visible text, for example the Tasks dot key and the Coding activity line.
+- **What:** the same scratch tour (64 views) retook them from `65c7a9e` between 18:15:06 and 18:16:45 UTC. It ran on a fresh build of that commit (1,362,212 bytes), the same size as the build that passed the browser suite at 18:07:17 UTC. Three captures were byte-identical and are unchanged.
+- **Results:**
+  - On each of the 64 views: no horizontal overflow, one `h1` and no skipped heading level.
+  - No text below WCAG AA among 7,272 elements, and no enabled field edge below 3:1.
+  - None of the 688 route markers is below 3:1.
+  - All 296 focus stops have a 2px outline at 3:1 or more.
+  - No animation runs under reduced motion.
+  - Fonts come only from the app's own files.
+  - The sticky task page, the sign-in tab keys, the Coding tab-content heights and the Studio first screen measure the same as before.
+- **Not covered:** the same limits as the entries below: no screen reader, zoom or high-contrast pass, no hosted CI, and no independent acceptance.
+
 # Review packet - frontend - 9 December 2026 (night, follow-up): review fixes for the hand-to-hand design
 
 **Overall status: PARTIAL**, not an accepted delivery. A second local commit on `feat/governed-coding-runtime`, on top of `ace1d5a` (the design commit below). Neither is pushed. Independent acceptance, a screen-reader pass and hosted CI are still pending.
