@@ -10,11 +10,15 @@ import {
   feedbackFor, finishAction, finishExport, initialActions, PAGE_KEY, relabelAction, scopeKey, setMessage, startAction, startExport,
 } from './components/coding/runActions';
 import { RunStepper } from './components/coding/RunStepper';
+import { ExecutionSummary } from './components/coding/RunActivity';
+import { Digest } from './components/coding/Digest';
+import { groupRunsByTurn, runBandTurn, runHolders, statusTone } from './components/coding/runTurns';
 import { runScope } from './components/coding/scope';
 import { pinnedVersionInactive, stepperFor } from './components/coding/runStages';
+import { CodingTestsPanel } from './components/editor/CodingEvidence';
 import { ApiError, setApiBaseUrl } from './services/api';
 import { AGENT_STOP_CODES, codingApi, errorCode, errorText } from './services/coding';
-import type { CodingCapabilities, CodingRun } from './types/coding';
+import { CODING_RUN_STATUSES, type CodingCapabilities, type CodingRun } from './types/coding';
 import { emptyPlan, type BuilderTask } from './types/tasks';
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); setApiBaseUrl(''); });
@@ -243,4 +247,102 @@ it('lists runs for one task through the task-scoped listing when asked', async (
   await codingApi.list('task/1');
   expect(fetcher.mock.calls[0][0]).toMatch(/\/coding\/runs$/);
   expect(fetcher.mock.calls[1][0]).toMatch(/\/coding\/runs\?task_id=task%2F1$/);
+});
+
+// Hand to hand: the run list is grouped by whose turn it is, for the viewer, and names who a run waits on.
+const NAMES: Record<string, string> = {'owner-1': 'Namita Shah', 'reviewer-2': 'Priya Rao <priya@example.com>'};
+const nameOf = (id: string) => NAMES[id] ?? null;
+const listed = (id: string, status: string, owner = 'owner-1', reviewer = 'reviewer-2') => ({id, status, owner_id: owner, reviewer_id: reviewer});
+
+it('groups runs by turn for the viewer, keeping server order, and never invents a name', () => {
+  const runs = [
+    listed('a', 'awaiting_approval'), listed('b', 'completed_pending_review'), listed('c', 'planning'), listed('d', 'accepted_local_review'),
+    listed('e', 'completed_pending_review', 'someone-3', 'owner-1'), listed('f', 'test_failed', 'someone-3', 'owner-1'), listed('g', 'cancelled'),
+  ];
+  const groups = groupRunsByTurn(runs, 'owner-1', nameOf);
+  expect(groups.yours.map(item => item.run.id)).toEqual(['a']);
+  expect(groups.reviewing.map(item => item.run.id)).toEqual(['e', 'f']);
+  expect(groups.waiting.map(item => item.run.id)).toEqual(['b', 'c']);
+  expect(groups.finished.map(item => item.run.id)).toEqual(['d', 'g']);
+  expect(groups.yours[0].turn).toMatchObject({line: 'Your turn', marker: 'your-turn', holder: {initials: 'NS', you: true}});
+  // The reviewer by recorded name (the email is dropped), with their initials in the marker.
+  expect(groups.waiting[0].turn).toMatchObject({line: 'With Priya Rao', marker: 'their-turn', holder: {initials: 'PR', you: false}});
+  expect(groups.waiting[1].turn).toMatchObject({line: 'Builder is working', marker: 'machine'});
+  expect(groups.reviewing[1].turn.marker).toBe('correction');
+  // Without a recorded name: role words and no initials.
+  expect(groupRunsByTurn([listed('b', 'completed_pending_review')], 'owner-1').waiting[0].turn).toMatchObject({line: 'With the reviewer', holder: {initials: null}});
+});
+
+it('separates owner and reviewer waits in the status tone and keeps the register ink for "yours"', () => {
+  expect(statusTone('awaiting_approval')).toEqual({text: 'text-amber-300', waitsOn: 'owner'});
+  expect(statusTone('inspected')).toEqual({text: 'text-amber-300', waitsOn: 'owner'});
+  expect(statusTone('completed_pending_review')).toEqual({text: 'text-amber-300', waitsOn: 'reviewer'});
+  expect(statusTone('running')).toEqual({text: 'text-surface-200', waitsOn: 'builder'});
+  expect(statusTone('accepted_local_review')).toEqual({text: 'text-emerald-300', waitsOn: null});
+  for (const status of ['test_failed', 'timed_out', 'blocked', 'cancelled', 'rejected', 'revision_requested']) expect(statusTone(status).text).toBe('text-rose-300');
+  for (const status of CODING_RUN_STATUSES) expect(statusTone(status).text).not.toMatch(/brand/);
+  // The turn band's title says whose hands the run is in.
+  expect(runBandTurn(listed('a', 'awaiting_approval'), 'owner-1', nameOf, 'Check the plan.')).toMatchObject({kind: 'yours', title: 'Your turn', line: 'Check the plan.', holder: {initials: 'NS'}});
+  expect(runBandTurn(listed('b', 'completed_pending_review'), 'owner-1', nameOf, 'x')).toMatchObject({kind: 'theirs', title: 'With Priya Rao (reviewer)'});
+  expect(runBandTurn(listed('b', 'completed_pending_review'), 'owner-1', undefined, 'x')).toMatchObject({kind: 'theirs', title: 'With the reviewer'});
+  expect(runBandTurn(listed('c', 'running'), 'owner-1', nameOf, 'x')).toMatchObject({kind: 'machine', title: 'Builder is working'});
+  expect(runBandTurn(listed('f', 'test_failed', 'someone-3', 'owner-1'), 'owner-1', nameOf, 'x')).toMatchObject({kind: 'yours', correction: true});
+  // Accepted locally: what remains happens outside Builder; never a verified state.
+  expect(runBandTurn(listed('d', 'accepted_local_review'), 'owner-1', nameOf, 'x')).toMatchObject({kind: 'outside', title: 'Outside Builder'});
+  expect(runBandTurn(listed('g', 'cancelled'), 'owner-1', nameOf, 'x')).toMatchObject({kind: 'none', title: 'Finished'});
+});
+
+it('marks a waiting stage with the holder and keeps each stage text starting with its name', () => {
+  const holders = runHolders({owner_id: 'owner-1', reviewer_id: 'reviewer-2'}, 'owner-1', nameOf);
+  const own = renderToStaticMarkup(<RunStepper views={stepperFor('awaiting_approval', {hasPlan: true})} holders={holders} />);
+  // The owner's own step: the register-ink marker with the viewer's initials, after the name in the DOM.
+  expect(own).toMatch(/<li aria-current="step"[^>]*><span[^>]*><span[^>]*>Approved<\/span>/);
+  expect(own).toContain('data-marker="your-turn"');
+  expect(own).toContain('>NS</span>');
+  expect(text(own)).toContain('(your turn)');
+  const review = renderToStaticMarkup(<RunStepper views={stepperFor('completed_pending_review', {hasPlan: true, approved: true, executed: true, testsPassed: true})} holders={holders} />);
+  expect(review).toContain('data-marker="their-turn"');
+  expect(review).toContain('>PR</span>');
+  expect(text(review)).toContain('(waiting for Priya Rao (reviewer))');
+  // Stage numbers come from a CSS counter (never part of the text) and nothing pulses.
+  expect(review).toContain('[counter-reset:stage]');
+  expect(review).toContain('before:content-[counter(stage)]');
+  expect(review).not.toMatch(/animate-pulse|animate-ping/);
+});
+
+const result = (id: string, exit: number, status: string, origin: string) => ({
+  id, kind: 'test', language: 'python', argv: ['python', '-m', 'unittest'], exit_code: exit, stdout: '', stderr: '', status,
+  evidence_origin: origin, duration_seconds: 1.234, container_removed: true,
+});
+const executed = (origin: string) => ({status: 'test_failed', details: {
+  execution: {commands: [result('python.test', 0, 'passed', origin), result('javascript.test', 1, 'failed', origin)]}, commands: [],
+}}) as unknown as CodingRun;
+
+it('never colours a test double result as a pass or a fail and aligns kind, time and origin', () => {
+  const double = renderToStaticMarkup(<CodingTestsPanel run={executed('offline_test_double')} />);
+  expect(double).toContain('python.test: passed · exit code 0');
+  expect(double).not.toMatch(/text-(emerald|rose)-300|bg-\[#14532d\]|bg-\[#7f1d1d\]/);
+  expect(text(double)).toContain('exit 0, offline test double');
+  expect(text(double)).toContain('offline test double (stand-in)');
+  expect(text(double)).toContain('Recorded by: offline test double.');
+  expect(text(double)).toContain('1.2 s');
+  expect(double).toContain('<span class="sr-only">Evidence origin: </span>');
+  const container = renderToStaticMarkup(<CodingTestsPanel run={executed('actual_container_execution')} />);
+  expect(container).toMatch(/text-emerald-300">python\.test: passed · exit code 0</);
+  expect(container).toMatch(/text-rose-300">javascript\.test: failed · exit code 1</);
+  expect(container).toContain('>exit 1</span>');
+  expect(text(container)).not.toContain('stand-in');
+  // The activity summary follows the same rule.
+  expect(renderToStaticMarkup(<ExecutionSummary run={executed('offline_test_double')} />)).not.toMatch(/text-(emerald|rose)-300/);
+  expect(text(renderToStaticMarkup(<ExecutionSummary run={executed('offline_test_double')} />))).toContain('not container evidence');
+  expect(renderToStaticMarkup(<ExecutionSummary run={executed('actual_container_execution')} />)).toContain('text-rose-300');
+});
+
+it('shows a digest in 4-character groups with Copy, and says when none is recorded', () => {
+  const html = renderToStaticMarkup(<Digest value="0123456789abcdef" label="approval digest" />);
+  expect(html.match(/<span[^>]*>[0-9a-f]{4}<\/span>/g)).toHaveLength(4);
+  expect(html.match(/<wbr\/>/g)).toHaveLength(3);
+  expect(text(html)).toContain('0123456789abcdef');
+  expect(html).toContain('aria-label="Copy approval digest"');
+  expect(renderToStaticMarkup(<Digest value={null} label="approval digest" />)).toContain('Not recorded');
 });

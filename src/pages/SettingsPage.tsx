@@ -1,15 +1,15 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Settings, Server, Cpu, Shield, Save, Sun, Moon, Palette, Bell, Link2 } from 'lucide-react';
+import { Check, Sun, Moon } from 'lucide-react';
 import { Card } from '../components/common/Card';
 import { Button } from '../components/common/Button';
-import { Badge } from '../components/common/Badge';
+import { FIELD_CLASS, FIELD_HINT_CLASS, FIELD_LABEL_CLASS } from '../components/common/fieldStyles';
 import { ConnectedAccountsCard } from '../components/niyantran/ConnectedAccounts';
 import { useHealth } from '../hooks/useHealth';
 import { useTheme, type Theme } from '../context/ThemeContext';
 import { ApiError, fetchReadiness, getApiBaseUrl, setApiBaseUrl } from '../services/api';
 import { notificationsApi } from '../services/notifications';
 import type { NotificationPreferences } from '../types/notifications';
-import { getAiProviderStatus, getApprovalPolicyStatus } from '../utils/aiWorkflow';
+import { getAiProviderStatus, getApprovalPolicyStatus, type StatusBadgeVariant } from '../utils/aiWorkflow';
 
 const THEME_OPTIONS: { value: Theme; label: string; Icon: typeof Sun }[] = [
   { value: 'light', label: 'Light', Icon: Sun },
@@ -29,10 +29,10 @@ export const ThemeSelector: React.FC<{ theme: Theme; onSelect: (theme: Theme) =>
         return (
           <label
             key={value}
-            className={`inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3.5 py-2 text-sm font-medium transition-colors ${
+            className={`inline-flex cursor-pointer items-center gap-2 rounded-md border px-3.5 py-2 text-sm transition-colors ${
               selected
-                ? 'border-brand-500/60 bg-brand-500/15 text-brand-300'
-                : 'border-surface-700 text-surface-300 hover:bg-surface-800 hover:text-white'
+                ? 'border-surface-400 bg-surface-800 font-semibold text-white'
+                : 'border-surface-700 font-medium text-surface-300 hover:bg-surface-800 hover:text-white'
             }`}
           >
             <input
@@ -162,7 +162,8 @@ export function NotificationPreferencesView({
       {message && (
         <p
           role={message.kind === 'error' ? 'alert' : 'status'}
-          className={`text-sm ${message.kind === 'error' ? 'text-rose-300' : 'text-emerald-300'}`}
+          // A saved preference is a setting, not a verified outcome: ink, never success green.
+          className={`text-sm ${message.kind === 'error' ? 'text-rose-300' : 'text-surface-100'}`}
         >
           {message.text}
         </p>
@@ -239,17 +240,40 @@ export function NotificationPreferencesCard() {
   );
 }
 
+/**
+ * A configured setting is not a verified outcome: it reads in ink, never success green. Amber
+ * means a setting is off and someone must act; rose that the request failed.
+ */
+const SETTING_TONE: Record<StatusBadgeVariant, string> = {
+  success: 'text-white',
+  cyan: 'text-white',
+  brand: 'text-white',
+  neutral: 'text-surface-300',
+  warning: 'text-amber-300',
+  error: 'text-rose-300',
+};
+
+/** One label/value pair in a settings sheet. */
+function Setting({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="grid gap-1 py-2.5 sm:grid-cols-[13rem_1fr] sm:gap-4">
+      <dt className="text-sm font-medium text-surface-400">{label}</dt>
+      <dd className="min-w-0 space-y-1 text-sm text-surface-100">{children}</dd>
+    </div>
+  );
+}
+
 export const SettingsPage: React.FC = () => {
   const { theme, setTheme } = useTheme();
   const { health, loading: healthLoading, error: healthError, refetch } = useHealth();
   const [apiUrl, setApiUrl] = useState(getApiBaseUrl());
   const [testingConnection, setTestingConnection] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
-  const [databaseState, setDatabaseState] = useState('Checking database...');
+  const [databaseState, setDatabaseState] = useState('Checking the database…');
   const readinessRequest = useRef(0);
   const checkDatabase = useCallback(async () => {
     const request = ++readinessRequest.current;
-    setDatabaseState('Checking database...');
+    setDatabaseState('Checking the database…');
     let message: string;
     try {
       const data = await fetchReadiness();
@@ -276,7 +300,7 @@ export const SettingsPage: React.FC = () => {
   const handleSaveApiUrl = async () => {
     const trimmed = apiUrl.trim();
     if (!trimmed) {
-      setTestResult({ ok: false, message: 'Please enter a valid API Base URL.' });
+      setTestResult({ ok: false, message: 'Enter the API base URL, for example http://localhost:8000/api/v1.' });
       return;
     }
 
@@ -301,163 +325,152 @@ export const SettingsPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6 max-w-4xl mx-auto">
-      {/* Header */}
-      <div>
-        <h1 className="text-xl font-bold text-white tracking-tight flex items-center gap-2">
-          <Settings className="w-5 h-5 text-brand-400" />
-          Platform Settings
-        </h1>
-        <p className="text-sm text-surface-400 mt-1">
-          Test the API connection, check database, AI provider, and approval status, choose the
-          colour theme, and manage notifications and connected accounts.
-        </p>
-      </div>
+    <div className="max-w-4xl space-y-10">
+      <p className="max-w-prose text-base text-surface-300">
+        Check the connection to the Builder API, see what the operator set on the server, and choose how Builder
+        looks and notifies you.
+      </p>
 
-      {/* Backend API Configuration */}
-      <Card
-        title="Backend API Configuration"
-        subtitle="Manage the connection to the FastAPI server."
-        icon={<Server className="w-4 h-4 text-brand-400" />}
-      >
-        <div className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-surface-300 mb-1.5">
-              API Base URL
-            </label>
-            <div className="flex items-center gap-2">
-              <input
-                type="text"
-                value={apiUrl}
-                onChange={(e) => setApiUrl(e.target.value)}
-                placeholder="http://localhost:8000/api/v1"
-                className="flex-1 min-w-0 bg-surface-900 border border-surface-800 rounded-lg px-3.5 py-2 text-sm font-mono text-white placeholder:text-surface-400 focus:outline-none focus:border-brand-500"
-              />
-              <Button
-                variant="primary"
-                size="md"
-                loading={testingConnection}
-                onClick={handleSaveApiUrl}
-                icon={<Save className="w-4 h-4" />}
-              >
-                {testingConnection ? 'Testing...' : 'Save & Test'}
-              </Button>
-            </div>
-            {testResult && (
-              <p
-                className={`text-sm font-mono mt-2 ${
-                  testResult.ok ? 'text-emerald-400' : 'text-rose-400'
-                }`}
-              >
-                {testResult.message}
+      <section aria-labelledby="settings-connection" className="space-y-4">
+        <h2 id="settings-connection" className="text-xl font-semibold text-white">
+          Connection
+        </h2>
+        <Card title="API connection" subtitle="Where this browser sends its requests. Saved in this browser only.">
+          <div className="space-y-4">
+            <div>
+              <label htmlFor="api-base-url" className={FIELD_LABEL_CLASS}>
+                API base URL
+              </label>
+              <div className="mt-1.5 flex flex-col gap-2 sm:flex-row sm:items-center">
+                <input
+                  id="api-base-url"
+                  type="text"
+                  inputMode="url"
+                  spellCheck={false}
+                  value={apiUrl}
+                  onChange={(e) => setApiUrl(e.target.value)}
+                  placeholder="http://localhost:8000/api/v1"
+                  aria-describedby="api-base-url-help"
+                  className={`${FIELD_CLASS} min-w-0 py-2 font-mono sm:flex-1`}
+                />
+                <Button variant="primary" loading={testingConnection} onClick={handleSaveApiUrl}>
+                  {testingConnection ? 'Testing…' : 'Save & Test'}
+                </Button>
+              </div>
+              <p id="api-base-url-help" className={`mt-1.5 ${FIELD_HINT_CLASS}`}>
+                The Builder API address ending in /api/v1. Save & Test checks the API and its database.
               </p>
-            )}
-          </div>
-
-          <div className="p-3 rounded-lg bg-surface-950/60 border border-surface-800 text-sm font-mono space-y-1">
-            <div className="flex justify-between">
-              <span className="text-surface-400">Service Status:</span>
-              <span
-                className={
-                  health ? 'text-emerald-400' : healthLoading ? 'text-amber-400' : 'text-rose-400'
-                }
-              >
-                {health?.status || (healthLoading ? 'Checking...' : 'Offline')}
-              </span>
+              {testResult && (
+                <p
+                  role={testResult.ok ? 'status' : 'alert'}
+                  className={`mt-2 flex items-start gap-1.5 text-sm ${testResult.ok ? 'text-white' : 'text-rose-300'}`}
+                >
+                  {testResult.ok && <Check aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />}
+                  <span className="min-w-0 break-words">{testResult.message}</span>
+                </p>
+              )}
             </div>
-            {healthError && (
-              <div className="text-sm text-rose-400 pt-1 break-all">Error: {healthError}</div>
-            )}
-            <div
-              role="status"
-              aria-live="polite"
-              data-testid="database-readiness"
-              className="pt-1 text-surface-300"
-            >
-              {databaseState}
-            </div>
-            <div className="flex justify-between">
-              <span className="text-surface-400">Python Version:</span>
-              <span className="text-surface-300">{health?.python_version || 'Unknown'}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-surface-400">Environment:</span>
-              <span className="text-surface-300">{health?.environment || 'development'}</span>
-            </div>
-          </div>
-        </div>
-      </Card>
 
-      {/* AI Provider Configuration */}
-      <Card
-        title="AI Provider Adapter"
-        subtitle="Pluggable inference service integration."
-        icon={<Cpu className="w-4 h-4 text-cyan-400" />}
-      >
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-sm text-surface-300">Configured AI Adapter:</span>
-            <Badge variant={aiStatus.badgeVariant}>{aiStatus.badgeLabel}</Badge>
+            <dl className="divide-y divide-surface-800 border-t border-surface-800">
+              <Setting label="API">
+                <p className={health ? 'text-white' : healthLoading ? 'text-surface-300' : 'text-rose-300'}>
+                  {health ? `Connected (reports ${health.status})` : healthLoading ? 'Checking…' : 'Not reachable'}
+                </p>
+                {healthError && <p className="break-words text-rose-300">{healthError}</p>}
+              </Setting>
+              <Setting label="Database">
+                <p role="status" aria-live="polite" data-testid="database-readiness" className="text-surface-200">
+                  {databaseState}
+                </p>
+              </Setting>
+              <Setting label="Python version">
+                <p>{health?.python_version || 'Unknown'}</p>
+              </Setting>
+              <Setting label="Environment">
+                <p>{health?.environment || 'development'}</p>
+              </Setting>
+            </dl>
           </div>
-          <p className="text-sm text-surface-400 leading-relaxed">{aiStatus.description}</p>
-        </div>
-      </Card>
+        </Card>
+      </section>
 
-      {/* Sandbox Security Configuration */}
-      <Card
-        title="Sandbox Isolation Policy"
-        subtitle="Source approval policy; runtime execution is unavailable."
-        icon={<Shield className="w-4 h-4 text-emerald-400" />}
-      >
-        <div className="space-y-3 text-sm font-mono">
-          <div className="flex items-center justify-between py-1 border-b border-surface-800/60">
-            <span className="text-surface-400">Require Human Approval:</span>
-            <span className={`font-semibold ${approvalStatus.textClass}`}>
-              {approvalStatus.settingsValue}
-            </span>
-          </div>
-          <div className="flex items-center justify-between py-1 border-b border-surface-800/60">
-            <span className="text-surface-400">Container Execution Timeout:</span>
-            <span className="text-surface-200">Not implemented</span>
-          </div>
-          <div className="flex items-center justify-between py-1">
-            <span className="text-surface-400">Memory Capping:</span>
-            <span className="text-surface-200">Not implemented</span>
-          </div>
-        </div>
-      </Card>
-
-      {/* Appearance: the same setting as the sun/moon button in the top bar */}
-      <Card
-        title="Appearance"
-        subtitle="Light or dark colour theme. The sun/moon button in the top bar switches the same setting."
-        icon={<Palette className="w-4 h-4 text-brand-400" />}
-      >
-        <div className="space-y-3">
-          <ThemeSelector theme={theme} onSelect={setTheme} />
-          <p className="text-sm text-surface-400">
-            Saved in this browser only. Until you choose, the theme follows your system setting.
+      <section aria-labelledby="settings-server" className="space-y-4">
+        <div className="space-y-1">
+          <h2 id="settings-server" className="text-xl font-semibold text-white">
+            Set on the server
+          </h2>
+          <p className="max-w-prose text-sm text-surface-400">
+            The operator sets these in the backend environment. They are shown here and cannot be changed here.
           </p>
         </div>
-      </Card>
+        <Card title="AI provider" subtitle="The model service the server is set up to call for drafts and proposals.">
+          <dl className="divide-y divide-surface-800">
+            <Setting label="Configured provider">
+              <p className={SETTING_TONE[aiStatus.badgeVariant]}>{aiStatus.badgeLabel}</p>
+            </Setting>
+            <Setting label="Status">
+              <p className={SETTING_TONE[aiStatus.badgeVariant]}>{aiStatus.gateLabel}</p>
+              <p className="max-w-prose text-surface-400">{aiStatus.description}</p>
+            </Setting>
+          </dl>
+        </Card>
+        <Card title="Builder Workspace approval" subtitle="Proposals here are approved as text and never run.">
+          <dl className="divide-y divide-surface-800">
+            <Setting label="Human approval">
+              <p className={SETTING_TONE[approvalStatus.badgeVariant]}>{approvalStatus.settingsValue}</p>
+            </Setting>
+            <Setting label="Code execution">
+              <p>None. Approving a proposal saves its source; nothing is run or deployed.</p>
+            </Setting>
+            <Setting label="Container limits">
+              <p className="max-w-prose">
+                Not used here, because nothing runs. Coding Runtime runs fixed tests in an isolated container when the
+                operator has enabled it. Its Available capabilities panel shows whether it is enabled and what each
+                repository allows.
+              </p>
+              <p>
+                <a href="#/coding" className="font-medium text-brand-300 hover:underline">
+                  Open Coding Runtime
+                </a>
+              </p>
+            </Setting>
+          </dl>
+        </Card>
+      </section>
 
-      {/* Notifications: the account's own email choice; the delivery mode is the operator's */}
-      <Card
-        title="Notifications"
-        subtitle="Assignments and reviews that need you. Your email choice is saved to your account."
-        icon={<Bell className="w-4 h-4 text-brand-400" />}
-      >
-        <NotificationPreferencesCard />
-      </Card>
+      <section aria-labelledby="settings-you" className="space-y-4">
+        <h2 id="settings-you" className="text-xl font-semibold text-white">
+          Your preferences
+        </h2>
+        {/* Appearance: the same setting as the sun/moon button in the top bar */}
+        <Card
+          title="Appearance"
+          subtitle="Light or dark colour theme. The sun/moon button in the top bar switches the same setting."
+        >
+          <div className="space-y-3">
+            <ThemeSelector theme={theme} onSelect={setTheme} />
+            <p className="text-sm text-surface-400">
+              Saved in this browser only. Until you choose, the theme follows your system setting.
+            </p>
+          </div>
+        </Card>
 
-      {/* Connected accounts: the local Niyantran test account (server-side link, no token here) */}
-      <Card
-        title="Connected accounts"
-        subtitle="Link a local Niyantran test account to import tasks and submit reviewed work."
-        icon={<Link2 className="w-4 h-4 text-brand-400" />}
-      >
-        <ConnectedAccountsCard />
-      </Card>
+        {/* Notifications: the account's own email choice; the delivery mode is the operator's */}
+        <Card
+          title="Notifications"
+          subtitle="Assignments and reviews that need you. Your email choice is saved to your account."
+        >
+          <NotificationPreferencesCard />
+        </Card>
+
+        {/* Connected accounts: the local Niyantran test account (server-side link, no token here) */}
+        <Card
+          title="Connected accounts"
+          subtitle="Link a local Niyantran test account to import tasks and submit reviewed work."
+        >
+          <ConnectedAccountsCard />
+        </Card>
+      </section>
     </div>
   );
 };

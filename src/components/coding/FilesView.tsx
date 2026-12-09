@@ -19,7 +19,7 @@ function FileRow({ file, onOpenDiff }: { file: ScopeFile; onOpenDiff?: (path: st
     <span className={`${codeClass} min-w-0 break-all ${file.changed ? 'font-semibold text-white' : 'text-surface-200'}`}>{file.name}</span>
     <span className="text-surface-400">{access(file)}</span>
     {file.changed && <>
-      <span className="font-medium text-brand-300">changed{file.action ? ` (${file.action})` : ''}</span>
+      <span className="font-semibold text-white">changed{file.action ? ` (${file.action})` : ''}</span>
       {file.additions + file.deletions > 0 && <DiffCounts additions={file.additions} deletions={file.deletions} />}
       {onOpenDiff && file.additions + file.deletions > 0 && <button type="button" onClick={() => onOpenDiff(file.path)}
         className="text-brand-300 underline-offset-2 hover:underline">Show in diff</button>}
@@ -47,7 +47,7 @@ function DirectoryItems({ directory, onOpenDiff }: { directory: ScopeDirectory; 
  */
 export function FilesView({ run, onOpenDiff }: { run: CodingRun; onOpenDiff?: (path: string) => void }) {
   const scope = runScope(run);
-  if (!scope.files.length) return <p className="text-sm text-surface-400">No files were recorded for this run.</p>;
+  if (!scope.files.length) return <p className="text-sm text-surface-300">No files were recorded for this run.</p>;
   const { read, write, changed } = scope.counts;
   return <section aria-label="Run file scope" className="space-y-3 text-sm">
     <p className="text-surface-200">{read} file{read === 1 ? '' : 's'} pinned for reading · {write} permitted to change · {changed} in the proposed change</p>

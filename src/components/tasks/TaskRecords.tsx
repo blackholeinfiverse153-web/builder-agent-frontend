@@ -1,7 +1,10 @@
 import { useState } from 'react';
 import { Button } from '../common/Button';
 import { inputClass, labelClass } from './TaskFields';
+import { sentenceCase, whenText } from './format';
 import type { RecordData, RecordKind, TaskRecord } from '../../types/tasks';
+
+const sheet = 'rounded-lg border border-surface-800 bg-surface-900 p-4 sm:p-5';
 
 type Field = {
   key: string;
@@ -129,17 +132,17 @@ export function TaskRecords({
   const [error, setError] = useState('');
   const [filter, setFilter] = useState('all');
   const [comments, setComments] = useState<Record<string, string>>({});
+  const shown = records.filter((r) => filter === 'all' || r.kind === filter);
+  const feedbackMissing = (record: TaskRecord) => !comments[record.id]?.trim();
+  const feedbackHintId = (record: TaskRecord) => `record-feedback-hint-${record.id}`;
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-semibold">Evidence & mentoring</h2>
-        <p className="text-surface-400 mt-2">
-          Keep observed results, defects and submissions with the task. Log only work that actually
-          happened.
-        </p>
-      </div>
+      <p className="max-w-prose text-base text-surface-300">
+        Keep observed results, defects and submissions with the task. Log only work that actually
+        happened.
+      </p>
       <form
-        className="rounded-xl border border-surface-800 p-5 space-y-4"
+        className={`${sheet} space-y-4`}
         onSubmit={async (e) => {
           e.preventDefault();
           setError('');
@@ -148,7 +151,9 @@ export function TaskRecords({
             data.result !== 'not_run' &&
             (!String(data.actual).trim() || !String(data.evidence).trim())
           ) {
-            setError('A test outcome requires actual behavior and evidence.');
+            setError(
+              'To record a test outcome, fill in the actual behavior and an evidence reference, or set the result to not run.',
+            );
             return;
           }
           if (await onSave(data, editing)) {
@@ -157,9 +162,11 @@ export function TaskRecords({
           }
         }}
       >
-        <h3 className="font-medium text-lg">{editing ? 'Edit your record' : 'Add a record'}</h3>
+        <h3 className="text-lg font-semibold text-white">
+          {editing ? 'Edit your record' : 'Add a record'}
+        </h3>
         {error && (
-          <p role="alert" className="text-rose-200">
+          <p role="alert" className="text-sm text-rose-300">
             {error}
           </p>
         )}
@@ -206,7 +213,7 @@ export function TaskRecords({
                 >
                   {field.options.map((o) => (
                     <option key={o} value={o}>
-                      {o.split('_').join(' ')}
+                      {sentenceCase(o)}
                     </option>
                   ))}
                 </select>
@@ -270,89 +277,97 @@ export function TaskRecords({
           ))}
         </select>
       </label>
-      {records.filter((r) => filter === 'all' || r.kind === filter).length === 0 && (
-        <p className="text-surface-400 border border-dashed border-surface-700 rounded-xl p-6">
-          No records here yet. Add a test case or submission to start the evidence trail.
+      {shown.length === 0 && (
+        <p className="rounded-lg border border-dashed border-surface-700 p-5 text-base text-surface-300">
+          No records here yet. Add a test case or a submission above to start the evidence trail.
         </p>
       )}
-      {records
-        .filter((r) => filter === 'all' || r.kind === filter)
-        .map((record) => (
-          <article key={record.id} className="rounded-xl border border-surface-800 p-5 space-y-3">
-            <div className="flex flex-wrap justify-between gap-3">
-              <div>
-                <p className="text-sm text-brand-300">
-                  {recordDefinitions[record.kind].label} · Revision {record.revision}
-                </p>
-                <h3 className="text-lg font-medium mt-1 break-words">{record.data.title}</h3>
-              </div>
-              {record.author_id === userId && (
-                <Button
-                  variant="outline"
-                  disabled={disabled}
-                  onClick={() => {
-                    setEditing(record);
-                    setData({ ...record.data });
-                  }}
-                >
-                  Edit record
-                </Button>
-              )}
+      {shown.map((record) => (
+        <article key={record.id} className={`${sheet} space-y-3`}>
+          <div className="flex flex-wrap justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-sm text-surface-400">
+                {recordDefinitions[record.kind].label}, revision {record.revision}
+              </p>
+              <h3 className="mt-1 break-words text-lg font-semibold text-white">{record.data.title}</h3>
             </div>
-            <p className="text-sm text-surface-400">
-              {recordAuthor(record.author_id, userId, nameOf)} ·{' '}
-              {new Date(record.updated_at).toLocaleString()}
-            </p>
-            <dl className="space-y-3">
-              {recordDefinitions[record.kind].fields.map((field) => (
+            {record.author_id === userId && (
+              <Button
+                variant="outline"
+                disabled={disabled}
+                onClick={() => {
+                  setEditing(record);
+                  setData({ ...record.data });
+                }}
+              >
+                Edit record
+              </Button>
+            )}
+          </div>
+          <p className="text-sm text-surface-400">
+            {recordAuthor(record.author_id, userId, nameOf)} ·{' '}
+            {whenText(record.updated_at)}
+          </p>
+          <dl className="space-y-3">
+            {recordDefinitions[record.kind].fields.map((field) => {
+              const value = String(record.data[field.key] ?? '');
+              return (
                 <div key={field.key}>
                   <dt className="text-sm text-surface-400">{field.label}</dt>
-                  <dd className="whitespace-pre-wrap break-words text-base mt-1">
-                    {String(record.data[field.key] ?? '') || 'Not recorded'}
+                  <dd className="mt-1 max-w-prose whitespace-pre-wrap break-words text-base text-surface-100">
+                    {(field.options ? sentenceCase(value) : value) || 'Not recorded'}
                   </dd>
                 </div>
-              ))}
-            </dl>
-            {record.kind === 'submission' && (
-              <div className="border-t border-surface-800 pt-4 space-y-3">
-                <p>
-                  Submission review:{' '}
-                  <strong className="text-brand-200">
-                    {record.review_status.split('_').join(' ')}
-                  </strong>
-                </p>
-                {canReview && (
-                  <>
-                    <label className={labelClass}>
-                      Feedback for {record.data.title}
-                      <textarea
-                        className={inputClass}
-                        maxLength={6000}
-                        value={comments[record.id] || ''}
-                        onChange={(e) => setComments({ ...comments, [record.id]: e.target.value })}
-                      />
-                    </label>
-                    <div className="flex flex-wrap gap-3">
-                      <Button
-                        disabled={disabled || !comments[record.id]?.trim()}
-                        onClick={() => onReview(record, 'approved', comments[record.id])}
-                      >
-                        Accept submission
-                      </Button>
-                      <Button
-                        variant="outline"
-                        disabled={disabled || !comments[record.id]?.trim()}
-                        onClick={() => onReview(record, 'changes_requested', comments[record.id])}
-                      >
-                        Request submission changes
-                      </Button>
-                    </div>
-                  </>
-                )}
-              </div>
-            )}
-          </article>
-        ))}
+              );
+            })}
+          </dl>
+          {record.kind === 'submission' && (
+            <div className="space-y-3 border-t border-surface-800 pt-4">
+              <p className="text-base text-surface-200">
+                Submission review:{' '}
+                <strong className="font-semibold text-white">
+                  {record.review_status.split('_').join(' ')}
+                </strong>
+              </p>
+              {canReview && (
+                <>
+                  <label className={labelClass}>
+                    Feedback for {record.data.title}
+                    <textarea
+                      className={inputClass}
+                      maxLength={6000}
+                      value={comments[record.id] || ''}
+                      onChange={(e) => setComments({ ...comments, [record.id]: e.target.value })}
+                    />
+                  </label>
+                  <div className="flex flex-wrap gap-3">
+                    <Button
+                      disabled={disabled || !comments[record.id]?.trim()}
+                      aria-describedby={feedbackMissing(record) ? feedbackHintId(record) : undefined}
+                      onClick={() => onReview(record, 'approved', comments[record.id])}
+                    >
+                      Accept submission
+                    </Button>
+                    <Button
+                      variant="outline"
+                      disabled={disabled || !comments[record.id]?.trim()}
+                      aria-describedby={feedbackMissing(record) ? feedbackHintId(record) : undefined}
+                      onClick={() => onReview(record, 'changes_requested', comments[record.id])}
+                    >
+                      Request submission changes
+                    </Button>
+                  </div>
+                  {feedbackMissing(record) && (
+                    <p id={feedbackHintId(record)} className="text-sm text-surface-300">
+                      Write feedback to accept the submission or to request changes.
+                    </p>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+        </article>
+      ))}
     </div>
   );
 }

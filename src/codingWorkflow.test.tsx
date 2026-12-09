@@ -136,7 +136,8 @@ it('explains bounded planning failures and keeps every attempt visible', () => {
   expect(html).toContain('Model output failed the strict plan schema (schema_validation)');
   expect(html).toContain('Fields: schema_version — literal error');
   expect(html).toContain('Model planning attempts (1)');
-  expect(html).toContain('Isolation runtime: runc');
+  // Run metadata are label/value pairs (no "Label: value · ..." strings).
+  expect(html).toMatch(/<dt[^>]*>Isolation runtime<\/dt><dd[^>]*>runc<\/dd>/);
   expect(describeFailure({reason: 'incomplete_response', finish_reason: 'MAX_TOKENS', output_tokens: 4000, thinking_tokens: 96})).toEqual([
     'Cause: Model stopped before completing the plan (incomplete_response)', 'Finish reason: MAX_TOKENS', 'Usage: output tokens 4000 · thinking tokens 96',
   ]);
@@ -161,7 +162,14 @@ it('shows approval actor, prompt provenance, executed toolchain versions and ter
   expect(text).not.toContain('2026-12-08T08:00:00Z');
   expect(html).toContain('<time dateTime="2026-12-08T08:00:00Z">');
   expect(html).toContain('<p class="break-words">Plan approved by account <span class="break-all">owner-1</span>');
-  expect(html).toContain('instruction bbbbbbbbbbbb…');
+  // Digests show in full, in 4-character groups (the spacing is CSS, so the text and a selection
+  // copy stay exact), each with a Copy button; nothing is cut with an ellipsis.
+  expect(html.match(/>bbbb<\/span>/g)).toHaveLength(16);
+  expect(text).toContain('b'.repeat(64));
+  expect(text).toContain('d'.repeat(64));
+  expect(html).toContain('aria-label="Copy prompt instruction digest"');
+  expect(html).toContain('aria-label="Copy approval digest"');
+  expect(text).not.toContain('…');
   expect(html).toContain('Recorded toolchain versions: python Python 3.11.15');
   // Exact strings the browser suite reads from the Tests & terminal tab.
   expect(html).toContain('typescript.test: passed · exit code 0');

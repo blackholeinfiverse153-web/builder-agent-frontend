@@ -7,6 +7,11 @@ interface BadgeProps {
   className?: string;
 }
 
+/**
+ * A short status label in sentence case and the UI face (never mono, never caps). `data-badge`
+ * marks it for tests. Colour is earned: success and error only for recorded outcomes (a real
+ * container run, a distinct person's decision); stand-ins and configured settings stay neutral.
+ */
 export const Badge: React.FC<BadgeProps> = ({
   children,
   variant = 'neutral',
@@ -27,12 +32,13 @@ export const Badge: React.FC<BadgeProps> = ({
   // Badges stay compact (12px); nothing smaller is used for content.
   const sizeStyles = {
     sm: 'text-xs px-1.5 py-0.5',
-    md: 'text-xs px-2.5 py-1',
+    md: 'text-xs px-2 py-0.5',
   }[size];
 
   return (
     <span
-      className={`inline-flex items-center font-mono font-medium rounded-md border ${variantStyles} ${sizeStyles} ${className}`}
+      data-badge=""
+      className={`inline-flex items-center rounded border font-semibold ${variantStyles} ${sizeStyles} ${className}`.trim()}
     >
       {children}
     </span>

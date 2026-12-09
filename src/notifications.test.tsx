@@ -354,7 +354,9 @@ describe('Settings: Notifications card (preferences toggle)', () => {
       { status: 'ready', prefs: { email_notifications: true, email_mode: 'smtp' } },
       { message: { kind: 'notice', text: 'Email about assignments and reviews is on.' } },
     ).html;
-    expect(saved).toMatch(/role="status" class="text-sm text-emerald-300">Email about assignments and reviews is on\./);
+    // A saved preference is a setting, not a verified outcome, so it reads in ink, not success green.
+    expect(saved).toMatch(/role="status" class="text-sm text-surface-100">Email about assignments and reviews is on\./);
+    expect(saved).not.toContain('text-emerald-');
   });
 
   it('shows loading and a retryable load failure', () => {

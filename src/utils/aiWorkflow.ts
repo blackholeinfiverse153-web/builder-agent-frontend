@@ -81,8 +81,9 @@ export function getAiProviderStatus(
         health.provider_configured === false
           ? 'Gemini key missing'
           : 'Gemini Configured (Approval Gated)',
-      gateTextClass: 'text-emerald-300 font-medium',
-      navTextClass: 'text-emerald-300 font-semibold',
+      // Configured is a setting, not a verified outcome: ink, never success green.
+      gateTextClass: 'text-surface-100 font-medium',
+      navTextClass: 'text-surface-100 font-semibold',
       description:
         health.provider_configured === false
           ? 'Gemini is selected but its backend key is missing.'
@@ -95,8 +96,8 @@ export function getAiProviderStatus(
     badgeLabel: health.ai_provider,
     badgeVariant: 'cyan',
     gateLabel: `${health.ai_provider} Active`,
-    gateTextClass: 'text-cyan-300 font-medium',
-    navTextClass: 'text-cyan-300 font-semibold',
+    gateTextClass: 'text-surface-100 font-medium',
+    navTextClass: 'text-surface-100 font-semibold',
     description: `Configured AI provider '${health.ai_provider}' is active with explicit approval gating.`,
   };
 }
@@ -138,7 +139,8 @@ export function getApprovalPolicyStatus(
       policyLabel: 'Strict Enforced',
       settingsValue: 'Enforced (True)',
       navLabel: 'Approval: Strict',
-      textClass: 'text-emerald-300',
+      // The server reports the setting; enforcement is not a verified outcome, so ink, not green.
+      textClass: 'text-surface-100',
     };
   }
 

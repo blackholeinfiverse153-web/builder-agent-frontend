@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ExternalLink, RefreshCw, Send, Workflow } from 'lucide-react';
 import { Badge } from '../common/Badge';
 import { Button } from '../common/Button';
+import { FIELD_CLASS } from '../common/fieldStyles';
 import { Modal, preventRepeatedEnter } from '../common/Modal';
 import { ApiError } from '../../services/api';
 import { absoluteTime } from '../../services/notifications';
@@ -44,10 +45,10 @@ import type {
   NiyantranTaskStatus,
 } from '../../types/niyantran';
 
-const card = 'rounded-xl border border-surface-800 bg-surface-900/40 p-5 sm:p-6';
-const labelClass = 'flex flex-col gap-1.5 text-sm font-medium text-surface-300';
-const inputClass =
-  'w-full rounded-lg border border-surface-700 bg-surface-950 px-3 py-2 text-sm text-white placeholder:text-surface-400 focus:outline-none focus:ring-2 focus:ring-brand-400 disabled:opacity-60';
+// A flat sheet inside the task page's Hand-over station; fields use the shared 3:1 field edge.
+const card = 'rounded-lg border border-surface-800 bg-surface-900 p-4 sm:p-5';
+const labelClass = 'flex flex-col gap-1.5 text-sm font-medium text-surface-200';
+const inputClass = `${FIELD_CLASS} py-2`;
 
 export const PROGRESS_DIALOG_ID = 'niyantran-progress-preview';
 export const SUBMISSION_DIALOG_ID = 'niyantran-submission-preview';
@@ -149,15 +150,27 @@ const TONE_CLASS: Record<VerdictTone, string> = {
   success: 'text-emerald-300',
   error: 'text-rose-300',
   warning: 'text-amber-300',
-  neutral: 'text-surface-200',
+  neutral: 'text-surface-100',
 };
+
+/**
+ * The colour a review line earns. A local Parikshak stand-in result is not a verdict, so it stays
+ * in neutral ink whatever it says (its words carry the stand-in label); only a real Parikshak or
+ * Niyantran reviewer outcome is coloured.
+ */
+export function verdictTone(tone: VerdictTone, standIn: boolean): VerdictTone {
+  return standIn ? 'neutral' : tone;
+}
+
+/** "In Progress", "Approved": a Niyantran value joined by commas, never middle dots. */
+const joined = (...parts: (string | null | undefined | false)[]) => parts.filter(Boolean).join(', ');
 
 // ------------------------------------------------------------------ views
 
 function Reasons({ id, reasons }: { id: string; reasons: string[] }) {
   if (!reasons.length) return null;
   return (
-    <ul id={id} className="list-disc space-y-1 pl-5 text-sm text-amber-200">
+    <ul id={id} className="list-disc space-y-1 pl-5 text-sm text-surface-300">
       {reasons.map((reason) => (
         <li key={reason}>{reason}</li>
       ))}
@@ -412,12 +425,12 @@ export function SubmissionPreviewDialog({
         {preview.notes_sha256 && (
           <div className="min-w-0 sm:col-span-2">
             <dt className="text-surface-400">{NOTES_DIGEST_LABEL}</dt>
-            <dd className="break-all font-mono text-white">{preview.notes_sha256}</dd>
+            <dd className="break-all font-mono text-surface-300">{preview.notes_sha256}</dd>
           </div>
         )}
       </dl>
       <div className="space-y-1">
-        <p className="text-sm font-medium text-surface-300">Notes as they will be sent</p>
+        <p className="text-base font-semibold text-white">Notes as they will be sent</p>
         <pre aria-label="Submission notes" tabIndex={0} className="ide-terminal max-h-80 overflow-auto">
           {preview.notes || '(no notes)'}
         </pre>
@@ -493,6 +506,24 @@ export function SubmissionPreviewDialog({
   );
 }
 
+/** One fact of the panel: a label, then its value. */
+function PanelFact({ label, wide = false, testId, valueClass = 'text-white', children }: {
+  label: string;
+  wide?: boolean;
+  testId?: string;
+  valueClass?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className={`min-w-0 ${wide ? 'sm:col-span-2' : ''}`.trim()}>
+      <dt className="text-surface-400">{label}</dt>
+      <dd data-testid={testId} className={`break-words ${valueClass}`}>
+        {children}
+      </dd>
+    </div>
+  );
+}
+
 export interface NiyantranPanelViewProps {
   externalRef: string | null;
   integration: IntegrationState;
@@ -534,15 +565,15 @@ export function NiyantranPanelView({
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
         {/* Focusable by script only: focus returns here when a dialog closes and its opener is disabled. */}
-        <h2
+        <h3
           id={PANEL_TITLE_ID}
           tabIndex={-1}
-          className="flex items-center gap-2 text-lg font-semibold decoration-brand-500 decoration-2 underline-offset-4 focus:outline-none focus-visible:underline"
+          className="flex items-center gap-2 rounded-sm text-lg font-semibold text-white"
         >
-          <Workflow className="h-5 w-5 text-brand-300" />
+          <Workflow aria-hidden="true" className="h-5 w-5 text-surface-400" />
           Niyantran
-        </h2>
-        <p className="mt-1 text-sm text-surface-400">
+        </h3>
+        <p className="mt-1 max-w-prose text-sm text-surface-300">
           Imported from the local Niyantran (local test account). Builder shows what it last
           observed there. Progress notes and review submissions go to Niyantran only after you
           preview and confirm them; Niyantran and its Parikshak review decide the outcome.
@@ -577,6 +608,7 @@ export function NiyantranPanelView({
   const link = value ? niyantranTaskUrl(webUrl, value.external_id, value.web_link) : null;
   const verdict = verdictSummary(value);
   const parikshak = value?.parikshak ?? null;
+  const tone = verdictTone(verdict.tone, !!parikshak?.stand_in);
   const stale = value ? staleText(value, readOnly) : null;
   const pollLine = pollText(poll);
   const lastAction = value?.last_action ?? null;
@@ -607,61 +639,45 @@ export function NiyantranPanelView({
       )}
       {value && (
         <dl data-testid="niyantran-facts" className="mt-4 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
-          <div className="min-w-0">
-            <dt className="text-surface-400">Niyantran ID</dt>
-            <dd className="break-words text-white">
-              <span className="break-all font-mono">{value.display_id ?? externalRef ?? 'not recorded'}</span>
-              {link && (
-                <>
-                  {' · '}
-                  <a
-                    href={link}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 font-medium text-brand-300 hover:underline"
-                  >
-                    Open in local Niyantran
-                    <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
-                    <span className="sr-only">(opens in a new tab)</span>
-                  </a>
-                </>
-              )}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-surface-400">Niyantran status (last observed)</dt>
-            <dd className="text-white">
-              {value.task_status ?? 'not recorded'}
-              {value.progress !== null ? ` · progress ${value.progress}%` : ''}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-surface-400">Observed at</dt>
-            <dd className="text-white">
-              {value.fetched_at ? absoluteTime(value.fetched_at) : 'not recorded'}
-              {status.status === 'ready' && status.refreshing ? ' · refreshing…' : ''}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-surface-400">Review</dt>
-            <dd data-testid="niyantran-verdict" className={TONE_CLASS[verdict.tone]}>
-              {verdict.text}
-            </dd>
-          </div>
+          <PanelFact label="Niyantran ID">
+            <span className="block break-all font-mono">{value.display_id ?? externalRef ?? 'not recorded'}</span>
+            {link && (
+              <a
+                href={link}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 font-medium text-brand-300 hover:underline"
+              >
+                Open in local Niyantran
+                <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
+                <span className="sr-only">(opens in a new tab)</span>
+              </a>
+            )}
+          </PanelFact>
+          <PanelFact label="Niyantran status (last observed)">{value.task_status ?? 'not recorded'}</PanelFact>
+          {value.progress !== null && <PanelFact label="Progress in Niyantran">{value.progress}%</PanelFact>}
+          <PanelFact label="Observed at">
+            {value.fetched_at ? absoluteTime(value.fetched_at) : 'not recorded'}
+            {status.status === 'ready' && status.refreshing ? ' (refreshing…)' : ''}
+          </PanelFact>
+          <PanelFact label="Review" testId="niyantran-verdict" valueClass={TONE_CLASS[tone]}>
+            {verdict.text}
+          </PanelFact>
           {parikshak && (
-            <div className="min-w-0 sm:col-span-2">
-              <dt className="text-surface-400">Parikshak result (via Niyantran)</dt>
-              <dd className="mt-0.5 space-y-1 text-white">
+            <PanelFact label="Parikshak result (via Niyantran)" wide>
+              <div className="mt-0.5 space-y-1">
                 <p className="flex flex-wrap items-center gap-2">
                   <span>
-                    {parikshak.status ?? 'No verdict yet'}
-                    {parikshak.state ? ` · ${parikshak.state.split('_').join(' ')}` : ''}
-                    {parikshak.score !== null ? ` · score ${parikshak.score}/100` : ''}
-                    {parikshak.readiness ? ` · ${parikshak.readiness}` : ''}
-                    {parikshak.result && parikshak.result !== parikshak.status ? ` · result ${parikshak.result}` : ''}
+                    {joined(
+                      `${parikshak.status ?? 'No verdict yet'}${parikshak.state ? ` (${parikshak.state.split('_').join(' ')})` : ''}`,
+                      parikshak.score !== null && `score ${parikshak.score}/100`,
+                      parikshak.readiness,
+                      parikshak.result && parikshak.result !== parikshak.status && `result ${parikshak.result}`,
+                    )}
                   </span>
+                  {/* A stand-in is not a verdict: graphite, never success or warning colours. */}
                   {parikshak.stand_in ? (
-                    <Badge variant="warning">{STAND_IN_LABEL}</Badge>
+                    <Badge variant="neutral">{STAND_IN_LABEL}</Badge>
                   ) : (
                     <span className="text-surface-400">as reported by Niyantran</span>
                   )}
@@ -677,35 +693,32 @@ export function NiyantranPanelView({
                     <summary className="cursor-pointer text-sm font-medium text-brand-300">
                       Review text stored in Niyantran
                     </summary>
-                    <p className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-surface-800 bg-surface-950/60 p-3 text-surface-200">
+                    <p className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-md border border-surface-800 bg-surface-950 p-3 text-surface-200">
                       {parikshak.review}
                     </p>
                   </details>
                 )}
-              </dd>
-            </div>
+              </div>
+            </PanelFact>
           )}
           {value.human_review && (
-            <div className="min-w-0 sm:col-span-2">
-              <dt className="text-surface-400">Human review in Niyantran</dt>
-              <dd className="text-white">
-                {value.human_review.status ?? 'recorded'}
-                {value.human_review.reviewer ? ` by ${value.human_review.reviewer}` : ''}
-                {value.human_review.reviewed_at ? ` · ${absoluteTime(value.human_review.reviewed_at)}` : ''}
-              </dd>
-            </div>
+            <PanelFact label="Human review in Niyantran" wide>
+              {joined(
+                `${value.human_review.status ?? 'recorded'}${value.human_review.reviewer ? ` by ${value.human_review.reviewer}` : ''}`,
+                value.human_review.reviewed_at && absoluteTime(value.human_review.reviewed_at),
+              )}
+            </PanelFact>
           )}
           {lastAction && (
-            <div className="min-w-0 sm:col-span-2">
-              <dt className="text-surface-400">Last request Builder sent</dt>
-              <dd className="break-words text-white">
-                {(lastAction.action ?? 'request').split('_').join(' ')} · {lastAction.status ?? 'status not recorded'}
-                {lastAction.created_at ? ` · ${absoluteTime(lastAction.created_at)}` : ''}
-                {lastAction.trace_id ? (
-                  <span className="block break-all font-mono text-surface-400">trace {lastAction.trace_id}</span>
-                ) : null}
-              </dd>
-            </div>
+            <PanelFact label="Last request Builder sent" wide>
+              {joined(
+                `${(lastAction.action ?? 'request').split('_').join(' ')} (${lastAction.status ?? 'status not recorded'})`,
+                lastAction.created_at && absoluteTime(lastAction.created_at),
+              )}
+              {lastAction.trace_id ? (
+                <span className="block break-all font-mono text-surface-400">trace {lastAction.trace_id}</span>
+              ) : null}
+            </PanelFact>
           )}
         </dl>
       )}
@@ -714,7 +727,7 @@ export function NiyantranPanelView({
           role="status"
           aria-live="polite"
           data-testid="niyantran-polling"
-          className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-surface-800 bg-surface-950/60 p-3 text-sm text-surface-300"
+          className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-md border border-surface-800 bg-surface-950 p-3 text-sm text-surface-200"
         >
           <span>{pollLine}</span>
           {poll.state === 'running' && (
@@ -727,10 +740,10 @@ export function NiyantranPanelView({
       {message && (
         <p
           role={message.kind === 'error' ? 'alert' : 'status'}
-          className={`mt-4 rounded-lg border p-3 text-sm ${
+          className={`mt-4 rounded-md border p-3 text-sm ${
             message.kind === 'error'
               ? 'border-rose-800 bg-rose-950/30 text-rose-200'
-              : 'border-emerald-800 bg-emerald-950/20 text-emerald-200'
+              : 'border-surface-700 bg-surface-950 text-surface-100'
           }`}
         >
           {message.text}
@@ -739,7 +752,7 @@ export function NiyantranPanelView({
       {!readOnly && (
         <div className="mt-5 grid gap-5 border-t border-surface-800 pt-5 lg:grid-cols-2">
           <div className="min-w-0 space-y-3">
-            <h3 className="font-medium">Progress note</h3>
+            <h4 className="text-base font-semibold text-white">Progress note</h4>
             {progressOpen && progress.enabled ? (
               <ProgressNoteForm {...progressForm} busy={busy !== ''} />
             ) : (
@@ -758,7 +771,7 @@ export function NiyantranPanelView({
             )}
           </div>
           <div className="min-w-0 space-y-3">
-            <h3 className="font-medium">Review submission</h3>
+            <h4 className="text-base font-semibold text-white">Review submission</h4>
             <Button
               id={SUBMIT_BUTTON_ID}
               disabled={!submit.enabled || busy !== '' || poll.state === 'running'}
@@ -770,7 +783,7 @@ export function NiyantranPanelView({
               {submitLabel}
             </Button>
             <Reasons id="niyantran-submit-blockers" reasons={submit.reasons} />
-            <p className="text-sm text-surface-400">
+            <p className="text-sm text-surface-300">
               You see the exact notes before anything is sent. Builder never approves, closes or
               reviews Niyantran tasks.
             </p>
@@ -793,6 +806,13 @@ export interface NiyantranPanelProps {
   candidate: boolean;
   /** The task's coding runs (an accepted one is required to submit). */
   runs: RunsView;
+  /**
+   * Reports what the panel last observed, for the task route: the Niyantran status (null when
+   * none is loaded) and whether the panel is shown at all (false without an import record, on a
+   * server without the integration, or for a candidate the status is not shared with). Read
+   * only: it never changes what the panel loads or sends.
+   */
+  onStatus?: (value: NiyantranTaskStatus | null, shown: boolean) => void;
 }
 
 type DialogState =
@@ -819,7 +839,7 @@ const CANDIDATE_INTEGRATION: IntegrationState = {
  * TaskDetail → Niyantran: shown for a task imported from the local Niyantran (its reference
  * starts with `niyantran:` and the server has an import record for it).
  */
-export function NiyantranPanel({ taskId, externalRef, archived, viewerId, canAct, candidate, runs }: NiyantranPanelProps) {
+export function NiyantranPanel({ taskId, externalRef, archived, viewerId, canAct, candidate, runs, onStatus }: NiyantranPanelProps) {
   const [integration, setIntegration] = useState<IntegrationState>(
     candidate ? CANDIDATE_INTEGRATION : { status: 'loading' },
   );
@@ -1012,10 +1032,19 @@ export function NiyantranPanel({ taskId, externalRef, archived, viewerId, canAct
     }
   };
 
-  if (status.status === 'not_imported') return null;
-  if (integration.status === 'unavailable' && integration.reason === 'not_supported') return null;
-  // Candidates see the panel only when the server shares the status with them.
-  if (candidate && status.status !== 'ready') return null;
+  const hidden =
+    status.status === 'not_imported' ||
+    (integration.status === 'unavailable' && integration.reason === 'not_supported') ||
+    // Candidates see the panel only when the server shares the status with them.
+    (candidate && status.status !== 'ready');
+  const observed = status.status === 'ready' || status.status === 'error' ? status.value : null;
+  const report = useRef(onStatus);
+  report.current = onStatus;
+  useEffect(() => {
+    report.current?.(hidden ? null : observed, !hidden);
+  }, [observed, hidden]);
+
+  if (hidden) return null;
 
   const integrationValue = integration.status === 'ready' ? integration.value : null;
   const value = status.status === 'ready' || status.status === 'error' ? status.value : null;

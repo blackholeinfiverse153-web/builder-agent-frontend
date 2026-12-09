@@ -9,6 +9,7 @@ import {
   Download,
   FlaskConical,
   Info,
+  Loader2,
   Plus,
   Power,
   PowerOff,
@@ -17,7 +18,10 @@ import {
 } from 'lucide-react';
 import { AccountSelect, type KnownAccount } from '../components/common/AccountSelect';
 import { Badge } from '../components/common/Badge';
-import { Button } from '../components/common/Button';
+import { Button, type ButtonVariant } from '../components/common/Button';
+import { FIELD_CLASS } from '../components/common/fieldStyles';
+import { Digest } from '../components/coding/Digest';
+import { HolderMarker, MARKER_WORDS, initialsOf, serverTime, type StationState } from '../components/route';
 import { useAuth } from '../context/AuthContext';
 import { codingApi } from '../services/coding';
 import { personLabel, searchBuilders, usersApi } from '../services/users';
@@ -78,16 +82,20 @@ const TABS: [StudioTab, string][] = [
   ['diff', 'Diff'],
   ['events', 'Events'],
 ];
+// Lifecycle states are records of a local stand-in, not verdicts: they stay neutral. Only a
+// suspended version (the kill switch) reads as stopped.
 const STATUS_VARIANT: Record<AgentVersionStatus, BadgeVariant> = {
   draft: 'neutral',
-  tested: 'cyan',
-  approved: 'brand',
-  active: 'success',
-  suspended: 'warning',
-  retired: 'error',
+  tested: 'neutral',
+  approved: 'neutral',
+  active: 'neutral',
+  suspended: 'error',
+  retired: 'neutral',
 };
+// Deterministic server checks: a pass is a record, not a verified outcome (neutral); a failure
+// stops the version (rose); a blocked check waits on a person to fix the draft (amber).
 const OUTCOME_VARIANT: Record<AgentCheckOutcome, BadgeVariant> = {
-  passed: 'success',
+  passed: 'neutral',
   failed: 'error',
   blocked: 'warning',
 };
@@ -102,7 +110,10 @@ const ACTIONS: Record<
     /** Label and placeholder of the note field shown once the user chooses the action. */
     noteLabel?: string;
     notePlaceholder?: string;
-    variant: 'primary' | 'secondary' | 'outline' | 'danger';
+    /** The button that carries out the action (the confirm button for note actions). */
+    variant: ButtonVariant;
+    /** The button that opens the note field, when it differs (destructive actions are outlines). */
+    chooserVariant?: ButtonVariant;
     icon: ReactNode;
   }
 > = {
@@ -138,6 +149,7 @@ const ACTIONS: Record<
     noteLabel: 'Reason for suspending (required)',
     notePlaceholder: 'Why runs pinned to this version must stop',
     variant: 'danger',
+    chooserVariant: 'danger-outline',
     icon: <PowerOff className="w-4 h-4" />,
   },
   retire: {
@@ -147,7 +159,8 @@ const ACTIONS: Record<
     note: true,
     noteLabel: 'Reason for retiring (required)',
     notePlaceholder: 'Why this version will not be used again',
-    variant: 'outline',
+    variant: 'danger',
+    chooserVariant: 'danger-outline',
     icon: <Archive className="w-4 h-4" />,
   },
   new_draft: {
@@ -159,34 +172,42 @@ const ACTIONS: Record<
   },
 };
 
-const inputClass =
-  'w-full rounded-lg border border-surface-700 bg-surface-950 px-3 py-2 text-sm text-white placeholder:text-surface-400 focus:outline-none focus:ring-2 focus:ring-brand-500 disabled:opacity-60';
-const labelClass = 'flex flex-col gap-1.5 text-sm font-medium text-surface-300';
+// The shared field: a 3:1 edge and the global 2px focus outline (no focus:outline-none).
+const inputClass = `${FIELD_CLASS} py-2`;
+/** A read-only field reads as a record: the sheet colour and body ink instead of the field colours. */
+const readOnlyInputClass = inputClass.replace('bg-surface-950', 'bg-surface-900').replace('text-white', 'text-surface-200');
+const labelClass = 'flex flex-col gap-1.5 text-sm font-medium text-surface-200';
 const time = (value: string | null | undefined) => (value ? new Date(value).toLocaleString() : '—');
-const digest = (value: string | null | undefined) => (value ? `${value.slice(0, 12)}…` : '—');
+/** "9 Dec 2026" in the viewer's locale (server times without an offset are UTC). */
+const day = (value: string | null | undefined) =>
+  serverTime(value)?.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) ?? '';
 const statusText = (status: string) => status.replace(/_/g, ' ');
+/** The per-agent honesty label, word for word ("Not registry approved"). */
 const registryText = (status: string) =>
   status === 'not_registry_approved' ? 'Not registry approved' : statusText(status);
 const defaultVersionId = (agent: AgentDetail) => openDraftOf(agent)?.id ?? agent.versions[0]?.id ?? null;
 
-/** One line: the registry label stays visible; its explanation is a disclosure. */
+/**
+ * One line, said once for the whole page: the registry label stays visible verbatim and its
+ * explanation is a disclosure. A stand-in label, not a call to act, so it is graphite, not amber.
+ */
 export function StudioBanner() {
   return (
     <div
       role="note"
       aria-label="Registry status"
-      className="rounded-xl border border-amber-600/60 bg-amber-950/30 px-4 py-2.5 text-amber-200"
+      className="rounded-lg border border-surface-700 bg-surface-900 px-4 py-2.5 text-surface-200"
     >
       <details className="group">
         <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 [&::-webkit-details-marker]:hidden">
-          <ShieldAlert aria-hidden="true" className="w-5 h-5 shrink-0" />
-          <span className="min-w-0 font-semibold">{STUDIO_LABEL}</span>
-          <span className="inline-flex items-center gap-1 text-sm text-amber-300 underline decoration-dotted underline-offset-4">
+          <ShieldAlert aria-hidden="true" className="w-5 h-5 shrink-0 text-surface-300" />
+          <span className="min-w-0 font-semibold text-white">{STUDIO_LABEL}</span>
+          <span className="inline-flex items-center gap-1 text-sm font-medium text-brand-300 underline decoration-dotted underline-offset-4">
             <ChevronRight aria-hidden="true" className="h-4 w-4 transition-transform group-open:rotate-90" />
             What this means
           </span>
         </summary>
-        <p className="mt-2 pl-8 text-sm">
+        <p className="mt-2 max-w-prose pl-8 text-sm">
           Agent definitions, approvals and exports on this page are local development records
           (registry status: not_registry_approved). Nothing here is submitted to BHIV Agent Builder
           or Registry. Server checks are deterministic; the live model check is recorded as not run.
@@ -227,13 +248,15 @@ export function StudioMessages({
           {error}
         </p>
       )}
+      {/* Confirms your own action: a record, not a verified outcome, so it is not green. */}
       {notice && (
-        <p role="status" className="rounded-lg border border-emerald-800 bg-emerald-950/20 p-4 text-emerald-200">
+        <p role="status" className="rounded-lg border border-surface-700 bg-surface-900 p-4 text-surface-100">
           {notice}
         </p>
       )}
       {busy && (
-        <p role="status" className="text-brand-300">
+        <p role="status" className="flex items-center gap-2 text-surface-200">
+          <Loader2 aria-hidden="true" className="h-4 w-4 shrink-0 motion-safe:animate-spin" />
           {busy}…
         </p>
       )}
@@ -245,7 +268,7 @@ function LifecycleBadges({ agent }: { agent: AgentSummary }) {
   const { active_version: active, latest_version: latest } = agent;
   return (
     <span className="mt-1.5 flex flex-wrap gap-1.5">
-      {active && <Badge variant="success">v{active.version_no} active</Badge>}
+      {active && <Badge variant={STATUS_VARIANT.active}>v{active.version_no} active</Badge>}
       {latest && latest.id !== active?.id && (
         <Badge variant={STATUS_VARIANT[latest.status] ?? 'neutral'}>
           v{latest.version_no} {statusText(latest.status)}
@@ -279,12 +302,13 @@ export function AgentList({
       className="ide-panel flex min-w-0 flex-col lg:max-h-[calc(100vh-6.5rem)]"
     >
       <div className="ide-panel-header">
-        <span>Agents{agents ? ` (${agents.length})` : ''}</span>
+        <h2 className="text-sm font-semibold tabular-nums text-surface-100">{`Agents${agents ? ` (${agents.length})` : ''}`}</h2>
         <Button
-          className="normal-case tracking-normal"
+          size="sm"
           icon={<Plus className="w-4 h-4" />}
           onClick={onCreate}
           disabled={forbidden}
+          title={forbidden ? 'Only builder accounts can create agent definitions.' : undefined}
         >
           New agent
         </Button>
@@ -309,40 +333,42 @@ export function AgentList({
           </div>
         )}
         {agents && error && (
-          <p role="alert" className="m-1 rounded-lg border border-amber-700 p-3 text-sm text-amber-200 break-words">
-            The list could not refresh: {error}
+          <p role="alert" className="m-1 rounded-lg border border-rose-800 p-3 text-sm text-rose-200 break-words">
+            The list could not refresh: {error}. Use Refresh to try again.
           </p>
         )}
         {agents && agents.length === 0 && (
           <div className="p-4 text-sm">
-            <p className="font-medium text-white">No agents yet</p>
-            <p className="mt-1 text-surface-400">
-              Create a development agent definition to start its version history.
+            <p className="font-semibold text-white">No agents yet</p>
+            <p className="mt-1 text-surface-300">
+              Create a development agent definition with New agent to start its version history.
             </p>
           </div>
         )}
         {agents && agents.length > 0 && (
-          <ul className="space-y-1.5">
+          <ul className="space-y-1">
             {agents.map((agent) => {
               const selected = agent.id === selectedId;
+              // The selected agent is a location: ink weight, a sheet fill and an ink bar.
               return (
                 <li key={agent.id}>
                   <button
                     type="button"
                     aria-current={selected ? 'true' : undefined}
                     onClick={() => onSelect(agent.id)}
-                    className={`block w-full rounded-lg border px-3 py-2.5 text-left transition-colors ${
+                    className={`relative block w-full rounded-md py-2.5 pl-3.5 pr-3 text-left transition-colors ${
                       selected
-                        ? 'border-brand-500/60 bg-brand-500/10'
-                        : 'border-transparent hover:bg-surface-800/60'
+                        ? 'bg-surface-800/70 text-white before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-current'
+                        : 'hover:bg-surface-800/40'
                     }`}
                   >
                     <span className="flex items-center gap-2">
-                      <Bot className="w-4 h-4 shrink-0 text-brand-400" />
-                      <span className="truncate font-medium text-white">{agent.name}</span>
+                      <Bot aria-hidden="true" className="w-4 h-4 shrink-0 text-surface-400" />
+                      <span className={`truncate text-white ${selected ? 'font-semibold' : 'font-medium'}`}>{agent.name}</span>
                     </span>
-                    <span className="block truncate text-sm text-surface-400">
-                      {ROLE_LABELS[agent.role] ?? statusText(agent.role)} · {agent.slug}
+                    <span className="mt-0.5 flex min-w-0 flex-wrap items-baseline gap-x-2 text-sm text-surface-300">
+                      <span className="truncate font-mono text-[13px]">{agent.slug}</span>
+                      <span>{ROLE_LABELS[agent.role] ?? statusText(agent.role)}</span>
                     </span>
                     <LifecycleBadges agent={agent} />
                   </button>
@@ -501,11 +527,169 @@ export function CreateAgentForm({
 
 export const NOTE_PANEL_ID = 'studio-version-note';
 
+/** One station of a version's lifecycle route (Draft, Server checks, Approval, Activation). */
+export interface LifecycleStation {
+  key: 'draft' | 'checks' | 'approval' | 'activation';
+  n: number;
+  name: string;
+  state: StationState;
+  /** Who recorded the step and when, or who may take it. */
+  line: string;
+  /** The step the version is waiting on (the turn tab). */
+  current: boolean;
+  /** Initials for a waiting station's marker (from a recorded name only). */
+  initials: string | null;
+}
+
+/** A name without an appended "<email>", for initials. */
+const plainName = (value: string | null | undefined) => (value ?? '').replace(/\s*<[^<>]*>\s*$/, '').trim() || null;
+const DESTRUCTIVE: AgentVersionAction[] = ['suspend', 'retire'];
+
 /**
- * Lifecycle actions for the selected version. Approve, Suspend and Retire need a note.
- * With `onChooseNote` (the page), choosing one of them opens its note field and a confirm
- * button, so the field takes no space until it is needed. Without it (a static rendering),
- * the note field is always shown and those buttons run once a note is written.
+ * A version's lifecycle as the task route draws it, read only from the version's recorded fields
+ * (created_by, test_evidence, approved_by/at, activated_by/at) and the actions the viewer is
+ * offered. A station is stamped only by a record; approval always needs someone other than the
+ * author, and activation is the supervisor's (the creator's when there is none). Registry approval
+ * is outside Builder and never stamped here.
+ */
+export function versionLifecycle(
+  agent: Pick<AgentDetail, 'supervisor_id' | 'created_by'>,
+  version: AgentVersion,
+  userId: string,
+  available: AgentVersionAction[],
+  nameOf?: AccountNames,
+): { stations: LifecycleStation[]; off: { tone: 'error' | 'neutral'; text: string } | null } {
+  const label = (id: string | null | undefined) => accountLabel(id, userId, nameOf);
+  const initials = (id: string | null | undefined) => (id ? initialsOf(plainName(id === userId ? null : nameOf?.(id))) : null);
+  const evidence = version.test_evidence;
+  const passed = evidence?.result === 'passed';
+  const status = version.status;
+  const offRoute = status === 'suspended' || status === 'retired';
+  const stations: LifecycleStation[] = [
+    { key: 'draft', n: 1, name: 'Draft', state: 'stamped', line: `authored by ${label(version.created_by)}`, current: false, initials: null },
+  ];
+
+  // 2 Server checks: run by the creator or the supervisor.
+  const checker = agent.supervisor_id && agent.supervisor_id !== agent.created_by ? null : agent.created_by;
+  if (evidence && passed)
+    stations.push({ key: 'checks', n: 2, name: 'Server checks', state: 'stamped', line: `passed on ${day(evidence.checked_at)}`, current: false, initials: null });
+  else if (evidence && !offRoute)
+    stations.push({
+      key: 'checks', n: 2, name: 'Server checks', state: 'correction', current: true,
+      line: `${evidence.result} on ${day(evidence.checked_at)}; fix the draft and run them again`,
+      initials: available.includes('test') ? null : initials(checker),
+    });
+  else if (!evidence && (status === 'draft' || status === 'tested'))
+    stations.push({
+      key: 'checks', n: 2, name: 'Server checks', current: true,
+      state: available.includes('test') ? 'your-turn' : 'their-turn',
+      line: 'not run yet; the creator or supervisor runs them',
+      initials: available.includes('test') ? null : initials(checker),
+    });
+  else
+    stations.push({ key: 'checks', n: 2, name: 'Server checks', state: 'open', line: evidence ? `${evidence.result}` : 'not run', current: false, initials: null });
+
+  // 3 Approval: by someone other than the version's authors (separation of duties).
+  if (version.approved_by)
+    stations.push({
+      key: 'approval', n: 3, name: 'Approval', state: 'stamped', current: false, initials: null,
+      line: `approved by ${label(version.approved_by)}${version.approved_at ? ` on ${day(version.approved_at)}` : ''}`,
+    });
+  else if (status === 'tested' && passed)
+    stations.push({
+      key: 'approval', n: 3, name: 'Approval', current: true, initials: null,
+      state: available.includes('approve') ? 'your-turn' : 'their-turn',
+      line: 'by someone other than the author',
+    });
+  else stations.push({ key: 'approval', n: 3, name: 'Approval', state: 'open', line: 'by someone other than the author', current: false, initials: null });
+
+  // 4 Activation: by the supervisor, or by the creator when no supervisor is assigned.
+  const activator = agent.supervisor_id || agent.created_by;
+  const who = agent.supervisor_id ? `the supervisor, ${label(agent.supervisor_id)}` : `the creator, ${label(agent.created_by)} (no supervisor)`;
+  if (version.activated_by)
+    stations.push({
+      key: 'activation', n: 4, name: 'Activation', current: false, initials: null,
+      state: status === 'suspended' ? 'correction' : 'stamped',
+      line: `activated by ${label(version.activated_by)}${version.activated_at ? ` on ${day(version.activated_at)}` : ''}`,
+    });
+  else if (status === 'approved')
+    stations.push({
+      key: 'activation', n: 4, name: 'Activation', current: true,
+      state: available.includes('activate') ? 'your-turn' : 'their-turn',
+      line: `by ${who}`,
+      initials: available.includes('activate') ? null : initials(activator),
+    });
+  else
+    stations.push({
+      key: 'activation', n: 4, name: 'Activation', state: 'open', current: false, initials: null,
+      line: agent.supervisor_id ? 'by the supervisor' : 'by the creator (no supervisor)',
+    });
+
+  const off =
+    status === 'suspended'
+      ? { tone: 'error' as const, text: `Suspended. Runs pinned to v${version.version_no} stop at their next owner step.` }
+      : status === 'retired'
+        ? { tone: 'neutral' as const, text: `Retired. A retired version is final; start a new draft to continue.` }
+        : null;
+  return { stations, off };
+}
+
+/** The lifecycle route of one version: the Studio's use of the task route's markers. */
+function VersionLifecycle({
+  version,
+  stations,
+  viewerInitials,
+}: {
+  version: AgentVersion;
+  stations: LifecycleStation[];
+  viewerInitials: string | null;
+}) {
+  const reached = stations.reduce((last, item, index) => (item.current || item.state === 'stamped' ? index : last), -1);
+  return (
+    <ol aria-label={`Lifecycle of version ${version.version_no}`} className="grid grid-cols-2 gap-x-4 gap-y-3 xl:grid-cols-4">
+      {stations.map((station, index) => (
+        <li key={station.key} aria-current={station.current ? 'step' : undefined} className="min-w-0">
+          <div className="flex items-center gap-2">
+            <HolderMarker
+              state={station.state}
+              size="sm"
+              initials={station.state === 'your-turn' ? viewerInitials : station.initials}
+            />
+            {index < stations.length - 1 && (
+              <span
+                aria-hidden="true"
+                className={`hidden h-0 flex-1 border-t-2 xl:block ${index < reached ? 'border-solid border-surface-500' : 'border-dashed border-surface-700'}`}
+              />
+            )}
+          </div>
+          <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-white">
+            <span className="font-normal tabular-nums text-surface-400">{station.n}</span>
+            {station.name}
+            {station.current ? (
+              <span
+                className={`rounded px-1.5 py-0.5 text-xs font-bold ${
+                  station.state === 'your-turn' ? 'bg-brand-500 text-on-accent' : 'border border-surface-600 text-surface-200'
+                }`}
+              >
+                {station.state === 'your-turn' ? 'Your turn' : station.state === 'correction' ? 'Sent back' : 'Waiting'}
+              </span>
+            ) : (
+              <span className="sr-only">, {MARKER_WORDS[station.state]}</span>
+            )}
+          </p>
+          <p className="mt-0.5 text-sm text-surface-300 [overflow-wrap:anywhere]">{station.line}</p>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/**
+ * Lifecycle actions for the selected version, under its lifecycle route. Approve, Suspend and
+ * Retire need a note. With `onChooseNote` (the page), choosing one of them opens its note field
+ * and a confirm button, so the field takes no space until it is needed. Without it (a static
+ * rendering), the note field is always shown and those buttons run once a note is written.
+ * Suspend and Retire sit apart at the end of the row: destructive, and never the next step.
  * This component has no hooks: the choice lives in the page, so it can reset per view.
  */
 export function VersionActionBar({
@@ -548,46 +732,69 @@ export function VersionActionBar({
     available.includes('activate') && agent.active_version && agent.active_version.id !== version.id
       ? agent.active_version
       : null;
+  const { stations, off } = versionLifecycle(agent, version, userId, available, nameOf);
+  const viewerInitials = initialsOf(plainName(nameOf?.(userId)));
+  const blockedId = `studio-lifecycle-blocked-${version.version_no}`;
+  const killSwitchId = `studio-kill-switch-${version.version_no}`;
+  const describedBy = (action: AgentVersionAction) =>
+    [editorDirty ? blockedId : '', action === 'suspend' ? killSwitchId : ''].filter(Boolean).join(' ') || undefined;
+  const actionButton = (action: AgentVersionAction) =>
+    twoStep && ACTIONS[action].note ? (
+      <Button
+        key={action}
+        variant={ACTIONS[action].chooserVariant ?? ACTIONS[action].variant}
+        icon={ACTIONS[action].icon}
+        aria-expanded={chosen === action}
+        aria-controls={chosen === action ? NOTE_PANEL_ID : undefined}
+        aria-describedby={describedBy(action)}
+        className={chosen === action ? 'ring-2 ring-surface-400 ring-offset-2 ring-offset-surface-900' : ''}
+        disabled={!!busy || editorDirty}
+        onClick={() => onChooseNote?.(chosen === action ? null : action)}
+      >
+        {ACTIONS[action].label(version)}
+      </Button>
+    ) : (
+      <Button
+        key={action}
+        variant={ACTIONS[action].chooserVariant ?? ACTIONS[action].variant}
+        icon={ACTIONS[action].icon}
+        aria-describedby={describedBy(action)}
+        disabled={!!busy || editorDirty || (!!ACTIONS[action].note && !noteReady)}
+        onClick={() => onAction(action)}
+      >
+        {ACTIONS[action].label(version)}
+      </Button>
+    );
+  const primary = available.filter((action) => !DESTRUCTIVE.includes(action));
+  const destructive = available.filter((action) => DESTRUCTIVE.includes(action));
   return (
-    <section aria-label={`Actions for version ${version.version_no}`} className="space-y-3 border-b border-surface-800 p-4 sm:p-5">
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        <span className="font-semibold text-white">Selected: v{version.version_no}</span>
-        <Badge variant={STATUS_VARIANT[version.status] ?? 'neutral'}>{statusText(version.status)}</Badge>
-        <span className="text-surface-400">
-          authored by {accountLabel(version.created_by, userId, nameOf)} · revision {version.revision}
-        </span>
+    <section aria-label={`Actions for version ${version.version_no}`} className="space-y-3 border-b border-surface-800 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm">
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="font-semibold text-white">Version {version.version_no}</span>
+          <Badge variant={STATUS_VARIANT[version.status] ?? 'neutral'}>{statusText(version.status)}</Badge>
+          <span className="tabular-nums text-surface-400">revision {version.revision}</span>
+        </p>
+        {/* Registry approval happens outside Builder: a dashed marker that is never stamped here. */}
+        <p className="flex items-center gap-2 text-surface-300">
+          <HolderMarker state="outside" size="dot" />
+          <span>
+            Registry approval: outside Builder
+            {agent.registry_status === 'not_registry_approved' ? ', never requested from here' : `, recorded as ${statusText(agent.registry_status)}`}
+          </span>
+        </p>
       </div>
+      <VersionLifecycle version={version} stations={stations} viewerInitials={viewerInitials} />
+      {off && (
+        <p className={`text-sm ${off.tone === 'error' ? 'text-rose-300' : 'text-surface-300'}`}>{off.text}</p>
+      )}
       {available.length > 0 ? (
-        <div className="flex flex-wrap gap-2">
-          {available.map((action) =>
-            twoStep && ACTIONS[action].note ? (
-              <Button
-                key={action}
-                variant={ACTIONS[action].variant}
-                icon={ACTIONS[action].icon}
-                aria-expanded={chosen === action}
-                aria-controls={chosen === action ? NOTE_PANEL_ID : undefined}
-                className={chosen === action ? 'ring-2 ring-brand-500/60 ring-offset-2 ring-offset-surface-900' : ''}
-                disabled={!!busy || editorDirty}
-                onClick={() => onChooseNote?.(chosen === action ? null : action)}
-              >
-                {ACTIONS[action].label(version)}
-              </Button>
-            ) : (
-              <Button
-                key={action}
-                variant={ACTIONS[action].variant}
-                icon={ACTIONS[action].icon}
-                disabled={!!busy || editorDirty || (!!ACTIONS[action].note && !noteReady)}
-                onClick={() => onAction(action)}
-              >
-                {ACTIONS[action].label(version)}
-              </Button>
-            ),
-          )}
+        <div className="flex flex-wrap items-center gap-2">
+          {primary.map(actionButton)}
+          {destructive.length > 0 && <div className="flex flex-wrap gap-2 sm:ml-auto">{destructive.map(actionButton)}</div>}
         </div>
       ) : (
-        <p className="text-sm text-surface-400">No lifecycle actions are available for this version.</p>
+        <p className="text-sm text-surface-300">No lifecycle actions are available to you for this version.</p>
       )}
       {chosen && (
         <div
@@ -612,6 +819,7 @@ export function VersionActionBar({
             <Button
               variant={ACTIONS[chosen].variant}
               icon={ACTIONS[chosen].icon}
+              aria-describedby={noteReady ? undefined : `${NOTE_PANEL_ID}-hint`}
               disabled={!!busy || editorDirty || !noteReady}
               onClick={() => onAction(chosen)}
             >
@@ -621,6 +829,11 @@ export function VersionActionBar({
               Cancel
             </Button>
           </div>
+          {!noteReady && (
+            <p id={`${NOTE_PANEL_ID}-hint`} className="text-sm text-surface-300">
+              Write the note first; it is recorded with your decision.
+            </p>
+          )}
         </div>
       )}
       {!twoStep && needsNote && (
@@ -637,7 +850,7 @@ export function VersionActionBar({
         </label>
       )}
       {editorDirty && (
-        <p className="text-sm text-amber-300">
+        <p id={blockedId} className="text-sm text-amber-300">
           Save or discard your draft edits before changing this version&apos;s lifecycle.
         </p>
       )}
@@ -648,11 +861,11 @@ export function VersionActionBar({
         </p>
       )}
       {available.includes('suspend') && (
-        <p className="text-sm text-surface-400">Suspend is the kill switch for runs pinned to this version.</p>
+        <p id={killSwitchId} className="text-sm text-surface-300">Suspend is the kill switch for runs pinned to this version.</p>
       )}
       {notes.map((text) => (
-        <p key={text} className="flex gap-2 text-sm text-amber-300">
-          <Info className="w-4 h-4 shrink-0 mt-0.5" />
+        <p key={text} className="flex gap-2 text-sm text-surface-200">
+          <Info aria-hidden="true" className="w-4 h-4 shrink-0 mt-0.5 text-surface-400" />
           <span>{text}</span>
         </p>
       ))}
@@ -755,9 +968,23 @@ function AgentDetailsForm({
         disabledReason={(account) => supervisorUnavailable(account, userId)}
         hint={supervisorNote}
       />
-      <Button type="submit" variant="secondary" disabled={busy || invalid || !changed}>
+      <Button
+        type="submit"
+        variant="secondary"
+        disabled={busy || invalid || !changed}
+        aria-describedby={busy || invalid || !changed ? `agent-details-reason-${agent.id}` : undefined}
+      >
         Save details
       </Button>
+      {(busy || invalid || !changed) && (
+        <p id={`agent-details-reason-${agent.id}`} className="text-sm text-surface-400">
+          {busy
+            ? 'Wait for the current request to finish.'
+            : invalid
+              ? 'Give the agent a name of 120 characters or fewer, and a description of 2,000 or fewer.'
+              : 'Change a detail above to save it.'}
+        </p>
+      )}
     </form>
   );
 }
@@ -779,38 +1006,38 @@ export function AgentOverview({
   nameOf?: AccountNames;
 }) {
   const active = agent.active_version;
-  const facts: [string, string][] = [
-    ['Slug', agent.slug],
-    ['Role', ROLE_LABELS[agent.role] ?? statusText(agent.role)],
+  // What helps the next decision: who activates, who created it, the viewer's account ID (others
+  // need it to name them supervisor) and when it changed. Slug and role are in the header; the
+  // registry status is said once, in the page banner.
+  const facts: [string, string, string?][] = [
     [
       'Supervisor',
       agent.supervisor_id
         ? accountLabel(agent.supervisor_id, userId, nameOf)
-        : 'None — the creator activates approved versions',
+        : 'None; the creator activates approved versions',
     ],
     ['Created by', accountLabel(agent.created_by, userId, nameOf)],
     // "You" above refers to this account; others need its full ID to name you as supervisor.
-    ['Your account ID', userId || 'unknown'],
-    ['Registry status', registryText(agent.registry_status)],
-    ['Agent revision', String(agent.revision)],
+    ['Your account ID', userId || 'unknown', 'font-mono text-[13px]'],
+    ['Agent revision', String(agent.revision), 'tabular-nums'],
     ['Created', time(agent.created_at)],
     ['Updated', time(agent.updated_at)],
   ];
   return (
     <div className="space-y-6">
       <dl className="grid gap-x-6 gap-y-4 text-sm sm:grid-cols-2">
-        {facts.map(([label, value]) => (
+        {facts.map(([label, value, extra]) => (
           <div key={label} className="min-w-0">
             <dt className="text-surface-400">{label}</dt>
-            <dd className="mt-0.5 break-words text-white">{value}</dd>
+            <dd className={`mt-0.5 break-words text-white${extra ? ` ${extra}` : ''}`}>{value}</dd>
           </div>
         ))}
-        <div className="min-w-0 sm:col-span-2">
-          <dt className="text-surface-400">Description</dt>
-          <dd className="mt-0.5 whitespace-pre-wrap break-words text-white">
-            {agent.description || 'No description.'}
-          </dd>
-        </div>
+        {agent.description && (
+          <div className="min-w-0 sm:col-span-2">
+            <dt className="text-surface-400">Description</dt>
+            <dd className="mt-0.5 max-w-prose whitespace-pre-wrap break-words text-white">{agent.description}</dd>
+          </div>
+        )}
       </dl>
       <section aria-label="Active version" className="space-y-2">
         <h3 className="text-base font-semibold text-white">Active version</h3>
@@ -820,10 +1047,10 @@ export function AgentOverview({
               <dt className="text-surface-400">Version</dt>
               <dd className="text-white">v{active.version_no}</dd>
             </div>
-            <div className="min-w-0">
+            <div className="min-w-0 sm:col-span-2">
               <dt className="text-surface-400">Instruction SHA-256</dt>
-              <dd className="break-all font-mono text-white" title={active.instruction_sha256}>
-                {digest(active.instruction_sha256)}
+              <dd className="mt-0.5">
+                <Digest value={active.instruction_sha256} label="active instruction digest" />
               </dd>
             </div>
             <div className="min-w-0">
@@ -840,7 +1067,7 @@ export function AgentOverview({
             </div>
           </dl>
         ) : (
-          <p className="rounded-lg border border-surface-800 p-4 text-sm text-surface-300">
+          <p className="rounded-lg border border-dashed border-surface-700 p-4 text-sm text-surface-300">
             No active version. Coding runs cannot pin this agent until a version is approved and
             activated.
           </p>
@@ -862,28 +1089,38 @@ export function AgentOverview({
             <tbody className="divide-y divide-surface-800">
               {agent.versions.map((version) => (
                 <tr key={version.id}>
-                  <td className="px-3 py-2">
+                  <td className="px-3 py-2 align-top">
                     <button
                       type="button"
-                      className="font-medium text-brand-300 hover:underline"
+                      className="rounded-sm font-medium text-brand-300 underline-offset-2 hover:underline"
                       onClick={() => onSelectVersion(version.id)}
                     >
                       v{version.version_no}
                     </button>
                   </td>
-                  <td className="px-3 py-2">
+                  <td className="px-3 py-2 align-top">
                     <Badge variant={STATUS_VARIANT[version.status] ?? 'neutral'}>{statusText(version.status)}</Badge>
                   </td>
-                  <td className="px-3 py-2 text-surface-300">{accountLabel(version.created_by, userId, nameOf)}</td>
-                  <td className="px-3 py-2 text-surface-300">
-                    {version.approved_by
-                      ? `${accountLabel(version.approved_by, userId, nameOf)} · ${time(version.approved_at)}`
-                      : '—'}
+                  <td className="px-3 py-2 align-top text-surface-200">{accountLabel(version.created_by, userId, nameOf)}</td>
+                  <td className="px-3 py-2 align-top text-surface-200">
+                    {version.approved_by ? (
+                      <>
+                        <span className="block break-words">{accountLabel(version.approved_by, userId, nameOf)}</span>
+                        <span className="block tabular-nums text-surface-400">{time(version.approved_at)}</span>
+                      </>
+                    ) : (
+                      <span className="text-surface-400">Not yet</span>
+                    )}
                   </td>
-                  <td className="px-3 py-2 text-surface-300">
-                    {version.activated_by
-                      ? `${accountLabel(version.activated_by, userId, nameOf)} · ${time(version.activated_at)}`
-                      : '—'}
+                  <td className="px-3 py-2 align-top text-surface-200">
+                    {version.activated_by ? (
+                      <>
+                        <span className="block break-words">{accountLabel(version.activated_by, userId, nameOf)}</span>
+                        <span className="block tabular-nums text-surface-400">{time(version.activated_at)}</span>
+                      </>
+                    ) : (
+                      <span className="text-surface-400">Not yet</span>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -900,7 +1137,7 @@ export function AgentOverview({
           onSave={onSaveDetails}
         />
       ) : (
-        <p className="text-sm text-surface-400">Only the agent&apos;s creator or supervisor can edit these details.</p>
+        <p className="text-sm text-surface-300">Only the agent&apos;s creator or supervisor can edit these details.</p>
       )}
     </div>
   );
@@ -1113,14 +1350,15 @@ export function VersionEditor({
           <label htmlFor={`instruction-${version.id}`} className="text-sm font-semibold text-white">
             Instruction
           </label>
-          <span className="text-sm text-surface-400">
-            {form.instruction_text.length.toLocaleString('en-US')} /{' '}
-            {MAX_INSTRUCTION_CHARS.toLocaleString('en-US')} characters · saved SHA-256{' '}
-            <span className="font-mono" title={version.instruction_sha256}>
-              {digest(version.instruction_sha256)}
-            </span>
+          <span className="text-sm tabular-nums text-surface-300">
+            {form.instruction_text.length.toLocaleString('en-US')} of{' '}
+            {MAX_INSTRUCTION_CHARS.toLocaleString('en-US')} characters
           </span>
         </div>
+        <p className="flex flex-wrap items-baseline gap-x-2 text-sm text-surface-300">
+          <span>Saved SHA-256</span>
+          <Digest value={version.instruction_sha256} label="saved instruction digest" />
+        </p>
         <textarea
           id={`instruction-${version.id}`}
           aria-label="Instruction text"
@@ -1128,7 +1366,7 @@ export function VersionEditor({
           spellCheck={false}
           readOnly={!editable}
           maxLength={MAX_INSTRUCTION_CHARS}
-          className={inputClass + ' min-h-[16rem] resize-y font-mono leading-relaxed'}
+          className={(editable ? inputClass : readOnlyInputClass) + ' min-h-[16rem] resize-y font-mono leading-relaxed'}
           value={form.instruction_text}
           onChange={(e) => setForm((current) => ({ ...current, instruction_text: e.target.value }))}
         />
@@ -1139,9 +1377,9 @@ export function VersionEditor({
         </p>
       )}
       {capabilityError && (
-        <p className="rounded-lg border border-amber-700 p-3 text-sm text-amber-200">
+        <p className="rounded-lg border border-rose-800 p-3 text-sm text-rose-200">
           Runtime capabilities could not load ({capabilityError}). Saved selections are listed; other
-          model profiles and repositories cannot be offered until they load.
+          model profiles and repositories cannot be offered until they load. Use Refresh to try again.
         </p>
       )}
       <div className="grid gap-5 xl:grid-cols-3">
@@ -1261,12 +1499,12 @@ export function TestEvidencePanel({ version }: { version: AgentVersion }) {
         ))}
       </ul>
       {evidence.result !== 'passed' && version.status === 'draft' && (
-        <p className="text-sm text-amber-300">
+        <p className="text-sm text-rose-300">
           v{version.version_no} stays a draft until every check passes. Fix the draft and run the checks
           again.
         </p>
       )}
-      <p className="text-sm text-surface-400">
+      <p className="max-w-prose text-sm text-surface-300">
         Deterministic server checks only. They do not measure model quality and are not BHIV Registry
         validation.
       </p>
@@ -1313,15 +1551,15 @@ export function InstructionDiff({
           Instruction changes: v{previous.version_no} → v{version.version_no}
         </h3>
         <p className="text-sm">
-          <span className="text-emerald-400">+{diff.added} added</span>{' '}
-          <span className="text-rose-400">−{diff.removed} removed</span>
+          <span className="text-emerald-300">+{diff.added} added</span>{' '}
+          <span className="text-rose-300">−{diff.removed} removed</span>
         </p>
       </div>
       {diff.added + diff.removed === 0 && (
         <p className="text-sm text-surface-300">The instruction text is identical.</p>
       )}
       {diff.approximate && (
-        <p className="text-sm text-amber-300">
+        <p className="text-sm text-surface-300">
           The changed region is large, so it is shown as replaced rather than matched line by line.
         </p>
       )}
@@ -1470,17 +1708,17 @@ export function AgentWorkspace({
 }) {
   return (
     <section aria-label="Agent detail" className="ide-panel min-w-0">
-      <div className="space-y-3 border-b border-surface-800 p-4 sm:p-5">
+      <div className="space-y-3 border-b border-surface-800 p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 flex-1 basis-64">
             <h2 className="break-words text-xl font-semibold text-white">{agent.name}</h2>
-            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-surface-400">
-              <p>
-                <span className="font-mono">{agent.slug}</span> · {ROLE_LABELS[agent.role] ?? statusText(agent.role)}{' '}
-                · revision {agent.revision}
-              </p>
-              <Badge variant="warning">{registryText(agent.registry_status)}</Badge>
-            </div>
+            {/* Facts side by side, not a middle-dot string. Each agent keeps its own registry label (a
+                neutral stand-in label, not a call to act); the page banner explains it. */}
+            <p className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-surface-300">
+              <span className="font-mono text-[13px]">{agent.slug}</span>
+              <span>{ROLE_LABELS[agent.role] ?? statusText(agent.role)}</span>
+              <Badge variant="neutral">{registryText(agent.registry_status)}</Badge>
+            </p>
           </div>
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" icon={<RefreshCw className="w-4 h-4" />} onClick={onReload} disabled={!!busy}>
@@ -1491,24 +1729,31 @@ export function AgentWorkspace({
             </Button>
           </div>
         </div>
-        <div role="group" aria-label="Versions" className="flex flex-wrap gap-2">
-          {agent.versions.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              aria-pressed={item.id === version?.id}
-              onClick={() => onSelectVersion(item.id)}
-              className={`inline-flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-sm ${
-                item.id === version?.id
-                  ? 'border-brand-500/60 bg-brand-500/10 text-white'
-                  : 'border-surface-700 text-surface-300 hover:bg-surface-800/60'
-              }`}
-            >
-              v{item.version_no}
-              <Badge variant={STATUS_VARIANT[item.status] ?? 'neutral'}>{statusText(item.status)}</Badge>
-            </button>
-          ))}
-        </div>
+        {/* With one version the lifecycle below already names it; other versions are a click away. */}
+        {agent.versions.length > 1 && (
+          <div role="group" aria-label="Versions" className="flex flex-wrap items-center gap-2">
+            <span className="text-sm text-surface-400">Versions</span>
+            {agent.versions.map((item) => {
+              const selected = item.id === version?.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => onSelectVersion(item.id)}
+                  className={`inline-flex items-center gap-2 rounded-md border px-2.5 py-1 text-sm ${
+                    selected
+                      ? 'border-surface-400 bg-surface-800 font-semibold text-white'
+                      : 'border-surface-700 text-surface-200 hover:bg-surface-800/60'
+                  }`}
+                >
+                  v{item.version_no}
+                  <Badge variant={STATUS_VARIANT[item.status] ?? 'neutral'}>{statusText(item.status)}</Badge>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
       {version ? (
         <VersionActionBar
@@ -1526,10 +1771,12 @@ export function AgentWorkspace({
           nameOf={nameOf}
         />
       ) : (
-        <p className="border-b border-surface-800 p-4 text-sm text-surface-400 sm:p-5">This agent has no versions.</p>
+        <p className="border-b border-surface-800 p-4 text-sm text-surface-300">This agent has no versions.</p>
       )}
-      <div role="tablist" aria-label="Agent sections" className="flex flex-wrap gap-1 border-b border-surface-800 px-3 pt-3">
-        {TABS.map(([key, label]) => (
+      {/* The same tabs as the task page and the Coding workbench: the selected tab is a location,
+          marked with ink weight and an ink bar; arrow keys, Home and End move between tabs. */}
+      <div role="tablist" aria-label="Agent sections" className="flex flex-wrap gap-x-1 border-b border-surface-800 px-2 pt-1">
+        {TABS.map(([key, label], index) => (
           <button
             key={key}
             type="button"
@@ -1537,11 +1784,24 @@ export function AgentWorkspace({
             id={`studio-tab-${key}`}
             aria-selected={tab === key}
             aria-controls={`studio-panel-${key}`}
+            tabIndex={tab === key ? 0 : -1}
             onClick={() => onTab(key)}
-            className={`-mb-px rounded-t-lg border-b-2 px-3.5 py-2 text-sm font-medium ${
+            onKeyDown={(event) => {
+              const next =
+                event.key === 'ArrowRight' ? TABS[(index + 1) % TABS.length][0]
+                : event.key === 'ArrowLeft' ? TABS[(index - 1 + TABS.length) % TABS.length][0]
+                : event.key === 'Home' ? TABS[0][0]
+                : event.key === 'End' ? TABS[TABS.length - 1][0]
+                : null;
+              if (!next) return;
+              event.preventDefault();
+              onTab(next);
+              document.getElementById(`studio-tab-${next}`)?.focus();
+            }}
+            className={`-mb-px border-b-2 px-3 py-2.5 text-sm transition-colors ${
               tab === key
-                ? 'border-brand-500 bg-surface-800/60 text-white'
-                : 'border-transparent text-surface-400 hover:bg-surface-800/40 hover:text-white'
+                ? 'border-current font-semibold text-white'
+                : 'border-transparent font-medium text-surface-300 hover:text-white'
             }`}
           >
             {label}
@@ -1554,6 +1814,7 @@ export function AgentWorkspace({
         role="tabpanel"
         aria-labelledby="studio-tab-editor"
         hidden={tab !== 'editor'}
+        tabIndex={0}
         className="p-4 sm:p-5"
       >
         {version ? (
@@ -1567,11 +1828,11 @@ export function AgentWorkspace({
             onDirtyChange={onEditorDirty}
           />
         ) : (
-          <p className="text-sm text-surface-400">No version selected.</p>
+          <p className="text-sm text-surface-300">No version selected.</p>
         )}
       </div>
       {tab !== 'editor' && (
-        <div id={`studio-panel-${tab}`} role="tabpanel" aria-labelledby={`studio-tab-${tab}`} className="p-4 sm:p-5">
+        <div id={`studio-panel-${tab}`} role="tabpanel" aria-labelledby={`studio-tab-${tab}`} tabIndex={0} className="p-4 sm:p-5">
           {tab === 'overview' && (
             <AgentOverview
               agent={agent}
@@ -1583,12 +1844,12 @@ export function AgentWorkspace({
             />
           )}
           {tab === 'evidence' &&
-            (version ? <TestEvidencePanel version={version} /> : <p className="text-sm text-surface-400">No version selected.</p>)}
+            (version ? <TestEvidencePanel version={version} /> : <p className="text-sm text-surface-300">No version selected.</p>)}
           {tab === 'diff' &&
             (version ? (
               <InstructionDiff previous={previousVersionOf(agent, version)} version={version} />
             ) : (
-              <p className="text-sm text-surface-400">No version selected.</p>
+              <p className="text-sm text-surface-300">No version selected.</p>
             ))}
           {tab === 'events' && (
             <EventList events={events} error={eventsError} versions={agent.versions} userId={userId} nameOf={nameOf} />
@@ -2006,14 +2267,20 @@ export function BuilderStudioPage() {
   else if (!selectedId)
     main = (
       <PanelMessage>
-        <Bot className="h-8 w-8 text-brand-400" />
-        <p className="text-base font-medium text-white">Select an agent, or create a new one.</p>
-        <p>
-          Each agent keeps a version history. A version moves from draft to tested (server checks), approved
-          (by someone other than its author), and active (by the supervisor, or by the creator when no
-          supervisor is assigned).
-        </p>
-        <p className="break-all text-surface-400">Your account ID: {userId || 'unknown'}</p>
+        <p className="text-base font-semibold text-white">Select an agent, or create a new one.</p>
+        <p className="max-w-prose">Each agent keeps a version history. Every version takes the same four steps:</p>
+        <ol className="max-w-prose list-decimal space-y-1 pl-6 marker:text-surface-400">
+          <li>Draft: the creator writes the instruction and its grants.</li>
+          <li>Server checks: deterministic checks run by the creator or supervisor.</li>
+          <li>Approval: by someone other than the version&apos;s author.</li>
+          <li>Activation: by the supervisor, or by the creator when no supervisor is assigned.</li>
+        </ol>
+        <div className="flex flex-wrap items-center gap-3 pt-1">
+          <Button icon={<Plus className="w-4 h-4" />} onClick={startCreate} disabled={listForbidden}>
+            New agent
+          </Button>
+        </div>
+        <p className="break-all text-surface-300">Your account ID: {userId || 'unknown'}</p>
       </PanelMessage>
     );
   else if (!detail && detailError)
@@ -2085,15 +2352,12 @@ export function BuilderStudioPage() {
     );
 
   return (
-    <div className="mx-auto max-w-7xl space-y-5 text-sm text-surface-200">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-semibold text-white">Builder Studio</h1>
-          <p className="mt-1 text-base text-surface-400">
-            Define coding agents, edit versioned instructions, record server checks and move each version
-            through a reviewed lifecycle.
-          </p>
-        </div>
+    <div className="max-w-7xl space-y-5 text-sm text-surface-200">
+      {/* The top bar's h1 names the page; this line says what it is for. */}
+      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <p className="min-w-0 max-w-prose text-base text-surface-200">
+          Define coding agents and move each version through a reviewed lifecycle.
+        </p>
         <Button variant="outline" icon={<RefreshCw className="w-4 h-4" />} onClick={reloadAll} disabled={!!busy}>
           Refresh
         </Button>

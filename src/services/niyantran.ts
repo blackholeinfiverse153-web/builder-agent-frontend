@@ -672,11 +672,13 @@ export function verdictSummary(status: NiyantranTaskStatus | null): { tone: Verd
       text: 'Parikshak could not review the submission; Niyantran queued it for manual review.',
     };
   const byReviewer = lower(parikshak?.decided_by) === 'niyantran_human_review';
-  const phrase = verdict ? verdictPhrase(verdict, parikshak?.score, !!parikshak?.stand_in) : '';
+  const standIn = !!parikshak?.stand_in;
+  const phrase = verdict ? verdictPhrase(verdict, parikshak?.score, standIn) : '';
   const detail = phrase ? ` (${phrase})` : '';
+  // A local Parikshak stand-in is not a real verdict: its outcome stays neutral, never green or red.
   if (submission === 'approved')
     return {
-      tone: 'success',
+      tone: standIn ? 'neutral' : 'success',
       text: byReviewer
         ? `Approved in Niyantran by a reviewer${detail}.`
         : PASSING.includes(verdict)
@@ -685,7 +687,7 @@ export function verdictSummary(status: NiyantranTaskStatus | null): { tone: Verd
     };
   if (submission === 'rejected')
     return {
-      tone: 'error',
+      tone: standIn ? 'neutral' : 'error',
       text: byReviewer
         ? `Returned for revisions by a Niyantran reviewer${detail}. Rework, then resubmit.`
         : phrase

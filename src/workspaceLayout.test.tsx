@@ -136,12 +136,22 @@ describe('Builder Workspace layout invariants', () => {
     expect(classesOf(tagOf(html, 'workspace-output'))).not.toContain('h-48');
     const labels = ['Workspace Logs (', 'Test Results (', 'Audit History (', 'Agent Conversation'];
     for (const label of labels) expect(html).toContain(label);
+    // Sentence-case UI labels in the UI face: mono is kept for machine text (paths, logs) only.
+    expect(html).toContain('>Project</span>');
+    expect(html).not.toMatch(/font-mono[^"]*">(Project:|Files|\d+ items)/);
+    expect(html).not.toMatch(/\buppercase\b|tracking-wider/);
+    // Configured settings are not verified outcomes: the pills are never green.
+    expect(html).not.toContain('text-emerald-300');
     expect(html).toContain('aria-label="Active project"');
+    // A waiting Submit says why, to screen readers, next to the button.
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*aria-describedby="build-instruction-wait"/);
+    expect(html).toContain('<span id="build-instruction-wait" class="sr-only">Write an instruction to submit.</span>');
     expect(html).not.toMatch(/text-\[1[01]px\]/);
     // Body text is text-sm; only the shared Badge labels keep their own (text-xs) size.
     expect(classesOf(tagOf(html, 'workspace-messages'))).toContain('text-sm');
-    const smallText = html.match(/class="[^"]*\btext-xs\b[^"]*"/g) || [];
-    const isBadge = (c: string) => c.includes('font-mono font-medium rounded-md border');
+    // Whole opening tags, so the shared Badge is recognised by its data-badge attribute.
+    const smallText = html.match(/<[a-z][^>]*\bclass="[^"]*\btext-xs\b[^"]*"[^>]*>/g) || [];
+    const isBadge = (tag: string) => /\bdata-badge=""/.test(tag);
     expect(smallText.every(isBadge)).toBe(true);
   });
 
@@ -231,7 +241,10 @@ describe('Pending proposal card', () => {
     // Chips keep the selection state, the full path as a tooltip and the action badge.
     expect(html).toMatch(/<button type="button" title="\/src\/file_1\.py" aria-pressed="true"/);
     expect(html.match(/aria-pressed="(true|false)"/g)).toHaveLength(30);
-    expect(html).toContain('>DELETE</span>');
+    // Actions in sentence case (no shouted caps); only a deletion is marked.
+    expect(html).toContain('>Delete</span>');
+    expect(html).not.toContain('>DELETE</span>');
+    expect(html).not.toMatch(/emerald|cyan|shadow-lg|rounded-xl/);
   });
 
   it('sits in the chat column on narrow screens and above the preview on wide ones', () => {

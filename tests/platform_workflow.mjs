@@ -30,9 +30,10 @@ const SAFETY_CLAUSES = ['Return only JSON', 'Only change exact permitted write_p
 // Builder Studio opens a note field only after Approve, Suspend or Retire is chosen.
 const APPROVAL_NOTE = 'Approval note (required)';
 const SUSPEND_REASON = 'Reason for suspending (required)';
-// html.dark / html.light palette values (tailwind.config.js): body bg-surface-950, ink text-white.
-const DARK = { light: false, dark: true, background: 'rgb(2, 6, 23)', ink: 'rgb(255, 255, 255)' };
-const LIGHT = { light: true, dark: false, background: 'rgb(248, 250, 252)', ink: 'rgb(15, 23, 42)' };
+// html.dark / html.light palette values (palette.js via tailwind.config.js): body bg-surface-950
+// (graphite #15191D / desk #EDF0F2), ink text-white (#FFFFFF / #151A20).
+const DARK = { light: false, dark: true, background: 'rgb(21, 25, 29)', ink: 'rgb(255, 255, 255)' };
+const LIGHT = { light: true, dark: false, background: 'rgb(237, 240, 242)', ink: 'rgb(21, 26, 32)' };
 
 /** In the viewport, inside every clipping ancestor and the topmost element at its centre. */
 function reachable(target) {
@@ -317,6 +318,16 @@ export async function runPlatformWorkflow({
       true,
       'the mentor reviews but cannot edit the plan',
     );
+    // The task route puts the turn on Mentor sign-off, in the mentor's hands.
+    await until(
+      () =>
+        page.evaluate(() => {
+          const band = document.querySelector('[data-turn="yours"]');
+          const current = document.querySelector('ol[aria-label="Task route"] li[aria-current="step"]');
+          return !!band?.textContent.includes('Your turn') && !!current?.textContent.includes('Mentor sign-off');
+        }),
+      'task route: the mentor signs off',
+    );
     assert.equal(await textVisible('The task owner or assigned builder links one.'), true);
     await field(
       'Review comment',
@@ -351,6 +362,17 @@ export async function runPlatformWorkflow({
     await setValue(`${createForm} input`, PROJECT_NAME);
     await press('Create and link project');
     await waitText('Project created from this task and linked.');
+    // The route moves on: the owner's turn is to start a coding run from the delivery project.
+    await until(
+      () =>
+        page.evaluate(
+          () =>
+            !!document
+              .querySelector('[data-turn="yours"]')
+              ?.textContent.includes('Start a coding run from the delivery project.'),
+        ),
+      'task route: the owner starts coding',
+    );
     task = await api('owner', `/tasks/${taskId}`);
     const projectId = task.project_id;
     assert.ok(projectId, 'task linked to the created project');

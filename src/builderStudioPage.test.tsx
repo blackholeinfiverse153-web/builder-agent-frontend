@@ -13,6 +13,7 @@ import {
   actionFollowUp,
   rebaseVersionEdits,
   staleActionText,
+  versionLifecycle,
   type StudioActionOutcome,
 } from './pages/BuilderStudioPage';
 import { Button } from './components/common/Button';
@@ -252,7 +253,9 @@ describe('Lifecycle note field (F6)', () => {
     const suspend = twoStepBar(activeAgent, active, AUTHOR, { noteAction: 'suspend', note: 'Incident' });
     expect(suspend.html).toContain('Reason for suspending (required)');
     expect(button(suspend.bar, 'Suspend v1').props.variant).toBe('danger');
-    expect(labels(suspend.bar)).toEqual(['Suspend', 'Retire', 'New draft from v1', 'Suspend v1', 'Cancel']);
+    // Destructive Suspend and Retire sit apart at the end of the row; the chooser is an outline.
+    expect(labels(suspend.bar)).toEqual(['New draft from v1', 'Suspend', 'Retire', 'Suspend v1', 'Cancel']);
+    expect(button(suspend.bar, 'Suspend').props.variant).toBe('danger-outline');
     // Non-note actions still run directly.
     button(suspend.bar, 'New draft from v1').props.onClick?.();
     expect(suspend.onAction).toHaveBeenCalledWith('new_draft');
@@ -325,8 +328,10 @@ describe('Builder Studio first screen (F6)', () => {
       </StaticRouter>,
     );
     const header = page.match(/<header[^>]*>[\s\S]*?<\/header>/)?.[0] ?? '';
-    expect(header).toContain('Builder Studio');
+    expect(header).toContain('Define coding agents and move each version through a reviewed lifecycle.');
     expect(header).not.toContain('account ID');
+    // One h1 per page: the top bar names the page, so the page itself has none.
+    expect(page).not.toMatch(/<h1[\s>]/);
     expect(page.indexOf(`Your account ID: ${AUTHOR}`)).toBeGreaterThan(page.indexOf('Select an agent, or create a new one.'));
 
     const version = makeVersion();
@@ -354,7 +359,87 @@ describe('Builder Studio first screen (F6)', () => {
       />,
     );
     expect(overview).toMatch(new RegExp(`<dt[^>]*>Your account ID</dt><dd[^>]*>${AUTHOR}</dd>`));
-    // The registry badge shares the slug line instead of taking a row of its own.
-    expect(overview).toMatch(/python-maintenance<\/span> · Software engineering · revision 1<\/p><span[^>]*>Not registry approved<\/span>/);
+    // Slug, role and the agent's own registry label sit under the agent name as separate facts:
+    // the honesty label stays word for word, as a neutral badge (a stand-in label, not a call to
+    // act, so never amber). The Overview tab no longer repeats it as a fact, and a single version
+    // needs no version chips.
+    expect(overview).toMatch(
+      /<h2[^>]*>Python maintenance<\/h2><p[^>]*><span[^>]*>python-maintenance<\/span><span>Software engineering<\/span><span data-badge="" class="[^"]*bg-surface-800[^"]*">Not registry approved<\/span><\/p>/,
+    );
+    expect(overview.match(/Not registry approved/g)).toHaveLength(1);
+    expect(overview).not.toMatch(/<dt[^>]*>Registry status<\/dt>/);
+    expect(overview).not.toContain('aria-label="Versions"');
+    // An unchanged details form says why Save details waits, next to the button.
+    expect(overview).toMatch(/<button[^>]*disabled=""[^>]*aria-describedby="agent-details-reason-[^"]+"[^>]*>Save details<\/button>/);
+    expect(overview).toContain('Change a detail above to save it.');
+  });
+});
+
+describe('Version lifecycle route (Hand to hand)', () => {
+  const NAMES: Record<string, string> = {
+    [REVIEWER]: 'Riya Reviewer <riya@example.com>',
+    'supervisor-3': 'Lena Lead <lead@example.com>',
+  };
+  const nameOf = (id: string) => NAMES[id] ?? null;
+  const states = (route: ReturnType<typeof versionLifecycle>) => route.stations.map((item) => [item.key, item.state, item.current]);
+
+  it('stamps only recorded steps and waits on someone other than the author for approval', () => {
+    const draft = makeVersion();
+    expect(states(versionLifecycle(makeAgent([draft]), draft, AUTHOR, ['test', 'retire'], nameOf))).toEqual([
+      ['draft', 'stamped', false],
+      ['checks', 'your-turn', true],
+      ['approval', 'open', false],
+      ['activation', 'open', false],
+    ]);
+    const tested = makeVersion({ status: 'tested', revision: 2, test_evidence: passed });
+    const testedAgent = makeAgent([tested]);
+    const asReviewer = versionLifecycle(testedAgent, tested, REVIEWER, ['approve'], nameOf);
+    expect(asReviewer.stations[2]).toMatchObject({ state: 'your-turn', current: true, line: 'by someone other than the author' });
+    // The author never approves: the step waits on someone else, and no name is invented for them.
+    const asAuthor = versionLifecycle(testedAgent, tested, AUTHOR, ['test', 'retire', 'new_draft'], nameOf);
+    expect(asAuthor.stations[2]).toMatchObject({ state: 'their-turn', current: true, initials: null });
+    expect(asAuthor.stations[1]).toMatchObject({ state: 'stamped', line: expect.stringMatching(/^passed on /) });
+    expect(asAuthor.stations[0].line).toBe('authored by You');
+    // Failed checks send the draft back; it is never shown as recorded.
+    const failed = makeVersion({ test_evidence: { ...passed, result: 'failed' } });
+    expect(versionLifecycle(makeAgent([failed]), failed, AUTHOR, ['test', 'retire'], nameOf).stations[1]).toMatchObject({ state: 'correction', current: true });
+  });
+
+  it('names the supervisor who activates and every recorded signer', () => {
+    const approved = makeVersion({ status: 'approved', test_evidence: passed, approved_by: REVIEWER, approved_at: '2026-12-09T10:00:00Z' });
+    const supervised = makeAgent([approved], { supervisor_id: 'supervisor-3' });
+    const forCreator = versionLifecycle(supervised, approved, AUTHOR, ['retire'], nameOf);
+    expect(forCreator.stations[2]).toMatchObject({ state: 'stamped', line: expect.stringContaining('approved by Riya Reviewer <riya@example.com> on ') });
+    expect(forCreator.stations[3]).toMatchObject({ state: 'their-turn', current: true, initials: 'LL', line: 'by the supervisor, Lena Lead <lead@example.com>' });
+    expect(versionLifecycle(supervised, approved, 'supervisor-3', ['activate', 'retire'], nameOf).stations[3].state).toBe('your-turn');
+    expect(versionLifecycle(makeAgent([approved]), approved, AUTHOR, ['activate', 'retire'], nameOf).stations[3]).toMatchObject({
+      state: 'your-turn',
+      line: 'by the creator, You (no supervisor)',
+    });
+    const active = makeVersion({
+      status: 'active', test_evidence: passed, approved_by: REVIEWER, approved_at: '2026-12-09T10:00:00Z',
+      activated_by: AUTHOR, activated_at: '2026-12-09T11:00:00Z',
+    });
+    const done = versionLifecycle(makeAgent([active]), active, AUTHOR, ['suspend', 'retire', 'new_draft'], nameOf);
+    expect(done.stations.every((item) => item.state === 'stamped' && !item.current)).toBe(true);
+    expect(done.stations[3].line).toMatch(/^activated by You on /);
+    expect(done.off).toBeNull();
+    const stopped = { ...active, status: 'suspended' as const };
+    const suspended = versionLifecycle(makeAgent([stopped]), stopped, AUTHOR, ['retire', 'new_draft'], nameOf);
+    expect(suspended.stations[3].state).toBe('correction');
+    expect(suspended.off).toEqual({ tone: 'error', text: 'Suspended. Runs pinned to v1 stop at their next owner step.' });
+  });
+
+  it('draws the route with one current step and registry approval outside Builder, never stamped', () => {
+    const tested = makeVersion({ status: 'tested', revision: 2, test_evidence: passed });
+    const { html } = twoStepBar(makeAgent([tested]), tested, REVIEWER);
+    expect(html).toContain('aria-label="Lifecycle of version 1"');
+    expect(html.match(/aria-current="step"/g)).toHaveLength(1);
+    expect(html).toMatch(/<li aria-current="step"[^>]*>[\s\S]*?Approval<span[^>]*>Your turn<\/span>/);
+    expect(html).toContain('by someone other than the author');
+    expect(html).toContain('Registry approval: outside Builder, never requested from here');
+    // Draft and server checks are recorded; nothing else is stamped.
+    expect(html.match(/data-marker="stamped"/g)).toHaveLength(2);
+    expect(html).toContain('data-marker="outside"');
   });
 });

@@ -187,7 +187,9 @@ export function Modal({
         aria-describedby={description ? `${id}-description` : undefined}
         tabIndex={-1}
         onKeyDown={onKeyDown}
-        className={`my-auto w-full ${wide ? 'max-w-3xl' : 'max-w-xl'} rounded-xl border border-surface-700 bg-surface-900 shadow-xl focus:outline-none`}
+        // The panel itself takes focus on open (so its title is announced); controls inside keep
+        // the global focus ring.
+        className={`my-auto w-full ${wide ? 'max-w-3xl' : 'max-w-xl'} rounded-xl border border-surface-700 bg-surface-900 shadow-overlay focus:outline-none`}
       >
         <div className="flex items-start justify-between gap-3 border-b border-surface-800 px-5 py-4">
           <div className="min-w-0">
@@ -205,7 +207,7 @@ export function Modal({
             aria-label="Close"
             disabled={busy}
             onClick={() => closeRef.current()}
-            className="shrink-0 rounded p-1.5 text-surface-400 hover:bg-surface-800 hover:text-white disabled:opacity-60"
+            className="shrink-0 rounded-md p-1.5 text-surface-300 hover:bg-surface-800 hover:text-white disabled:cursor-not-allowed disabled:text-surface-500"
           >
             <X aria-hidden="true" className="h-5 w-5" />
           </button>

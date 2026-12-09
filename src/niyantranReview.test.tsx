@@ -337,6 +337,9 @@ describe('F3: a stand-in verdict is worded as the stand-in wherever it is shown'
     expect(verdictSummary(rejected).text).toBe(
       'Rejected in Niyantran: local Parikshak stand-in PARTIAL (score 69/100) — not an independent review. Rework, then resubmit.',
     );
+    // The service itself never colours a stand-in outcome as a real verdict (green or red).
+    expect(verdictSummary(approved).tone).toBe('neutral');
+    expect(verdictSummary(rejected).tone).toBe('neutral');
     // An independent verdict keeps the plain wording.
     expect(verdictPhrase('PASS', 88, false)).toBe('Parikshak PASS (score 88/100)');
     const props = {
@@ -381,9 +384,9 @@ describe('F3: a stand-in verdict is worded as the stand-in wherever it is shown'
     expect(labelled.latest_submission?.parikshak_standin).toBe(true);
     expect(plain.latest_submission?.parikshak_standin).toBe(false);
     expect(submissionFacts(flagged)).toBe(
-      'Latest submission: Rejected · local Parikshak stand-in PARTIAL — not an independent review',
+      'Latest submission: Rejected. Review: local Parikshak stand-in PARTIAL — not an independent review.',
     );
-    expect(submissionFacts(plain)).toBe('Latest submission: Rejected · Parikshak PARTIAL');
+    expect(submissionFacts(plain)).toBe('Latest submission: Rejected. Review: Parikshak PARTIAL.');
     const html = text(
       renderToStaticMarkup(
         <StaticRouter location="/tasks">
