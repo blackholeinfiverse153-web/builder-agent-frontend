@@ -17,9 +17,12 @@ import { runCommandsWorkflow } from './commands_workflow.mjs';
 import { runDailyWorkflow } from './daily_workflow.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const defaultBackend = existsSync(path.join(root, '../builder-agent-backend'))
-  ? path.join(root, '../builder-agent-backend')
-  : path.join(root, '../upstream-backend');
+// Prefer ../upstream-backend when it exists: a workspace can also hold an older sibling checkout
+// named builder-agent-backend (for example a reference build), which must not be tested by
+// accident. A checkout that has only builder-agent-backend still uses it. BHIV_BACKEND_DIR wins.
+const defaultBackend = existsSync(path.join(root, '../upstream-backend'))
+  ? path.join(root, '../upstream-backend')
+  : path.join(root, '../builder-agent-backend');
 const backend = path.resolve(process.env.BHIV_BACKEND_DIR || defaultBackend);
 const venvPython = path.join(backend, '.venv/Scripts/python.exe');
 const pythonExecutable = process.env.PYTHON || (existsSync(venvPython) ? venvPython : 'python');
