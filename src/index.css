@@ -2,44 +2,20 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  color-scheme: light;
-  --color-canvas: 248 250 252;
-  --color-panel: 255 255 255;
-  --color-elevated: 241 245 249;
-  --color-subtle: 226 232 240;
-  --color-line: 226 232 240;
-  --color-line-strong: 203 213 225;
-  --color-ink: 15 23 42;
-  --color-ink-secondary: 51 65 85;
-  --color-ink-muted: 100 116 139;
-  --color-ink-faint: 148 163 184;
-  --color-accent-text: 79 70 229;
-  --color-focus-ring: #4f46e5;
-}
+/* Palette variables and color-scheme for html.dark / html.light come from tailwind.config.js. */
 
-.dark {
-  color-scheme: dark;
-  --color-canvas: 12 15 22;
-  --color-panel: 18 22 32;
-  --color-elevated: 25 31 44;
-  --color-subtle: 36 44 61;
-  --color-line: 36 43 59;
-  --color-line-strong: 51 61 82;
-  --color-ink: 241 245 249;
-  --color-ink-secondary: 203 213 225;
-  --color-ink-muted: 148 163 184;
-  --color-ink-faint: 100 116 139;
-  --color-accent-text: 129 140 248;
-  --color-focus-ring: #818cf8;
+:root {
+  /* The only shadow: floating layers (popovers, menus, dialogs). Sheets stay flat. */
+  --overlay-shadow: 0 12px 32px -8px rgb(0 0 0 / 0.6);
+}
+:root.light {
+  --overlay-shadow: 0 12px 32px -8px rgb(21 26 32 / 0.22);
 }
 
 body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
-  background-color: rgb(var(--color-canvas));
-  color: rgb(var(--color-ink));
 }
 
 #root {
@@ -50,16 +26,65 @@ body {
 select {
   appearance: none;
   padding-right: 2.5rem !important;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%2364748b' stroke-width='1.5'/%3E%3C/svg%3E");
+  /* Chevron #A1AAB4: 7.5:1 on the graphite page. */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23A1AAB4' stroke-width='1.5'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 0.8rem center;
 }
 
-.dark select {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%2394a3b8' stroke-width='1.5'/%3E%3C/svg%3E");
+/* Light theme: chevron #636E7A keeps the select arrow at or above 4.5:1 on the desk and on white sheets. */
+:root.light select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23636E7A' stroke-width='1.5'/%3E%3C/svg%3E");
 }
 
+/* One focus ring for every control, in both themes. Components keep it (no focus:outline-none). */
 :focus-visible {
-  outline: 2px solid var(--color-focus-ring);
-  outline-offset: 3px;
+  outline: 2px solid rgb(var(--c-brand-400));
+  outline-offset: 2px;
+}
+
+/* Route jumps (jumpToStation) land below the 56px sticky top bar. */
+[id^='station-'] {
+  scroll-margin-top: 5rem;
+}
+
+/* IDE-style thin scrollbars that follow the theme. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--c-surface-700)) transparent;
+}
+
+/* Nothing moves by itself for people who ask for less motion: no spinners, pulses or stamps. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@layer components {
+  /* A flat bordered sheet used by the IDE-style pages. */
+  .ide-panel {
+    @apply rounded-lg border border-surface-800 bg-surface-900;
+  }
+  /* Sheet header: sentence case, no tracking, no caps. */
+  .ide-panel-header {
+    @apply flex items-center justify-between gap-3 border-b border-surface-800 px-4 py-2.5 text-sm font-semibold text-surface-200;
+  }
+  /* Terminal/code output: always dark (#D9DEE3 on #15191D, 13.1:1), like an embedded terminal. */
+  .ide-terminal {
+    @apply whitespace-pre-wrap break-words rounded-lg border border-surface-800 p-4 font-mono text-sm;
+    background-color: #15191d;
+    color: #d9dee3;
+  }
+}
+
+@layer utilities {
+  .shadow-overlay {
+    box-shadow: var(--overlay-shadow);
+  }
 }

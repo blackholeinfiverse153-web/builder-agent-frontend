@@ -1,17 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import {
-  Code2,
-  Save,
-  Check,
-  FolderTree,
-  FileCode,
-  Circle,
-  Plus,
-  Trash2,
-  Loader2,
-  AlertCircle,
-  X,
-} from 'lucide-react';
+import { Check, FileCode, Loader2, Plus, Save, Trash2, X } from 'lucide-react';
 import { useProjects } from '../hooks/useProjects';
 import { ProjectFile } from '../types';
 import { Button } from '../components/common/Button';
@@ -61,7 +49,7 @@ export const EditorPage: React.FC = () => {
 
   const handleSelectFile = (file: ProjectFile) => {
     if (isDirty) {
-      if (!window.confirm('You have unsaved changes. Discard and switch file?')) {
+      if (!window.confirm('You have unsaved changes. Discard them and open another file?')) {
         return;
       }
     }
@@ -89,7 +77,7 @@ export const EditorPage: React.FC = () => {
       setSavedMessage(true);
       setTimeout(() => setSavedMessage(false), 2500);
     } catch (err: any) {
-      setErrorMessage(err.message || 'Failed to save file to backend');
+      setErrorMessage(`The file was not saved: ${err.message || 'the server did not answer.'} Your edits are still here; save again.`);
     } finally {
       setIsSaving(false);
     }
@@ -111,7 +99,7 @@ export const EditorPage: React.FC = () => {
 
   const handleCreateFile = async () => {
     if (!activeProject) return;
-    const fileName = window.prompt('Enter file name (e.g. index.ts, utils.py):');
+    const fileName = window.prompt('File name, for example index.ts or utils.py:');
     if (!fileName || !fileName.trim()) return;
 
     const trimmed = fileName.trim().replace(/\\/g, '/');
@@ -141,13 +129,13 @@ export const EditorPage: React.FC = () => {
       setFileContent(newFile.content);
       setIsDirty(false);
     } catch (err: any) {
-      setErrorMessage(err.message || 'Failed to create file');
+      setErrorMessage(`The file was not created: ${err.message || 'the server did not answer.'}`);
     }
   };
 
   const handleDeleteFile = async (fileId: string, filePath: string) => {
     if (!activeProject) return;
-    if (!window.confirm(`Delete file '${filePath}' permanently?`)) return;
+    if (!window.confirm(`Delete ${filePath}? This cannot be undone.`)) return;
 
     try {
       setErrorMessage(null);
@@ -156,137 +144,152 @@ export const EditorPage: React.FC = () => {
         setActiveFile(null);
       }
     } catch (err: any) {
-      setErrorMessage(err.message || 'Failed to delete file');
+      setErrorMessage(`The file was not deleted: ${err.message || 'the server did not answer.'}`);
     }
   };
 
+  const saveState = !activeFile
+    ? null
+    : isDirty
+      ? 'Unsaved changes'
+      : savedMessage
+        ? 'Saved'
+        : 'No unsaved changes';
+
   return (
-    <div className="h-[calc(100vh-5rem)] flex flex-col gap-3">
+    <div className="flex h-[calc(100vh-5rem)] flex-col gap-3">
       {(errorMessage || filesError) && (
-        <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs font-mono flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400" />
-          <span className="flex-1">{errorMessage || filesError}</span>
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-lg border border-rose-500/40 bg-rose-500/10 p-3 text-sm text-rose-200"
+        >
+          <span className="min-w-0 flex-1 break-words">{errorMessage || filesError}</span>
           {errorMessage && (
             <button
+              type="button"
               onClick={() => setErrorMessage(null)}
-              className="text-ink-muted hover:text-ink"
+              aria-label="Dismiss this message"
+              className="rounded p-0.5 text-rose-200 hover:bg-rose-500/10"
             >
-              <X className="w-3.5 h-3.5" />
+              <X aria-hidden="true" className="h-4 w-4" />
             </button>
           )}
         </div>
       )}
-      {/* Editor Top Control Bar */}
-      <div className="flex items-center justify-between px-4 py-2 bg-panel border border-line rounded-lg text-xs shadow-sm">
-        <div className="flex items-center gap-3">
-          <Code2 className="w-4 h-4 text-brand-600 dark:text-brand-400" />
-          <span className="font-semibold text-ink font-mono">
-            {activeFile ? activeFile.path : 'No file selected'}
+      {/* Editor top bar: the open file, its save state and Save */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-surface-800 bg-surface-900 px-4 py-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-3">
+          <span
+            id="editor-file"
+            className={`min-w-0 break-all text-sm font-semibold text-white ${activeFile ? 'font-mono' : ''}`}
+          >
+            {activeFile ? activeFile.path : 'No file open'}
           </span>
           {activeFile && (
             <Badge variant="neutral" size="sm">
               {activeFile.language}
             </Badge>
           )}
-          {isDirty ? (
-            <span className="flex items-center gap-1 text-[11px] font-mono text-amber-700 dark:text-amber-400">
-              <Circle className="w-2 h-2 fill-amber-500 dark:fill-amber-400" /> Unsaved changes
+          {saveState && (
+            <span
+              id="editor-save-state"
+              className={`inline-flex items-center gap-1.5 text-sm ${isDirty ? 'font-medium text-amber-300' : 'text-surface-400'}`}
+            >
+              {savedMessage && !isDirty && <Check aria-hidden="true" className="h-4 w-4" />}
+              {saveState}
             </span>
-          ) : savedMessage ? (
-            <span className="flex items-center gap-1 text-[11px] font-mono text-emerald-700 dark:text-emerald-400">
-              <Check className="w-3 h-3" /> All changes saved in SQLite
-            </span>
-          ) : (
-            <span className="text-[11px] font-mono text-ink-muted">Saved</span>
           )}
         </div>
 
-        <div className="flex items-center gap-2">
-          <span className="text-[11px] font-mono text-ink-muted mr-2 hidden sm:inline">
-            Shortcut:{' '}
-            <kbd className="px-1.5 py-0.5 rounded bg-elevated border border-line text-ink-secondary">
-              Ctrl+S
-            </kbd>
+        <div className="flex items-center gap-3">
+          <span className="hidden text-sm text-surface-400 sm:inline">
+            <kbd className="rounded border border-surface-700 bg-surface-800 px-1.5 py-0.5 text-surface-200">Ctrl+S</kbd> saves
           </span>
           <Button
             size="sm"
             variant={isDirty ? 'primary' : 'secondary'}
             onClick={handleSave}
             disabled={!isDirty || isSaving || !activeFile}
+            aria-describedby={!activeFile ? 'editor-file' : !isDirty ? 'editor-save-state' : undefined}
             loading={isSaving}
-            icon={<Save className="w-3.5 h-3.5" />}
+            icon={<Save aria-hidden="true" className="h-4 w-4" />}
           >
-            {isSaving ? 'Saving...' : 'Save File'}
+            {isSaving ? 'Saving…' : 'Save file'}
           </Button>
         </div>
       </div>
 
-      {/* Editor Main Grid */}
-      <div className="flex-1 grid grid-cols-1 md:grid-cols-12 gap-3 min-h-0">
-        {/* Left Column: File Selector (3 cols) */}
-        <div className="md:col-span-3 rounded-lg border border-line bg-panel flex flex-col overflow-hidden shadow-sm">
-          <div className="px-3 py-2 border-b border-line bg-elevated/60 flex items-center justify-between text-xs">
-            <span className="font-semibold text-ink-secondary font-mono flex items-center gap-1.5">
-              <FolderTree className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400" /> Project Files
+      {/* Files on the left, the editor on the right */}
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 md:grid-cols-12">
+        <nav aria-label="Project files" className="flex flex-col overflow-hidden rounded-lg border border-surface-800 bg-surface-900 md:col-span-3">
+          <div className="flex items-center justify-between gap-2 border-b border-surface-800 px-3 py-2 text-sm">
+            <span className="font-semibold text-surface-200">
+              Files <span className="font-normal tabular-nums text-surface-400">({currentFiles.length})</span>
             </span>
-            <div className="flex items-center gap-1">
-              <button
-                onClick={handleCreateFile}
-                disabled={!activeProject}
-                className="p-1 rounded text-ink-muted hover:text-brand-600 dark:hover:text-brand-300 hover:bg-subtle transition-colors disabled:opacity-50"
-                title="Create file"
-              >
-                <Plus className="w-3.5 h-3.5" />
-              </button>
-              <span className="text-[10px] font-mono text-ink-muted">
-                {currentFiles.length} files
-              </span>
-            </div>
+            <button
+              type="button"
+              onClick={handleCreateFile}
+              disabled={!activeProject}
+              className="rounded p-1 text-surface-300 transition-colors hover:bg-surface-800 hover:text-white disabled:cursor-not-allowed disabled:text-surface-600"
+              title={activeProject ? 'Create file' : 'Choose a project first'}
+              aria-label={activeProject ? 'Create file' : 'Create file (choose a project first)'}
+            >
+              <Plus aria-hidden="true" className="h-4 w-4" />
+            </button>
           </div>
-          <div className="flex-1 p-2 overflow-y-auto space-y-1">
+          <div className="flex-1 overflow-y-auto p-2">
             {projectsLoading || filesLoading ? (
-              <div className="p-4 text-center text-ink-muted font-mono text-xs flex items-center justify-center gap-2">
-                <Loader2 className="w-4 h-4 animate-spin" /> Loading files...
-              </div>
+              <p role="status" className="flex items-center gap-2 p-3 text-sm text-surface-300">
+                <Loader2 aria-hidden="true" className="h-4 w-4 motion-safe:animate-spin" /> Loading files…
+              </p>
             ) : currentFiles.length === 0 ? (
-              <p className="text-ink-muted text-xs font-mono p-3 text-center">
-                {activeProject ? 'No files in this project yet.' : 'Select a project to view files.'}
+              <p className="p-3 text-sm text-surface-300">
+                {activeProject
+                  ? 'No files in this project yet. Use + to create one.'
+                  : 'Choose a project in Builder Workspace or on the Projects page to see its files.'}
               </p>
             ) : (
-              currentFiles.map((file) => (
-                <div
-                  key={file.id}
-                  onClick={() => handleSelectFile(file)}
-                  className={`group flex items-center justify-between px-2.5 py-1.5 text-xs font-mono rounded cursor-pointer transition-colors ${
-                    activeFile?.id === file.id
-                      ? 'bg-brand-50 text-brand-700 border border-brand-200 dark:bg-brand-600/20 dark:text-brand-300 dark:border-brand-500/30'
-                      : 'text-ink-muted hover:text-ink hover:bg-elevated border border-transparent'
-                  }`}
-                >
-                  <div className="flex items-center gap-2 truncate">
-                    <FileCode className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate">{file.name}</span>
-                  </div>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleDeleteFile(file.id, file.path);
-                    }}
-                    className="opacity-0 group-hover:opacity-100 p-0.5 rounded text-ink-muted hover:text-rose-600 dark:hover:text-rose-400 transition-opacity"
-                    title="Delete file"
-                  >
-                    <Trash2 className="w-3 h-3" />
-                  </button>
-                </div>
-              ))
+              <ul className="space-y-0.5">
+                {currentFiles.map((file) => {
+                  const open = activeFile?.id === file.id;
+                  return (
+                    <li key={file.id} className="group flex items-center gap-1">
+                      <button
+                        type="button"
+                        aria-current={open ? 'true' : undefined}
+                        onClick={() => handleSelectFile(file)}
+                        title={file.path}
+                        className={`relative flex min-w-0 flex-1 items-center gap-2 rounded px-2.5 py-1.5 text-left font-mono text-sm transition-colors ${
+                          open
+                            ? 'bg-surface-800 font-semibold text-white before:absolute before:inset-y-1 before:left-0 before:w-[3px] before:rounded-full before:bg-current'
+                            : 'text-surface-300 hover:bg-surface-800/60 hover:text-white'
+                        }`}
+                      >
+                        <FileCode aria-hidden="true" className="h-4 w-4 shrink-0" />
+                        <span className="truncate">{file.name}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteFile(file.id, file.path)}
+                        className={`shrink-0 rounded p-1 text-surface-400 transition-opacity hover:text-rose-300 focus-visible:opacity-100 ${
+                          open ? '' : 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100'
+                        }`}
+                        title="Delete file"
+                        aria-label={`Delete ${file.path}`}
+                      >
+                        <Trash2 aria-hidden="true" className="h-4 w-4" />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
             )}
           </div>
-        </div>
+        </nav>
 
-        {/* Right Column: CodeMirror Editor (9 cols) */}
-        <div className="md:col-span-9 rounded-lg border border-line bg-panel flex flex-col overflow-hidden shadow-sm">
+        <div className="flex flex-col overflow-hidden rounded-lg border border-surface-800 bg-surface-950 md:col-span-9">
           {activeFile ? (
-            <div className="flex-1 p-1 overflow-hidden">
+            <div className="flex-1 overflow-hidden p-1">
               <CodeMirrorEditor
                 value={fileContent}
                 language={activeFile.language}
@@ -295,11 +298,11 @@ export const EditorPage: React.FC = () => {
               />
             </div>
           ) : (
-            <div className="h-full flex flex-col items-center justify-center text-ink-muted font-mono text-xs p-6 text-center">
-              <FileCode className="w-8 h-8 text-ink-faint mb-2" />
-              <p>No file selected</p>
-              <p className="text-[11px] text-ink-faint mt-1">
-                Select a file from the explorer or create a new file to start editing.
+            <div className="p-6">
+              <h2 className="text-base font-semibold text-white">No file open</h2>
+              <p className="mt-1 max-w-prose text-sm text-surface-300">
+                Choose a file on the left, or create one with the + button, to edit it here. Saved edits change the
+                project’s files directly.
               </p>
             </div>
           )}

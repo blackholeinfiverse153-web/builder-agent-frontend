@@ -1,16 +1,24 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { AlertCircle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { Terminal, Shield, Lock, Mail, User as UserIcon, AlertCircle, ArrowRight } from 'lucide-react';
 import { Button } from '../components/common/Button';
 import { ThemeToggle } from '../components/common/ThemeToggle';
+import { FIELD_CLASS, FIELD_LABEL_CLASS } from '../components/common/fieldStyles';
+
+/** The two ways in. "Create Account" and "Register Account" are kept verbatim for the browser checks. */
+const TABS = [
+  { id: 'auth-tab-signin', label: 'Sign in', register: false },
+  { id: 'auth-tab-register', label: 'Create Account', register: true },
+] as const;
 
 export const LoginPage: React.FC = () => {
   const [isRegister, setIsRegister] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
-  const [validationError, setValidationError] = useState<string | null>(null);
+  const [validationError, setValidationError] = useState<{ field: 'email' | 'password'; text: string } | null>(null);
+  const tabs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const { login, register, loading, error, clearError } = useAuth();
   const navigate = useNavigate();
@@ -18,15 +26,37 @@ export const LoginPage: React.FC = () => {
 
   const from = (location.state as any)?.from?.pathname || '/';
 
+  const choose = (register: boolean, focus = false) => {
+    setIsRegister(register);
+    clearError();
+    setValidationError(null);
+    if (focus) tabs.current[register ? 1 : 0]?.focus();
+  };
+
+  // Arrow keys, Home and End move between the two tabs (the tablist keyboard pattern).
+  const onTabKey = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+    const next =
+      event.key === 'ArrowRight' || event.key === 'ArrowLeft'
+        ? !isRegister
+        : event.key === 'Home'
+          ? false
+          : event.key === 'End'
+            ? true
+            : null;
+    if (next === null) return;
+    event.preventDefault();
+    choose(next, true);
+  };
+
   const validate = () => {
     setValidationError(null);
     clearError();
     if (!email.trim() || !email.includes('@')) {
-      setValidationError('Please enter a valid email address');
+      setValidationError({ field: 'email', text: 'Enter your email address, for example name@example.com.' });
       return false;
     }
     if (password.length < 6) {
-      setValidationError('Password must be at least 6 characters');
+      setValidationError({ field: 'password', text: 'Use a password with at least 6 characters.' });
       return false;
     }
     return true;
@@ -48,146 +78,142 @@ export const LoginPage: React.FC = () => {
     }
   };
 
+  const message = validationError?.text || error;
+  // A field points at the error that concerns it (any server error concerns both) and at its hint.
+  const describedBy = (field: 'email' | 'password') =>
+    [
+      message && (!validationError || validationError.field === field) ? 'auth-error' : null,
+      field === 'password' && isRegister ? 'login-password-hint' : null,
+    ]
+      .filter(Boolean)
+      .join(' ') || undefined;
+
   return (
-    <div className="min-h-screen bg-canvas text-ink flex flex-col justify-center items-center p-4 selection:bg-brand-500 selection:text-white relative transition-colors">
+    <div className="relative min-h-screen bg-surface-950 flex flex-col justify-center items-center px-4 pb-10 pt-16 sm:pt-4 selection:bg-brand-500 selection:text-on-accent">
+      {/* Theme toggle, so the theme can be switched before signing in. On phones the page keeps
+          64px (pt-16) above the lockup, so at 320px the heading never runs into the toggle. */}
       <div className="absolute top-4 right-4">
         <ThemeToggle />
       </div>
 
-      {/* Brand Header */}
-      <div className="flex items-center gap-3 mb-8">
-        <div className="w-10 h-10 rounded-xl bg-brand-50 dark:bg-brand-600/20 border border-brand-200 dark:border-brand-500/40 flex items-center justify-center text-brand-600 dark:text-brand-400 font-bold">
-          <Terminal className="w-5 h-5" />
-        </div>
-        <div>
-          <h1 className="font-bold text-lg text-ink tracking-tight leading-none">
-            BHIV BUILDER AGENT
-          </h1>
-          <p className="text-[11px] font-mono text-brand-600 dark:text-brand-400 mt-0.5">
-            SECURE SANDBOX PLATFORM
-          </p>
-        </div>
-      </div>
-
-      {/* Auth Card */}
-      <div className="w-full max-w-md rounded-2xl border border-line bg-panel backdrop-blur-xl p-8 shadow-xl dark:shadow-2xl relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-64 h-64 bg-brand-500/10 rounded-full blur-3xl -z-10" />
-
-        {/* Tab Switcher */}
-        <div className="flex border-b border-line mb-6 font-mono text-xs">
-          <button
-            type="button"
-            onClick={() => {
-              setIsRegister(false);
-              clearError();
-              setValidationError(null);
-            }}
-            className={`flex-1 pb-3 text-center transition-colors border-b-2 font-medium ${
-              !isRegister
-                ? 'border-brand-600 dark:border-brand-500 text-brand-700 dark:text-brand-300'
-                : 'border-transparent text-ink-muted hover:text-ink'
-            }`}
+      <div className="w-full max-w-sm">
+        <header className="mb-6 flex items-center gap-3">
+          <span
+            aria-hidden="true"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-surface-100 text-base font-bold text-surface-950"
           >
-            Sign In
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setIsRegister(true);
-              clearError();
-              setValidationError(null);
-            }}
-            className={`flex-1 pb-3 text-center transition-colors border-b-2 font-medium ${
-              isRegister
-                ? 'border-brand-600 dark:border-brand-500 text-brand-700 dark:text-brand-300'
-                : 'border-transparent text-ink-muted hover:text-ink'
-            }`}
-          >
-            Create Account
-          </button>
-        </div>
-
-        {/* Error Banners */}
-        {(validationError || error) && (
-          <div className="p-3 mb-5 rounded-lg bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-400 text-xs flex items-center gap-2 font-mono">
-            <AlertCircle className="w-4 h-4 shrink-0" />
-            <span>{validationError || error}</span>
+            B
+          </span>
+          <div className="min-w-0">
+            <h1 className="text-xl font-semibold text-white">BHIV Builder</h1>
+            <p className="text-sm text-surface-300">Plan, build and review work with your mentor.</p>
           </div>
-        )}
+        </header>
 
-        {/* Auth Form */}
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {isRegister && (
-            <div>
-              <label className="block text-xs font-medium text-ink-secondary mb-1.5 font-mono">
-                Full Name (Optional)
-              </label>
-              <div className="relative">
-                <UserIcon className="w-4 h-4 text-ink-faint absolute left-3 top-1/2 -translate-y-1/2" />
+        <div className="rounded-lg border border-surface-800 bg-surface-900 p-6 sm:p-8">
+          <div role="tablist" aria-label="Your account" className="mb-6 flex border-b border-surface-800">
+            {TABS.map((tab, index) => {
+              const selected = tab.register === isRegister;
+              return (
+                <button
+                  key={tab.id}
+                  ref={(element) => {
+                    tabs.current[index] = element;
+                  }}
+                  id={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  aria-controls="auth-panel"
+                  tabIndex={selected ? 0 : -1}
+                  onClick={() => choose(tab.register)}
+                  onKeyDown={onTabKey}
+                  className={`-mb-px flex-1 border-b-2 pb-3 text-center text-sm transition-colors ${
+                    selected
+                      ? 'border-current font-semibold text-white'
+                      : 'border-transparent font-medium text-surface-400 hover:text-surface-200'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div id="auth-panel" role="tabpanel" aria-labelledby={isRegister ? 'auth-tab-register' : 'auth-tab-signin'}>
+            {message && (
+              <div
+                id="auth-error"
+                role="alert"
+                className="mb-5 flex items-start gap-2 rounded-md border border-rose-500/40 bg-rose-500/10 p-3 text-sm text-rose-200"
+              >
+                <AlertCircle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+                <span className="min-w-0 break-words">{message}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} noValidate className="space-y-4">
+              {isRegister && (
+                <div>
+                  <label htmlFor="login-name" className={FIELD_LABEL_CLASS}>
+                    Full name (optional)
+                  </label>
+                  <input
+                    id="login-name"
+                    type="text"
+                    autoComplete="name"
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    className={`${FIELD_CLASS} mt-1.5 py-2.5`}
+                  />
+                </div>
+              )}
+
+              <div>
+                <label htmlFor="login-email" className={FIELD_LABEL_CLASS}>
+                  Email
+                </label>
                 <input
-                  type="text"
-                  placeholder="Jane Developer"
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  className="w-full bg-elevated border border-line-strong rounded-lg pl-9 pr-3 py-2 text-xs text-ink placeholder-ink-faint focus:outline-none focus:border-brand-500 transition-colors font-mono"
+                  id="login-email"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="name@example.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                  aria-invalid={validationError?.field === 'email' || undefined}
+                  aria-describedby={describedBy('email')}
+                  className={`${FIELD_CLASS} mt-1.5 py-2.5`}
                 />
               </div>
-            </div>
-          )}
 
-          <div>
-            <label className="block text-xs font-medium text-ink-secondary mb-1.5 font-mono">
-              Email Address <span className="text-rose-600 dark:text-rose-400">*</span>
-            </label>
-            <div className="relative">
-              <Mail className="w-4 h-4 text-ink-faint absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="email"
-                placeholder="developer@example.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                className="w-full bg-elevated border border-line-strong rounded-lg pl-9 pr-3 py-2 text-xs text-ink placeholder-ink-faint focus:outline-none focus:border-brand-500 transition-colors font-mono"
-              />
-            </div>
+              <div>
+                <label htmlFor="login-password" className={FIELD_LABEL_CLASS}>
+                  Password
+                </label>
+                <input
+                  id="login-password"
+                  type="password"
+                  autoComplete={isRegister ? 'new-password' : 'current-password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  aria-invalid={validationError?.field === 'password' || undefined}
+                  aria-describedby={describedBy('password')}
+                  className={`${FIELD_CLASS} mt-1.5 py-2.5`}
+                />
+                {isRegister && (
+                  <p id="login-password-hint" className="mt-1.5 text-sm text-surface-400">
+                    At least 6 characters.
+                  </p>
+                )}
+              </div>
+
+              <Button type="submit" variant="primary" size="lg" className="mt-2 w-full" loading={loading}>
+                {isRegister ? 'Register Account' : 'Sign in'}
+              </Button>
+            </form>
           </div>
-
-          <div>
-            <label className="block text-xs font-medium text-ink-secondary mb-1.5 font-mono">
-              Password <span className="text-rose-600 dark:text-rose-400">*</span>
-            </label>
-            <div className="relative">
-              <Lock className="w-4 h-4 text-ink-faint absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="password"
-                placeholder="••••••••"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                className="w-full bg-elevated border border-line-strong rounded-lg pl-9 pr-3 py-2 text-xs text-ink placeholder-ink-faint focus:outline-none focus:border-brand-500 transition-colors font-mono"
-              />
-            </div>
-          </div>
-
-          <Button
-            type="submit"
-            variant="primary"
-            size="lg"
-            className="w-full mt-2"
-            loading={loading}
-            icon={<ArrowRight className="w-4 h-4" />}
-          >
-            {isRegister ? 'Register Account' : 'Sign In to Workspace'}
-          </Button>
-        </form>
-
-        {/* Security Notice */}
-        <div className="mt-6 pt-5 border-t border-line flex items-center justify-between text-[11px] font-mono text-ink-muted">
-          <span className="flex items-center gap-1.5">
-            <Shield className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-            JWT Token Guard
-          </span>
-          <span>Bcrypt Hashed</span>
         </div>
       </div>
     </div>

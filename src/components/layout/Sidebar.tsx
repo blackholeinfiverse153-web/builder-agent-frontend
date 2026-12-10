@@ -1,11 +1,14 @@
-import React from 'react';
+import React, { useEffect, useId, useRef } from 'react';
 import { NavLink } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import type { HealthData } from '../../types';
+import { getApprovalPolicyStatus } from '../../utils/aiWorkflow';
 import {
   LayoutDashboard,
   FolderGit2,
-  Terminal,
-  Code2,
+  MessagesSquare,
+  SquareTerminal,
+  FileCode2,
   Eye,
   Shield,
   CheckSquare,
@@ -13,8 +16,13 @@ import {
   Settings,
   ChevronLeft,
   ChevronRight,
+  ShieldAlert,
   ShieldCheck,
+  ShieldQuestion,
   ClipboardList,
+  Bot,
+  X,
+  type LucideIcon,
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -22,131 +30,211 @@ interface SidebarProps {
   onToggleCollapse: () => void;
   mobileOpen: boolean;
   onCloseMobile: () => void;
+  /**
+   * The API's /health reading, as AppShell polls it for the top bar too (one poll for the
+   * shell). The footer states the approval setting the server reports; without a reading it
+   * says the setting is unknown instead of claiming enforcement.
+   */
+  health?: HealthData | null;
+  healthLoading?: boolean;
+  healthError?: string | null;
 }
 
 interface NavItem {
   name: string;
   to: string;
-  icon: React.ReactNode;
-  badge?: string;
+  icon: LucideIcon;
 }
+
+interface NavGroup {
+  /** Plain sentence-case text between links; hidden for candidates and in the narrow rail. */
+  label: string | null;
+  items: NavItem[];
+}
+
+// DOM order is the delivery flow, then the tools and records, then Settings. The first six
+// links are pinned by tests (Task Workspace ... Dashboard).
+const GROUPS: NavGroup[] = [
+  {
+    label: 'Your work',
+    items: [
+      { name: 'Task Workspace', to: '/tasks', icon: ClipboardList },
+      { name: 'Projects', to: '/projects', icon: FolderGit2 },
+      { name: 'Builder Workspace', to: '/workspace', icon: MessagesSquare },
+      { name: 'Coding Runtime', to: '/coding', icon: SquareTerminal },
+      { name: 'Builder Studio', to: '/studio', icon: Bot },
+    ],
+  },
+  {
+    label: 'Tools and records',
+    items: [
+      { name: 'Dashboard', to: '/', icon: LayoutDashboard },
+      { name: 'Code Editor', to: '/editor', icon: FileCode2 },
+      { name: 'Preview', to: '/preview', icon: Eye },
+      { name: 'Sandbox', to: '/sandbox', icon: Shield },
+      { name: 'Testing', to: '/testing', icon: CheckSquare },
+      { name: 'History', to: '/history', icon: History },
+    ],
+  },
+  { label: null, items: [{ name: 'Settings', to: '/settings', icon: Settings }] },
+];
+
+/** Routes a candidate account sees; the API decides what they can do there. */
+const CANDIDATE_ROUTES = ['/tasks', '/settings'];
+
+/**
+ * The approval line of the footer, from the server's own /health answer. "Approval Enforced"
+ * is the server's setting, not a verified outcome, so it is never shown in success green.
+ */
+export function approvalFooter(health: HealthData | null | undefined, loading: boolean, error: string | null) {
+  if (health === undefined) return { icon: ShieldQuestion, text: 'Not checked yet', tone: 'text-surface-400' };
+  const status = getApprovalPolicyStatus(health, loading, error);
+  switch (status.state) {
+    case 'required':
+      return { icon: ShieldCheck, text: 'Approval Enforced', tone: 'text-surface-400' };
+    case 'optional':
+      return { icon: ShieldAlert, text: 'Not enforced (server setting)', tone: 'text-amber-300' };
+    case 'unavailable':
+      return { icon: ShieldQuestion, text: 'Unknown: the API is unreachable', tone: 'text-surface-400' };
+    default:
+      return { icon: ShieldQuestion, text: 'Checking…', tone: 'text-surface-400' };
+  }
+}
+
+const ACTIVE =
+  'bg-surface-900 font-semibold text-white before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-full before:bg-current';
+const INACTIVE = 'font-medium text-surface-300 hover:bg-surface-900 hover:text-white';
 
 export const Sidebar: React.FC<SidebarProps> = ({
   collapsed,
   onToggleCollapse,
   mobileOpen,
   onCloseMobile,
+  health,
+  healthLoading = false,
+  healthError = null,
 }) => {
   const { user } = useAuth();
-  const navItems: NavItem[] = [
-    { name: 'Task Workspace', to: '/tasks', icon: <ClipboardList className="w-4 h-4 shrink-0" /> },
-    { name: 'Coding Runtime', to: '/coding', icon: <Code2 className="w-4 h-4 shrink-0" /> },
-    { name: 'Dashboard', to: '/', icon: <LayoutDashboard className="w-4 h-4 shrink-0" /> },
-    { name: 'Projects', to: '/projects', icon: <FolderGit2 className="w-4 h-4 shrink-0" /> },
-    {
-      name: 'Builder Workspace',
-      to: '/workspace',
-      icon: <Terminal className="w-4 h-4 shrink-0" />,
-    },
-    { name: 'Code Editor', to: '/editor', icon: <Code2 className="w-4 h-4 shrink-0" /> },
-    { name: 'Preview', to: '/preview', icon: <Eye className="w-4 h-4 shrink-0" /> },
-    { name: 'Sandbox', to: '/sandbox', icon: <Shield className="w-4 h-4 shrink-0" /> },
-    { name: 'Testing', to: '/testing', icon: <CheckSquare className="w-4 h-4 shrink-0" /> },
-    { name: 'History', to: '/history', icon: <History className="w-4 h-4 shrink-0" /> },
-    { name: 'Settings', to: '/settings', icon: <Settings className="w-4 h-4 shrink-0" /> },
-  ];
+  const candidate = user?.role === 'candidate';
+  const idBase = `nav-${useId().replace(/[^A-Za-z0-9_-]/g, '')}`;
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const closeRef = useRef(onCloseMobile);
+  closeRef.current = onCloseMobile;
+  const groups = GROUPS.map((group) => ({
+    ...group,
+    items: group.items.filter((item) => !candidate || CANDIDATE_ROUTES.includes(item.to)),
+  })).filter((group) => group.items.length > 0);
+  const approval = approvalFooter(health, healthLoading, healthError);
+  const ApprovalIcon = approval.icon;
+
+  // The phone drawer: focus moves into it when it opens, and Escape closes it.
+  useEffect(() => {
+    if (!mobileOpen) return;
+    closeButton.current?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closeRef.current();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [mobileOpen]);
 
   return (
     <>
-      {/* Mobile backdrop */}
-      {mobileOpen && (
-        <div
-          className="fixed inset-0 bg-slate-900/50 dark:bg-black/70 backdrop-blur-sm z-40 lg:hidden"
-          onClick={onCloseMobile}
-        />
-      )}
+      {/* Phone backdrop */}
+      {mobileOpen && <div aria-hidden="true" className="fixed inset-0 bg-black/60 z-40 lg:hidden" onClick={onCloseMobile} />}
 
-      {/* Sidebar container */}
       <aside
-        className={`fixed top-0 bottom-0 left-0 z-50 flex flex-col bg-panel border-r border-line transition-all duration-300 ease-in-out
+        className={`fixed top-0 bottom-0 left-0 z-50 flex flex-col bg-surface-950 border-r border-surface-800 transition-[transform,width] duration-150 ease-out
           ${collapsed ? 'w-16' : 'w-64'}
           ${mobileOpen ? 'translate-x-0 visible' : '-translate-x-full invisible lg:visible lg:translate-x-0'}
         `}
       >
-        {/* Brand Header */}
-        <div className="h-14 border-b border-line px-4 flex items-center justify-between">
-          {!collapsed ? (
-            <div className="flex items-center gap-2.5 overflow-hidden">
-              <div className="w-7 h-7 rounded-lg bg-brand-600 flex items-center justify-center text-white font-bold text-xs shadow-sm shrink-0">
+        {/* Lockup. The narrow rail (64px) has room for the expand button only. */}
+        <div className={`h-14 border-b border-surface-800 flex items-center gap-2 ${collapsed ? 'justify-center px-2' : 'justify-between px-4'}`}>
+          {!collapsed && (
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span
+                aria-hidden="true"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-surface-100 text-sm font-bold text-surface-950"
+              >
                 B
-              </div>
-              <div className="flex flex-col">
-                <span className="font-bold text-sm tracking-tight text-ink leading-none">
-                  BHIV BUILDER
-                </span>
-                <span className="text-[10px] font-mono text-brand-600 dark:text-brand-400 mt-0.5">
-                  AGENT SANDBOX
-                </span>
-              </div>
-            </div>
-          ) : (
-            <div className="w-7 h-7 mx-auto rounded-lg bg-brand-600 flex items-center justify-center text-white font-bold text-xs shadow-sm">
-              B
+              </span>
+              <span className="truncate text-base font-semibold text-white">BHIV Builder</span>
             </div>
           )}
           <button
+            type="button"
             onClick={onToggleCollapse}
-            className="hidden lg:flex p-1.5 rounded-md hover:bg-elevated text-ink-muted hover:text-ink transition-colors"
+            className="hidden lg:flex p-1.5 rounded-md text-surface-400 hover:bg-surface-800 hover:text-white transition-colors"
             title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           >
-            {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+            {collapsed ? <ChevronRight aria-hidden="true" className="w-4 h-4" /> : <ChevronLeft aria-hidden="true" className="w-4 h-4" />}
+          </button>
+          <button
+            ref={closeButton}
+            type="button"
+            onClick={onCloseMobile}
+            className="lg:hidden p-1.5 rounded-md text-surface-400 hover:bg-surface-800 hover:text-white"
+            title="Close menu"
+            aria-label="Close menu"
+          >
+            <X aria-hidden="true" className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Navigation list */}
-        <nav className="flex-1 py-4 px-2 space-y-1 overflow-y-auto">
-          {navItems
-            .filter(
-              (item) => user?.role !== 'candidate' || ['/tasks', '/settings'].includes(item.to),
-            )
-            .map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                onClick={onCloseMobile}
-                className={({ isActive }) => `
-                flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-all group
-                ${
-                  isActive
-                    ? 'bg-brand-50 text-brand-700 border border-brand-200 dark:bg-brand-600/15 dark:text-brand-300 dark:border-brand-500/30'
-                    : 'text-ink-muted hover:text-ink hover:bg-elevated border border-transparent'
-                }
-                ${collapsed ? 'justify-center px-2' : ''}
-              `}
-                title={collapsed ? item.name : undefined}
-              >
-                {item.icon}
-                {!collapsed && <span className="truncate">{item.name}</span>}
-              </NavLink>
-            ))}
+        <nav aria-label="Main" className="flex-1 overflow-y-auto px-2 py-3">
+          {groups.map((group, index) => {
+            const showLabel = !!group.label && !candidate && !collapsed;
+            const labelId = `${idBase}-${index}`;
+            return (
+              <div key={group.label ?? `group-${index}`} className={index > 0 ? 'mt-3' : ''}>
+                {index > 0 && !showLabel && <div aria-hidden="true" className="mx-3 mb-3 border-t border-surface-800" />}
+                {showLabel && (
+                  <p id={labelId} className="px-3 pb-1.5 text-sm text-surface-400">
+                    {group.label}
+                  </p>
+                )}
+                <ul aria-labelledby={showLabel ? labelId : undefined} className="space-y-0.5">
+                  {group.items.map((item) => (
+                    <li key={item.to}>
+                      <NavLink
+                        to={item.to}
+                        end={item.to === '/'}
+                        onClick={onCloseMobile}
+                        className={({ isActive }) =>
+                          `relative flex items-center gap-3 rounded-md py-2 text-sm transition-colors ${isActive ? ACTIVE : INACTIVE} ${
+                            collapsed ? 'justify-center px-2' : 'px-3'
+                          }`
+                        }
+                        title={collapsed ? item.name : undefined}
+                        aria-label={collapsed ? item.name : undefined}
+                      >
+                        <item.icon aria-hidden="true" className="w-4 h-4 shrink-0" />
+                        {!collapsed && <span className="truncate">{item.name}</span>}
+                      </NavLink>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
         </nav>
 
-        {/* Security / Isolation footer */}
-        <div className="p-3 border-t border-line bg-elevated/60">
+        {/* The approval setting the API reports (/health), never a static claim. */}
+        <div className="p-3 border-t border-surface-800" title="As the API reports it in its health check">
           {!collapsed ? (
-            <div className="flex items-center gap-2.5 text-xs">
-              <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              <div className="overflow-hidden">
-                <p className="font-mono text-[11px] text-ink-secondary font-medium truncate">
-                  Sandbox Guard
-                </p>
-                <p className="text-[10px] text-ink-muted truncate">Approval Enforced</p>
+            <div className="flex items-start gap-2.5">
+              <ApprovalIcon aria-hidden="true" className={`mt-0.5 w-4 h-4 shrink-0 ${approval.tone}`} />
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-surface-200 truncate">Human approval</p>
+                <p className={`text-sm ${approval.tone} truncate`}>{approval.text}</p>
               </div>
             </div>
           ) : (
-            <div className="flex justify-center" title="Sandbox Guard: Approval Enforced">
-              <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            <div className="flex justify-center" title={`Human approval: ${approval.text}`}>
+              <ApprovalIcon aria-hidden="true" className={`w-4 h-4 ${approval.tone}`} />
+              <span className="sr-only">Human approval: {approval.text}</span>
             </div>
           )}
         </div>

@@ -2,36 +2,53 @@ import React from 'react';
 import { Button } from './Button';
 
 interface EmptyStateProps {
-  icon: React.ReactNode;
+  icon?: React.ReactNode;
+  /** What is empty, said plainly ("No projects yet"). */
   title: string;
+  /** What to do next, and why it matters. */
   description: string;
+  /** A Button for the next step... */
   actionLabel?: string;
   onAction?: () => void;
+  /** ...or any control, such as a ButtonLink to another page. */
+  action?: React.ReactNode;
+  /** The heading level that follows the surrounding headings (h3 under a page's h2 by default). */
+  headingLevel?: 2 | 3 | 4;
   className?: string;
 }
 
+/** An empty list is an invitation to act: say what is missing and offer the next step. */
 export const EmptyState: React.FC<EmptyStateProps> = ({
   icon,
   title,
   description,
   actionLabel,
   onAction,
+  action,
+  headingLevel = 3,
   className = '',
 }) => {
+  const Heading = headingLevel === 2 ? 'h2' : headingLevel === 4 ? 'h4' : 'h3';
   return (
-    <div
-      className={`flex flex-col items-center justify-center text-center p-8 border border-dashed border-line-strong rounded-xl bg-elevated/40 ${className}`}
-    >
-      <div className="w-12 h-12 rounded-xl bg-panel border border-line flex items-center justify-center text-ink-muted mb-4 shadow-sm">
-        {icon}
-      </div>
-      <h4 className="text-sm font-semibold text-ink">{title}</h4>
-      <p className="text-xs text-ink-muted mt-1 max-w-sm leading-relaxed">{description}</p>
-      {actionLabel && onAction && (
-        <Button size="sm" variant="primary" onClick={onAction} className="mt-4">
-          {actionLabel}
-        </Button>
+    <div className={`flex items-start gap-4 rounded-lg border border-dashed border-surface-700 p-5 sm:p-6 ${className}`.trim()}>
+      {icon && (
+        <span aria-hidden="true" className="mt-0.5 shrink-0 text-surface-400">
+          {icon}
+        </span>
       )}
+      <div className="min-w-0 space-y-1">
+        <Heading className="text-base font-semibold text-white">{title}</Heading>
+        <p className="max-w-prose text-sm text-surface-300">{description}</p>
+        {(action || (actionLabel && onAction)) && (
+          <div className="pt-3">
+            {action ?? (
+              <Button variant="primary" onClick={onAction}>
+                {actionLabel}
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 };

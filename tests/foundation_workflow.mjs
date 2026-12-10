@@ -6,7 +6,7 @@ import path from 'node:path';
 export async function runFoundationWorkflow({
   page,
   api,
-  click,
+  click: clickNow,
   waitText,
   textVisible,
   until,
@@ -17,6 +17,24 @@ export async function runFoundationWorkflow({
   evidenceDir,
   results,
 }) {
+  // After a save or a page load the task page keeps its buttons disabled until the task and
+  // its history have refreshed, which can finish just after the notice or plan area appears.
+  // Wait until the button can be pressed instead of racing that refresh (as `press` does in
+  // platform_workflow.mjs); every step still clicks the same control.
+  const click = async (label) => {
+    await until(
+      () =>
+        page.evaluate(
+          (text) =>
+            [...document.querySelectorAll('button')].some(
+              (b) => b.textContent.trim() === text && !b.disabled,
+            ),
+          label,
+        ),
+      'button ready: ' + label,
+    );
+    await clickNow(label);
+  };
   await page.setViewport({ width: 1440, height: 1000 });
   const recording = process.argv.includes('--record-demo');
   const demoPath = path.resolve(
@@ -83,6 +101,43 @@ export async function runFoundationWorkflow({
         const details = document.querySelector('details');
         if (details) details.open = true;
       });
+    // People pickers are comboboxes: type to search the account directory, then choose the
+    // option (null chooses "Not assigned").
+    const chooseAccount = async (label, email) => {
+      const inputId = await page.evaluate(
+        (text) => [...document.querySelectorAll('label[for]')].find((l) => l.textContent.trim() === text)?.htmlFor,
+        label,
+      );
+      assert.ok(inputId, `Account field missing: ${label}`);
+      const input = await page.$(`[id="${inputId}"]`);
+      await until(() => input.evaluate((el) => !el.disabled), `account field ready: ${label}`);
+      await input.click();
+      await input.evaluate((el) => el.select());
+      await input.press('Backspace');
+      if (email) await input.type(email);
+      const listbox = await input.evaluate((el) => el.getAttribute('aria-controls'));
+      const wanted = email ?? 'Not assigned';
+      const option = await page.waitForFunction(
+        (list, text) =>
+          [...document.querySelectorAll(`[id="${list}"] [role="option"]`)].find(
+            (o) => o.textContent.includes(text) && o.getAttribute('aria-disabled') !== 'true',
+          ),
+        { timeout: 20000 },
+        listbox,
+        wanted,
+      );
+      await option.asElement().click();
+      await option.dispose();
+      await until(
+        () =>
+          input.evaluate(
+            (el, text) => (text ? el.value.includes(text) : el.value === '') && el.getAttribute('aria-expanded') === 'false',
+            email,
+          ),
+        `account chosen: ${wanted}`,
+      );
+      await input.dispose();
+    };
 
     await page.goto(uiBase + '/#/tasks');
     await waitText('Your next task starts here');
@@ -315,9 +370,9 @@ export async function runFoundationWorkflow({
       fullPage: true,
     });
 
-    // Assign the fixture candidate using the actual owner UI.
+    // Assign the fixture candidate using the actual owner UI (candidates are found by search).
     await openBrief();
-    await fill('Assignee account email', 'candidate-fixture@example.com');
+    await chooseAccount('Assignee', 'candidate-fixture@example.com');
     await click('Update assignment');
     await waitText('Assignment saved.');
     const candidateResponse = await fetch(apiBase + '/auth/login', {
@@ -463,7 +518,7 @@ export async function runFoundationWorkflow({
     results.push('task archive and restore preserve plan and evidence');
 
     // Revoke assignment and verify all candidate task data disappears.
-    await fill('Assignee account email', '');
+    await chooseAccount('Assignee', null);
     await click('Update assignment');
     await waitText('Assignment saved.');
     const revoked = await fetch(apiBase + `/tasks/${taskId}/export`, {

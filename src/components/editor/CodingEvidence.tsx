@@ -1,67 +1,219 @@
-import type { CodingRun } from '../../types/coding';
-import { codingStatus } from '../../services/coding';
+import type { ReactNode } from 'react';
+import { ChevronRight, Info, TriangleAlert } from 'lucide-react';
+import type { CodingFailure, CodingResult, CodingRun } from '../../types/coding';
+import { codingStatus, describeFailure } from '../../services/coding';
+import { HolderMarker } from '../route';
+import { formatWhen } from '../coding/activity';
+import { parseUnifiedDiff } from '../coding/diff';
+import { DiffCounts } from '../coding/DiffView';
+import { Digest } from '../coding/Digest';
+import { allContainerRuns, durationText, isContainerRun, originsOf, originText, resultTone } from '../coding/evidence';
+import { codeClass, factLabelClass, paneTitleClass, toneText } from '../coding/ui';
 
-const terminal =
-  'whitespace-pre-wrap break-words rounded-lg bg-elevated border border-line p-4 text-sm font-mono text-ink max-h-96 overflow-auto';
+// Terminal chrome is always dark (like .ide-terminal: #D9DEE3 on #15191D), so it uses fixed
+// colours, not theme tokens. Bar: #C1C8CF on #1E2328 (9.4:1).
+const terminalBar = 'flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-[#2B3138] bg-[#1E2328] px-3 py-1.5 font-mono text-[13px] text-[#C1C8CF]';
+const terminalBody = 'ide-terminal max-h-80 overflow-auto rounded-none border-0';
+const NOT_EXECUTED = 'No compiler or test execution has been recorded. A generated proposal is not an executed result.';
 
+const argvText = (argv: string[]) => argv.map(arg => (/[\s"'\\]/.test(arg) || !arg ? JSON.stringify(arg) : arg)).join(' ');
+
+/** A label and its value, side by side (no middle-dot meta strings). */
+function Fact({ label, children, wide = false }: { label: string; children: ReactNode; wide?: boolean }) {
+  return <div className={wide ? 'min-w-0 sm:col-span-2' : 'min-w-0'}>
+    <dt className={factLabelClass}>{label}</dt>
+    <dd className="mt-0.5 min-w-0 break-words text-surface-100">{children}</dd>
+  </div>;
+}
+
+/** The bounded failure recorded on a run (allow-listed metadata, never raw model output). */
+export function CodingFailureNotice({ failure }: { failure: CodingFailure }) {
+  return <div role="alert" className="space-y-1 rounded-lg border border-rose-800 bg-rose-950/30 p-3 text-sm text-rose-200">
+    <p className="flex gap-2 font-medium"><TriangleAlert aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" /><span>{failure.message} <span className={`${codeClass} font-normal`}>({failure.code})</span></span></p>
+    {describeFailure(failure.details).map(line => <p key={line} className="pl-6">{line}</p>)}
+  </div>;
+}
+
+/**
+ * The exit code in the terminal bar. Green and red only for an actual container run; any other
+ * origin (an offline test double, a fixture) stays graphite and says so.
+ */
+function ExitBadge({ result }: { result: CodingResult }) {
+  const exit = result.exit_code ?? '—';
+  if (!isContainerRun(result)) return <span className="shrink-0 rounded bg-[#2B3138] px-1.5 py-0.5 font-semibold text-[#D9DEE3]">exit {exit}, {originText(result.evidence_origin)}</span>;
+  const ok = result.exit_code === 0 && result.status === 'passed';
+  return <span className={`shrink-0 rounded px-1.5 py-0.5 font-semibold ${ok ? 'bg-[#14532d] text-[#bbf7d0]' : 'bg-[#7f1d1d] text-[#fecaca]'}`}>exit {exit}</span>;
+}
+
+function PlanEmptyState({ status }: { status: string }) {
+  const text: Record<string, string> = {
+    inspected: 'No plan yet. Generate an implementation plan to request a structured proposal from the pinned files.',
+    planning: 'The model is preparing a structured plan. This view refreshes while the request runs.',
+    blocked: 'No plan was recorded. The blocking cause is shown in the turn band above the tabs.',
+    cancelled: 'No plan was recorded before the run was cancelled.',
+  };
+  return <p className="text-sm text-surface-300">{text[status] || 'No plan was recorded for this run.'}</p>;
+}
+
+/** Plan tab: rationale, steps, risks, file scope, approval digests and model attempts. */
+export function CodingPlanPanel({ run }: { run: CodingRun }) {
+  const data = run.details;
+  const attempts = data.planning_attempts || [];
+  const counts = new Map(parseUnifiedDiff(data.diff || '').map(file => [file.path, file]));
+  const executed = !!data.execution?.commands?.length;
+  return <div className="space-y-5 text-sm">
+    {data.plan ? <section aria-label="Implementation plan" className="space-y-3">
+      <h3 className="text-base font-semibold text-white">Implementation plan</h3>
+      <p className="max-w-prose whitespace-pre-wrap break-words text-base text-surface-200">{data.plan.summary}</p>
+      <ol className="max-w-prose list-decimal space-y-1.5 pl-6 marker:text-surface-400">{data.plan.steps.map((step, index) => <li key={index} className="break-words">{step}</li>)}</ol>
+      {data.plan.risks.length > 0 && <div className="space-y-1"><h4 className="font-semibold text-white">Risks and assumptions</h4><ul className="max-w-prose list-disc space-y-1 pl-6 marker:text-surface-400">{data.plan.risks.map((risk, index) => <li key={index} className="break-words">{risk}</li>)}</ul></div>}
+      {(data.plan.changes || []).length > 0 && <div className="space-y-1">
+        <h4 className="font-semibold text-white">File scope</h4>
+        <ul className="space-y-1">{data.plan.changes.map(change => {
+          const file = counts.get(change.path);
+          return <li key={change.path} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5">
+            <span className={`${codeClass} min-w-0 break-all text-white`}>{change.path}</span>
+            <span className="text-surface-400">{change.action}</span>
+            {file && <DiffCounts additions={file.additions} deletions={file.deletions} />}
+          </li>;
+        })}</ul>
+      </div>}
+      <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+        <Fact label="Approval digest (exact plan)" wide><Digest value={data.plan_sha256} label="approval digest" /></Fact>
+        <Fact label="Prompt instruction digest"><Digest value={data.plan.instruction_sha256} label="prompt instruction digest" /></Fact>
+        <Fact label="Response schema digest"><Digest value={data.plan.response_schema_sha256} label="response schema digest" /></Fact>
+      </dl>
+      {data.plan_approval && <p className="break-words">
+        Plan approved by account <span className="break-all">{data.plan_approval.actor_id}</span> at <time dateTime={data.plan_approval.at}>{formatWhen(data.plan_approval.at)}</time> (authenticated owner action, not independent review).
+      </p>}
+    </section> : <PlanEmptyState status={run.status} />}
+    <p className="max-w-prose rounded-lg border border-surface-700 bg-surface-800/50 px-3 py-2 text-surface-200">
+      {executed ? 'This approved plan was materialised in an isolated workspace. Exit codes and logs are in Tests & terminal.' : run.status === 'running' ? 'Isolated execution is in progress; no command result is recorded yet.' : NOT_EXECUTED}
+    </p>
+    {attempts.length > 0 && <details className="group rounded-lg border border-surface-700 p-3" open={!!data.failure}>
+      <summary className="flex cursor-pointer list-none items-center gap-1.5 font-semibold text-white [&::-webkit-details-marker]:hidden">
+        <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-surface-400 transition-transform group-open:rotate-90" />Model planning attempts ({attempts.length})
+      </summary>
+      <ol className="mt-3 space-y-2">{attempts.map((item, index) => <li key={`${item.at}:${index}`} className="break-words">
+        <span className="font-medium text-white">Attempt {item.attempt ?? '?'}</span>{', '}<time dateTime={item.at}>{formatWhen(item.at)}</time>{': '}{item.outcome.replace(/_/g, ' ')}
+        {(item.tokens_used !== undefined || item.resolved_model) && <span className="text-surface-300"> ({[item.tokens_used !== undefined ? `${item.tokens_used} tokens` : '', item.resolved_model ? `model ${item.resolved_model}` : ''].filter(Boolean).join(', ')})</span>}
+        {describeFailure(item.details).map(line => <span key={line} className="block pl-4 text-surface-300">{line}</span>)}
+      </li>)}</ol>
+    </details>}
+  </div>;
+}
+
+/** One command's row: the recorded summary, kind, duration and evidence origin, aligned. */
+function ResultRow({ result }: { result: CodingResult }) {
+  const passed = result.status === 'passed';
+  const tone = resultTone(result);
+  const duration = durationText(result.duration_seconds);
+  const container = isContainerRun(result);
+  return <details open={!passed} className="group border-b border-surface-800 last:border-b-0">
+    <summary className="grid cursor-pointer list-none grid-cols-[1rem_minmax(0,1fr)] items-baseline gap-x-2 gap-y-0.5 px-3 py-2 hover:bg-surface-800/40 sm:grid-cols-[1rem_minmax(0,1fr)_4.5rem_4.5rem_minmax(8rem,11rem)] [&::-webkit-details-marker]:hidden">
+      <ChevronRight aria-hidden="true" className="h-4 w-4 self-center text-surface-400 transition-transform group-open:rotate-90" />
+      <span className={`${codeClass} min-w-0 break-all font-semibold ${tone === 'neutral' ? 'text-white' : toneText[tone]}`}>{result.id}: {result.status} · exit code {result.exit_code ?? 'unavailable'}</span>
+      <span className="col-start-2 text-surface-300 sm:col-start-auto"><span className="sr-only">Kind: </span>{result.kind}</span>
+      <span className="col-start-2 tabular-nums text-surface-300 sm:col-start-auto"><span className="sr-only">Duration: </span>{duration ?? 'not recorded'}</span>
+      <span className={`col-start-2 min-w-0 break-words sm:col-start-auto ${container ? 'text-surface-200' : 'text-surface-300'}`}>
+        <span className="sr-only">Evidence origin: </span>{originText(result.evidence_origin)}{!container && <span className="text-surface-400"> (stand-in)</span>}
+      </span>
+    </summary>
+    <div className="space-y-2 px-3 pb-3 pl-9">
+      <div className="overflow-hidden rounded-lg border border-[#2B3138]">
+        <div className={terminalBar}><span className="min-w-0 break-all">$ {argvText(result.argv)}</span><ExitBadge result={result} /></div>
+        <pre aria-label={`${result.id} standard output`} className={terminalBody}>{result.stdout || '(empty stdout)'}</pre>
+        <div className={terminalBar}><span>stderr</span></div>
+        <pre aria-label={`${result.id} standard error`} className={terminalBody}>{result.stderr || '(empty stderr)'}</pre>
+      </div>
+      {result.termination_reason && <p className="text-rose-300">Stopped: {result.termination_reason}</p>}
+      <dl className="flex flex-wrap gap-x-5 gap-y-1 text-surface-300">
+        <div className="flex gap-1.5"><dt className={factLabelClass}>Container removed</dt><dd>{result.container_removed ? 'yes' : 'not confirmed'}</dd></div>
+        <div className="flex gap-1.5"><dt className={factLabelClass}>Output truncated</dt><dd>{result.output_truncated ? 'yes' : 'no'}</dd></div>
+        <div className="flex gap-1.5"><dt className={factLabelClass}>Secrets redacted</dt><dd>{result.output_secret_redacted ? 'yes' : 'no'}</dd></div>
+      </dl>
+    </div>
+  </details>;
+}
+
+/** Tests & terminal tab: actual command results with exit codes, then the approved command scope. */
+export function CodingTestsPanel({ run }: { run: CodingRun }) {
+  const data = run.details;
+  const results = data.execution?.commands || [];
+  const versions = Object.entries(data.execution?.toolchain_versions || {});
+  const container = allContainerRuns(results);
+  return <div className="space-y-5 text-sm">
+    <section aria-label="Execution evidence" className="space-y-3">
+      <h3 className="text-base font-semibold text-white">Execution evidence</h3>
+      {!results.length && <p className="text-surface-300">{run.status === 'running' ? 'Isolated execution is in progress; results appear here when the commands finish.' : NOT_EXECUTED}</p>}
+      {results.length > 0 && !container && <p className="flex max-w-prose gap-2 rounded-lg border border-surface-700 bg-surface-800/50 px-3 py-2 text-surface-200">
+        <Info aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-surface-400" />
+        <span>Recorded by: {originsOf(results).join(', ')}. These results are not container evidence, so they are shown without pass or fail colours.</span>
+      </p>}
+      {versions.length > 0 && <p>Recorded toolchain versions: {versions.map(([language, version]) => `${language} ${version}`).join(', ')}{!container && results.length > 0 ? ' (as reported by the runner named above)' : ''}</p>}
+      {results.length > 0 && <div className="overflow-hidden rounded-lg border border-surface-800">
+        <p aria-hidden="true" className="hidden grid-cols-[1rem_minmax(0,1fr)_4.5rem_4.5rem_minmax(8rem,11rem)] gap-x-2 border-b border-surface-800 bg-surface-800/40 px-3 py-1.5 text-surface-400 sm:grid">
+          <span /><span>Command and result</span><span>Kind</span><span>Time</span><span>Evidence origin</span>
+        </p>
+        {results.map((result, index) => <ResultRow key={`${result.id}:${index}`} result={result} />)}
+      </div>}
+    </section>
+    <section className="space-y-2" aria-label="Fixed test commands">
+      <h3 className="text-base font-semibold text-white">Approved command scope</h3>
+      <p className="text-surface-300">Commands are selected by the repository operator. Generated text cannot add commands.</p>
+      {!data.commands.length && <p className="text-surface-300">No fixed commands recorded.</p>}
+      <ul className="divide-y divide-surface-800 rounded-lg border border-surface-800">{data.commands.map(command => <li key={command.id} className="space-y-1 p-3">
+        <p className="flex flex-wrap items-baseline gap-x-3"><span className={`${codeClass} font-semibold text-white`}>{command.id}</span><span className="text-surface-300">{command.kind}, {command.timeout_seconds} s limit</span></p>
+        <code className={`${codeClass} block break-all text-surface-300`}>{JSON.stringify(command.argv)}</code>
+      </li>)}</ul>
+    </section>
+  </div>;
+}
+
+/** Evidence tab: identity and digests, the pinned source context and external handoff status. */
 export function CodingEvidence({ run }: { run: CodingRun }) {
   const data = run.details;
-  return <div className="space-y-6">
-    <div className="grid gap-3 sm:grid-cols-2 text-sm text-ink-secondary">
-      <p>Agent: <strong className="text-ink">{data.agent.id}</strong> · {data.agent.version}</p>
-      <p>Model: {data.model.provider} / {data.model.model}</p>
-      <p>Declared model version: {data.model.version}</p>
-      <p>Provider-reported model: {data.resolved_model || 'Not reported'}</p>
-      <p>Model attempts: {data.model_attempts}/{data.assignment.model_attempt_budget}</p>
-      <p>Tokens: {data.tokens_used ?? 'Not reported'} · Cost: {data.cost ?? 'Not reported'}</p>
-      <p className="break-all">Repository commit: {data.snapshot.commit}</p>
-      <p>Detected source languages: {[...new Set(Object.values(data.snapshot.detected_languages || {}))].join(', ') || 'Not classified'}</p>
-      <p>State: {codingStatus(run.status)}</p>
-    </div>
-    {data.failure && <div role="alert" className="p-4 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-700 dark:bg-amber-950/20 dark:text-amber-200 space-y-2"><p>{data.failure.message} <span className="text-sm">({data.failure.code})</span></p>{data.failure.details && <pre className="text-xs font-mono whitespace-pre-wrap break-words rounded border border-amber-200/80 dark:border-amber-800/60 bg-panel/70 p-2.5 text-ink-secondary">{JSON.stringify(data.failure.details, null, 2)}</pre>}</div>}
-    <details className="rounded-lg border border-line-strong p-4">
-      <summary className="cursor-pointer font-medium text-ink">Inspected repository context ({Object.keys(data.snapshot.files).length} files)</summary>
-      <p className="text-sm text-ink-muted my-3">Pinned source only. Repository content is untrusted input.</p>
-      {Object.entries(data.snapshot.files).map(([name, content]) => <details key={name} className="my-3"><summary className="cursor-pointer font-mono text-sm text-ink-secondary">{name}</summary><pre className={terminal}>{content}</pre></details>)}
-    </details>
-    {data.plan && <section aria-label="Implementation plan" className="space-y-3">
-      <h3 className="text-lg font-semibold text-ink">Implementation plan</h3>
-      <p className="text-ink-secondary break-words">{data.plan.summary}</p>
-      <ol className="list-decimal pl-6 space-y-2 text-ink-secondary break-words">{data.plan.steps.map((step, index) => <li key={index}>{step}</li>)}</ol>
-      {data.plan.risks.length > 0 && <div><h4 className="font-medium text-ink">Risks and assumptions</h4><ul className="list-disc pl-6 text-ink-secondary break-words">{data.plan.risks.map((risk, index) => <li key={index}>{risk}</li>)}</ul></div>}
-      <p className="text-sm break-all text-ink-muted">Approval digest: {data.plan_sha256}</p>
-      {(data.plan.instruction_sha256 || data.plan.response_schema_sha256) && <p className="text-xs font-mono break-all text-ink-muted">Prompt provenance: instruction {data.plan.instruction_sha256 || 'unrecorded'} · schema {data.plan.response_schema_sha256 || 'unrecorded'}</p>}
-      {data.plan_approval && <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/20 dark:text-emerald-200 p-3 text-sm space-y-1"><p className="font-medium">Owner approval recorded</p><p className="break-all">Actor: {data.plan_approval.actor_id} · At: {data.plan_approval.at}{data.plan_approval.kind ? ` · ${data.plan_approval.kind.replace(/_/g, ' ')}` : ''}</p></div>}
-      <h4 className="font-medium text-ink">Proposed source diff</h4>
-      <pre aria-label="Source diff" className={terminal}>{data.diff || 'No diff recorded.'}</pre>
-    </section>}
-    {data.planning_attempts && data.planning_attempts.length > 0 && <details className="rounded-lg border border-line-strong p-4">
-      <summary className="cursor-pointer font-medium text-ink">Planning attempts ({data.planning_attempts.length})</summary>
-      <ul className="mt-3 space-y-2 text-sm text-ink-secondary">{data.planning_attempts.map((item, idx) => <li key={`${item.attempt}:${idx}`} className="border-t border-line first:border-t-0 pt-2 first:pt-0"><span className="font-medium text-ink">Attempt {item.attempt}: {item.outcome.replace(/_/g, ' ')}</span> · {item.at}{item.resolved_model ? ` · ${item.resolved_model}` : ''}{item.tokens_used != null ? ` · ${item.tokens_used} tokens` : ''}{item.details && <pre className="mt-1 text-xs font-mono whitespace-pre-wrap break-words text-ink-muted">{JSON.stringify(item.details)}</pre>}</li>)}</ul>
-    </details>}
-    <section className="space-y-3" aria-label="Fixed test commands">
-      <h3 className="text-lg font-semibold text-ink">Approved command scope</h3>
-      <p className="text-sm text-ink-muted">Commands are selected by the repository operator. Generated text cannot add commands.</p>
-      {data.commands.map(command => <div key={command.id} className="border border-line rounded p-3 bg-panel"><p className="text-ink">{command.id} · {command.kind} · {command.timeout_seconds}s limit</p><code className="text-sm break-all text-ink-secondary">{JSON.stringify(command.argv)}</code></div>)}
+  const files = Object.entries(data.snapshot.files || {});
+  const handoffs: [string, string][] = [
+    ['PARIKSHAK validation', data.independent_validation.status],
+    ['BUCKET canonical evidence', data.canonical_evidence.status],
+    ['SETU closure', data.pmc_closure],
+  ];
+  return <div className="space-y-5 text-sm">
+    <section aria-label="Run metadata">
+      <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+        <Fact label="Agent"><span className={codeClass}>{data.agent.id}</span>, version {data.agent.version}</Fact>
+        <Fact label="Model (declared)"><span className={codeClass}>{data.model.provider}/{data.model.model}</span>, version {data.model.version}</Fact>
+        <Fact label="Provider-reported model">{data.resolved_model || 'Not reported'}</Fact>
+        <Fact label="Model attempts"><span className="tabular-nums">{data.model_attempts} of {data.assignment.model_attempt_budget}</span></Fact>
+        <Fact label="Tokens"><span className="tabular-nums">{data.tokens_used ?? 'Not reported'}</span></Fact>
+        <Fact label="Cost"><span className="tabular-nums">{data.cost ?? 'Not reported'}</span></Fact>
+        <Fact label="Repository commit"><span className={`${codeClass} break-all`}>{data.snapshot.commit}</span></Fact>
+        <Fact label="Detected source languages">{[...new Set(Object.values(data.snapshot.detected_languages || {}))].join(', ') || 'Not classified'}</Fact>
+        <Fact label="State">{codingStatus(run.status)}</Fact>
+        <Fact label="Isolation runtime">{data.runtime_class || 'Not recorded'}</Fact>
+        <Fact label="Operator policy digest" wide><Digest value={data.policy_sha256} label="operator policy digest" /></Fact>
+        <Fact label="Source snapshot digest" wide><Digest value={data.snapshot.sha256} label="source snapshot digest" /></Fact>
+      </dl>
     </section>
-    <section aria-label="Execution evidence" className="space-y-3">
-      <h3 className="text-lg font-semibold text-ink">Execution evidence</h3>
-      {data.execution?.toolchain_versions && Object.keys(data.execution.toolchain_versions).length > 0 && <div className="flex flex-wrap gap-2">{Object.entries(data.execution.toolchain_versions).map(([lang, ver]) => <span key={lang} className="rounded border border-line bg-elevated px-2.5 py-1 text-xs font-mono text-ink-secondary">{lang}: {ver}</span>)}</div>}
-      {!data.execution?.commands.length && <p className="text-ink-muted">No compiler or test execution has been recorded. A generated proposal is not an executed result.</p>}
-      {data.execution?.commands.map((result, index) => <details key={`${result.id}:${index}`} open={result.status !== 'passed'} className="rounded-lg border border-line-strong p-4">
-        <summary className="cursor-pointer font-medium text-ink">{result.id}: {result.status} · exit code {result.exit_code ?? 'unavailable'}</summary>
-        <p className="text-sm my-2 text-ink-muted">Evidence origin: {result.evidence_origin} · {result.duration_seconds ?? 'Unknown'} seconds</p>
-        <code className="block text-sm my-2 break-all text-ink-secondary">{JSON.stringify(result.argv)}</code>
-        <h4 className="text-sm mt-3 text-ink-secondary">Standard output</h4><pre className={terminal}>{result.stdout || '(empty)'}</pre>
-        <h4 className="text-sm mt-3 text-ink-secondary">Standard error</h4><pre className={terminal}>{result.stderr || '(empty)'}</pre>
-        {result.termination_reason && <p className="text-amber-700 dark:text-amber-300">Stopped: {result.termination_reason}</p>}
-        <p className="text-sm mt-2 text-ink-muted">Container removed: {result.container_removed ? 'yes' : 'not confirmed'} · Output truncated: {result.output_truncated ? 'yes' : 'no'} · Secrets redacted: {result.output_secret_redacted ? 'yes' : 'no'}</p>
+    <details className="group rounded-lg border border-surface-700 p-3">
+      <summary className="flex cursor-pointer list-none items-center gap-1.5 font-semibold text-white [&::-webkit-details-marker]:hidden">
+        <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-surface-400 transition-transform group-open:rotate-90" />Inspected repository context ({files.length} files)
+      </summary>
+      <p className="my-3 text-surface-300">Pinned source only. Repository content is untrusted input.</p>
+      {files.map(([name, content]) => <details key={name} className="my-2">
+        <summary className={`${codeClass} cursor-pointer break-all`}>{name}</summary>
+        <pre className="ide-terminal mt-2 max-h-96 overflow-auto">{content}</pre>
       </details>)}
-    </section>
-    {data.review && <section className="border border-line-strong rounded-lg p-4 bg-elevated/40"><h3 className="font-semibold text-ink">Recorded review: {data.review.decision.replace(/_/g, ' ')}</h3><p className="text-ink-secondary">{data.review.comment}</p><p className="text-sm mt-2 text-ink-muted">Reviewer account: {data.review.actor_id} · {data.review.at}</p></section>}
-    <details className="border border-line-strong rounded-lg p-4"><summary className="cursor-pointer text-ink font-medium">Run history and external handoffs</summary>
-      <ol className="mt-3 space-y-2 text-sm text-ink-secondary">{data.events.map(event => <li key={event.revision}>{event.at} · {event.event.replace(/_/g, ' ')} · revision {event.revision}</li>)}</ol>
-      <p className="mt-3 text-ink-muted">PARIKSHAK: {data.independent_validation.status}. BUCKET: {data.canonical_evidence.status}. SETU closure: {data.pmc_closure}.</p>
     </details>
+    <section aria-label="External handoffs" className="space-y-2">
+      <h3 className={paneTitleClass}>External handoffs</h3>
+      <ul className="space-y-1.5">{handoffs.map(([name, status]) => <li key={name} className="flex flex-wrap items-center gap-x-2">
+        <HolderMarker state="outside" size="dot" />
+        <span className="font-medium text-surface-100">{name}</span>
+        <span className="text-surface-300">{status.replace(/_/g, ' ')}, outside Builder</span>
+      </li>)}</ul>
+      <p className="text-surface-300">Local review does not replace PARIKSHAK validation or close a SETU assignment.</p>
+    </section>
   </div>;
 }

@@ -1,116 +1,72 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 export type Theme = 'light' | 'dark';
+const STORAGE_KEY = 'bhiv-theme';
+/** Key of the earlier upstream theme build (89bf44d). Read only, so a choice saved there still applies. */
+const LEGACY_STORAGE_KEY = 'bhiv_theme';
 
-export const THEME_STORAGE_KEY = 'bhiv_theme';
-
-export function getStoredTheme(): Theme | null {
-  if (typeof window === 'undefined') return null;
+function savedTheme(): Theme | null {
   try {
-    const saved = window.localStorage?.getItem(THEME_STORAGE_KEY);
-    if (saved === 'light' || saved === 'dark') return saved;
+    const value = window.localStorage.getItem(STORAGE_KEY) || window.localStorage.getItem(LEGACY_STORAGE_KEY);
+    return value === 'light' || value === 'dark' ? value : null;
   } catch {
-    /* storage unavailable */
+    return null;
   }
-  return null;
 }
 
-export function resolveInitialTheme(): Theme {
-  const stored = getStoredTheme();
-  if (stored) return stored;
-  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
-    try {
-      if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
-        return 'dark';
-      }
-    } catch {
-      /* matchMedia unavailable */
-    }
+function systemTheme(): Theme {
+  try {
+    return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+  } catch {
+    return 'dark';
   }
-  return 'light';
 }
 
-export function applyThemeToDocument(theme: Theme): void {
+/** Initial theme: an explicit saved choice, otherwise the operating-system preference. */
+export function initialTheme(): Theme {
+  if (typeof window === 'undefined') return 'dark';
+  return savedTheme() ?? systemTheme();
+}
+
+export function applyTheme(theme: Theme) {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
-  root.classList.toggle('dark', theme === 'dark');
-  root.classList.toggle('light', theme === 'light');
-  root.dataset.theme = theme;
-  root.style.colorScheme = theme;
+  root.classList.remove(theme === 'light' ? 'dark' : 'light');
+  root.classList.add(theme);
 }
 
-interface ThemeContextValue {
+interface ThemeValue {
   theme: Theme;
   setTheme: (theme: Theme) => void;
   toggleTheme: () => void;
 }
 
-const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
+const ThemeContext = createContext<ThemeValue>({ theme: 'dark', setTheme: () => {}, toggleTheme: () => {} });
 
-export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [theme, setThemeState] = useState<Theme>(() => resolveInitialTheme());
+export function ThemeProvider({ children }: { children: ReactNode }) {
+  const [theme, setThemeState] = useState<Theme>(initialTheme);
 
+  useEffect(() => applyTheme(theme), [theme]);
+
+  // Follow the OS only until the user makes an explicit choice.
   useEffect(() => {
-    applyThemeToDocument(theme);
-  }, [theme]);
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
-    const media = window.matchMedia('(prefers-color-scheme: dark)');
-    const onChange = (event: MediaQueryListEvent) => {
-      if (!getStoredTheme()) {
-        setThemeState(event.matches ? 'dark' : 'light');
-      }
-    };
-    if (typeof media.addEventListener === 'function') {
-      media.addEventListener('change', onChange);
-      return () => media.removeEventListener('change', onChange);
-    }
-    return undefined;
+    if (savedTheme() || typeof window === 'undefined' || !window.matchMedia) return;
+    const query = window.matchMedia('(prefers-color-scheme: light)');
+    const follow = () => { if (!savedTheme()) setThemeState(query.matches ? 'light' : 'dark'); };
+    query.addEventListener?.('change', follow);
+    return () => query.removeEventListener?.('change', follow);
   }, []);
 
   const setTheme = useCallback((next: Theme) => {
+    try { window.localStorage.setItem(STORAGE_KEY, next); } catch { /* per-viewer preference only */ }
     setThemeState(next);
-    applyThemeToDocument(next);
-    if (typeof window !== 'undefined') {
-      try {
-        window.localStorage?.setItem(THEME_STORAGE_KEY, next);
-      } catch {
-        /* storage unavailable */
-      }
-    }
   }, []);
 
-  const toggleTheme = useCallback(() => {
-    setTheme(theme === 'dark' ? 'light' : 'dark');
-  }, [theme, setTheme]);
-
-  return (
-    <ThemeContext.Provider value={{ theme, setTheme, toggleTheme }}>
-      {children}
-    </ThemeContext.Provider>
+  const value = useMemo(
+    () => ({ theme, setTheme, toggleTheme: () => setTheme(theme === 'light' ? 'dark' : 'light') }),
+    [theme, setTheme],
   );
-};
-
-export function useTheme(): ThemeContextValue {
-  const ctx = useContext(ThemeContext);
-  if (!ctx) {
-    const theme = resolveInitialTheme();
-    const applyStandalone = (next: Theme) => {
-      applyThemeToDocument(next);
-      try {
-        if (typeof window !== 'undefined' && window.localStorage) {
-          window.localStorage.setItem(THEME_STORAGE_KEY, next);
-        }
-      } catch {
-        // Ignore storage access errors in restricted/SSR environments.
-      }
-    };
-    return {
-      theme,
-      setTheme: applyStandalone,
-      toggleTheme: () => applyStandalone(theme === 'dark' ? 'light' : 'dark'),
-    };
-  }
-  return ctx;
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
+
+export const useTheme = () => useContext(ThemeContext);

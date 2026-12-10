@@ -1,302 +1,459 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  FolderGit2,
-  Terminal,
-  Shield,
-  Cpu,
-  Plus,
-  ArrowRight,
-  Code2,
-  Server,
-  FileCode,
-  ShieldCheck,
-  Loader2,
-} from 'lucide-react';
+import { Plus, RefreshCw } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 import { useHealth } from '../hooks/useHealth';
 import { useProjects } from '../hooks/useProjects';
-import { Card } from '../components/common/Card';
 import { Button } from '../components/common/Button';
-import { Badge } from '../components/common/Badge';
-import { EmptyState } from '../components/common/EmptyState';
-import { getAiProviderStatus, getApprovalPolicyStatus } from '../utils/aiWorkflow';
+import { ButtonLink } from '../components/common/ButtonLink';
+import { HolderMarker, runsByTurn } from '../components/route';
+import { TaskRow } from '../components/dashboard/TaskRow';
+import { useLoaded, useRouteContext } from '../components/dashboard/useWork';
+import { RUNS_LIMIT, laneOf, stackText, studioSteps } from '../components/dashboard/work';
+import { STUDIO_LABEL, agentsApi } from '../services/agents';
+import { codingStatus } from '../services/coding';
+import {
+  absoluteTime,
+  notificationKindLabel,
+  notificationLink,
+  notificationsApi,
+  relativeTime,
+} from '../services/notifications';
+import { tasksApi } from '../services/tasks';
+import type { AppNotification } from '../types/notifications';
+import type { BuilderTask } from '../types/tasks';
+import { getAiProviderStatus, getApprovalPolicyStatus, type StatusBadgeVariant } from '../utils/aiWorkflow';
 
+/** Rows shown per section; the rest are one link away. */
+const SHOWN = 5;
+/** GET /tasks returns at most this many tasks per page. */
+const TASK_PAGE = 50;
+
+/**
+ * A configured setting is not a verified outcome: a set-up provider or approval rule reads in
+ * ink, never success green. Amber means a setting is off and someone must act; rose that the
+ * request failed.
+ */
+const SETTING_TONE: Record<StatusBadgeVariant, string> = {
+  success: 'text-white',
+  cyan: 'text-white',
+  brand: 'text-white',
+  neutral: 'text-surface-300',
+  warning: 'text-amber-300',
+  error: 'text-rose-300',
+};
+
+const ROW_LINK = 'block px-4 py-3.5 transition-colors hover:bg-surface-800/50 focus-visible:-outline-offset-2 sm:px-5';
+const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
+
+function NeedsSection({
+  id,
+  title,
+  count,
+  children,
+  footer,
+}: {
+  id: string;
+  title: string;
+  count: number | null;
+  children: React.ReactNode;
+  footer?: React.ReactNode;
+}) {
+  return (
+    <section
+      aria-labelledby={`${id}-title`}
+      className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-surface-800 bg-surface-900"
+    >
+      <h3 id={`${id}-title`} className="border-b border-surface-800 px-4 py-3 text-base font-semibold text-white sm:px-5">
+        {title}
+        {count !== null && <span className="font-normal tabular-nums text-surface-400"> ({count})</span>}
+      </h3>
+      <div className="flex-1">{children}</div>
+      {footer && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-surface-800 px-4 py-3 text-sm text-surface-400 sm:px-5">
+          {footer}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** A section's state line: loading, empty, unavailable or a failed request (with how to retry). */
+function Note({ children, tone = 'quiet', live }: { children: React.ReactNode; tone?: 'quiet' | 'error'; live?: 'status' | 'alert' }) {
+  return (
+    <p role={live} className={`px-4 py-4 text-sm sm:px-5 ${tone === 'error' ? 'text-rose-300' : 'text-surface-300'}`}>
+      {children}
+    </p>
+  );
+}
+
+const FooterLink = ({ to, children }: { to: string; children: React.ReactNode }) => (
+  <Link to={to} className="font-medium text-brand-300 hover:underline">
+    {children}
+  </Link>
+);
+
+function Fact({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="grid gap-1 px-4 py-3 sm:grid-cols-[11rem_1fr] sm:gap-4 sm:px-5">
+      <dt className="text-sm font-medium text-surface-400">{label}</dt>
+      <dd className="min-w-0 space-y-1 text-sm text-surface-100">{children}</dd>
+    </div>
+  );
+}
+
+/** Opening a notification here marks it read, as the bell does; the bell's count catches up on its next check. */
+function openNotification(item: AppNotification) {
+  if (!item.read_at) void notificationsApi.markRead(item.id).catch(() => undefined);
+}
+
+/**
+ * The landing page: what needs you (tasks and coding runs whose next step is yours, agent
+ * versions waiting for approval or activation, your newest notifications), the environment in
+ * plain words, and recent projects.
+ * Every line comes from a record the API returned; a section that did not load says so.
+ */
 export const DashboardPage: React.FC = () => {
+  const { user } = useAuth();
   const { health, loading: healthLoading, error: healthError } = useHealth();
   const { projects, setActiveProjectId, loading: projectsLoading } = useProjects();
+  const [refresh, setRefresh] = useState(0);
+  const builder = !!user && user.role !== 'candidate';
+  const key = `${user?.id ?? ''}:${refresh}`;
 
-  const isConnected = !healthLoading && !healthError && health !== null;
+  // Plans waiting for this account as mentor (complete), then the newest active tasks.
+  const reviewTasks = useLoaded(builder ? () => tasksApi.list(false, 0, true) : null, key);
+  const activeTasks = useLoaded(builder ? () => tasksApi.list(false, 0) : null, key);
+  const agents = useLoaded(builder ? agentsApi.list : null, key);
+  const notifications = useLoaded(user ? () => notificationsApi.list({ limit: SHOWN }) : null, key);
+
+  const tasks = useMemo(() => {
+    const seen = new Set<string>();
+    const list: BuilderTask[] = [];
+    for (const state of [reviewTasks, activeTasks])
+      if (state?.status === 'ready')
+        for (const task of state.value)
+          if (!seen.has(task.id)) {
+            seen.add(task.id);
+            list.push(task);
+          }
+    return list;
+  }, [reviewTasks, activeTasks]);
+  const tasksSettled = reviewTasks?.status !== 'loading' && activeTasks?.status !== 'loading';
+  const work = useRouteContext({ user, tasks, tasksSettled, refreshKey: refresh });
+  const yourTasks = useMemo(
+    () => (work.ready ? tasks.filter((task) => laneOf(task, work.routeOf(task)) === 'yours') : []),
+    [work.ready, work.routeOf, tasks],
+  );
+  const taskError = [reviewTasks, activeTasks].find((state) => state?.status === 'error');
+  const activeFull = activeTasks?.status === 'ready' && activeTasks.value.length >= TASK_PAGE;
+
+  const runs = work.runs;
+  const yourRuns = useMemo(
+    () => (runs?.status === 'ready' ? runsByTurn(runs.runs, user?.id, work.nameOf).yours : []),
+    [runs, user?.id, work.nameOf],
+  );
+  const steps = agents?.status === 'ready' ? studioSteps(agents.value, user?.id ?? null) : [];
+
   const aiStatus = getAiProviderStatus(health, healthLoading, healthError);
   const approvalStatus = getApprovalPolicyStatus(health, healthLoading, healthError);
+  const connected = !healthLoading && !healthError && health !== null;
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto">
-      <Link
-        to="/tasks"
-        className="block rounded-xl border border-brand-200 dark:border-brand-500/40 bg-brand-50/70 dark:bg-brand-600/10 p-5 hover:bg-brand-100/70 dark:hover:bg-brand-600/20 transition-colors"
-      >
-        <span className="block text-xl font-semibold text-ink">Open the task workspace</span>
-        <span className="block text-base text-ink-secondary mt-2">
-          Plan assigned work, review seven-section guidance, and collect testing and handover
-          evidence.
-        </span>
-      </Link>
-      {/* Welcome & Platform Overview */}
-      <div className="rounded-xl border border-line bg-panel p-6 shadow-sm dark:shadow-xl relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-brand-500/10 rounded-full blur-3xl -z-10" />
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span className="text-xs font-mono uppercase tracking-wider text-brand-700 dark:text-brand-400 bg-brand-50 dark:bg-brand-500/10 px-2.5 py-0.5 rounded border border-brand-200 dark:border-brand-500/20">
-                Source review workspace
-              </span>
-              <span className="text-xs text-ink-muted font-mono">v0.1.0</span>
-            </div>
-            <h1 className="text-2xl font-bold text-ink tracking-tight">
-              BHIV Builder Agent Sandbox
-            </h1>
-            <p className="text-ink-muted text-xs sm:text-sm mt-1 max-w-2xl leading-relaxed">
-              Generate bounded source proposals, inspect changes, and record human approval with
-              persistent review evidence. Code execution is unavailable in this release.
-            </p>
-          </div>
-          <div className="flex items-center gap-3 shrink-0">
-            <Link to="/projects/new">
-              <Button variant="primary" icon={<Plus className="w-4 h-4" />}>
-                New Project
-              </Button>
-            </Link>
-            <Link to="/workspace">
-              <Button variant="secondary" icon={<Terminal className="w-4 h-4" />}>
-                Workspace
-              </Button>
-            </Link>
-          </div>
-        </div>
-      </div>
-
-      {/* Real-time System Status Row */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {/* Backend API Status */}
-        <Card
-          title="Backend Service"
-          subtitle="FastAPI Runtime"
-          icon={<Server className="w-4 h-4 text-brand-600 dark:text-brand-400" />}
-          footer={
-            <div className="flex items-center justify-between font-mono text-[11px]">
-              <span className="text-ink-muted">Endpoint:</span>
-              <span className="text-ink-secondary truncate max-w-[180px]">/api/v1/health</span>
-            </div>
-          }
-        >
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs text-ink-muted">Connection:</span>
-              {isConnected ? (
-                <Badge variant="success">Connected</Badge>
-              ) : healthLoading ? (
-                <Badge variant="warning">Checking...</Badge>
-              ) : (
-                <Badge variant="error">Disconnected</Badge>
-              )}
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-xs text-ink-muted">Python Environment:</span>
-              <span className="text-xs font-mono text-ink">
-                {health?.python_version ? `Python ${health.python_version}` : 'Unknown'}
-              </span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-xs text-ink-muted">Database configuration:</span>
-              <span className="text-xs font-mono text-ink">
-                {!health
-                  ? healthLoading
-                    ? 'Checking...'
-                    : 'Unavailable'
-                  : health.database_url_configured
-                    ? 'Configured'
-                    : 'Not Configured'}
-              </span>
-            </div>
-          </div>
-        </Card>
-
-        {/* AI Adapter Status */}
-        <Card
-          title="AI Provider Adapter"
-          subtitle="Inference Configuration"
-          icon={<Cpu className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />}
-          footer={
-            <div className="flex items-center justify-between font-mono text-[11px]">
-              <span className="text-ink-muted">Generation Gate:</span>
-              <span className={aiStatus.gateTextClass}>{aiStatus.gateLabel}</span>
-            </div>
-          }
-        >
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs text-ink-muted">Configured Provider:</span>
-              <Badge variant={aiStatus.badgeVariant}>{aiStatus.badgeLabel}</Badge>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-xs text-ink-muted">Pluggable Interface:</span>
-              <span
-                className={`text-xs font-mono ${aiStatus.state === 'unavailable' ? 'text-rose-700 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}`}
-              >
-                {aiStatus.state === 'unavailable' ? 'Offline' : 'Ready'}
-              </span>
-            </div>
-            <p className="text-[11px] text-ink-muted leading-relaxed">{aiStatus.description}</p>
-          </div>
-        </Card>
-
-        {/* Execution Sandbox Policy */}
-        <Card
-          title="Execution Sandbox"
-          subtitle="Security & Isolation"
-          icon={<Shield className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />}
-          footer={
-            <div className="flex items-center justify-between font-mono text-[11px]">
-              <span className="text-ink-muted">Approval Policy:</span>
-              <span className={`font-medium ${approvalStatus.textClass}`}>
-                {approvalStatus.policyLabel}
-              </span>
-            </div>
-          }
-        >
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs text-ink-muted">Human Approval:</span>
-              <Badge variant={approvalStatus.badgeVariant}>{approvalStatus.badgeLabel}</Badge>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-xs text-ink-muted">Code execution:</span>
-              <span className="text-xs font-mono text-ink">Unavailable</span>
-            </div>
-            <p className="text-[11px] text-ink-muted leading-relaxed">
-              AI proposals never write project files automatically; explicit human approval is
-              required before changes are applied.
-            </p>
-          </div>
-        </Card>
-      </div>
-
-      {/* Projects Overview Section */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-base font-semibold text-ink tracking-tight flex items-center gap-2">
-              <FolderGit2 className="w-4 h-4 text-brand-600 dark:text-brand-400" />
-              Software Projects
+    <div className="max-w-6xl space-y-10">
+      <section aria-labelledby="needs-you-title" className="space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="space-y-1">
+            <h2 id="needs-you-title" className="text-xl font-semibold text-white">
+              What needs you
             </h2>
-            <p className="text-xs text-ink-muted mt-0.5">
-              {projectsLoading
-                ? 'Loading projects from backend...'
-                : `${projects.length} project${projects.length === 1 ? '' : 's'} loaded from the backend`}
+            <p className="max-w-prose text-sm text-surface-400">
+              Tasks and coding runs whose next step is yours, agent versions waiting for approval or activation, and
+              your newest notifications.
             </p>
           </div>
-          <Link to="/projects">
-            <Button variant="ghost" size="sm" icon={<ArrowRight className="w-4 h-4" />}>
-              View All
-            </Button>
-          </Link>
+          <Button variant="outline" size="sm" icon={<RefreshCw aria-hidden="true" className="h-4 w-4" />} onClick={() => setRefresh((n) => n + 1)}>
+            Refresh
+          </Button>
         </div>
 
-        {projectsLoading ? (
-          <div className="flex items-center justify-center p-12 border border-line rounded-xl bg-panel text-xs font-mono text-ink-muted">
-            <Loader2 className="w-5 h-5 animate-spin mr-2 text-brand-500" />
-            Loading projects from backend database...
-          </div>
-        ) : projects.length === 0 ? (
-          <EmptyState
-            icon={<FolderGit2 className="w-6 h-6" />}
-            title="No projects initialized yet"
-            description="Create a project to submit a build instruction and review proposed source."
-            actionLabel="Create First Project"
-            onAction={() => {
-              window.location.hash = '#/projects/new';
-            }}
-          />
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {projects.slice(0, 3).map((project) => (
-              <Card
-                key={project.id}
-                title={project.name}
-                subtitle={`${project.language} • ${project.framework}`}
-                icon={<FileCode className="w-4 h-4 text-brand-600 dark:text-brand-400" />}
-                footer={
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-mono text-ink-muted">
-                      ID: {project.id.slice(0, 8)}...
-                    </span>
-                    <Link to="/workspace" onClick={() => setActiveProjectId(project.id)}>
-                      <span className="text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300 font-medium text-xs flex items-center gap-1">
-                        Open Workspace <ArrowRight className="w-3 h-3" />
-                      </span>
-                    </Link>
-                  </div>
-                }
-              >
-                <p className="text-xs text-ink-muted line-clamp-2 leading-relaxed">
-                  {project.description || 'No description provided.'}
-                </p>
-                <div className="mt-3 flex items-center gap-2">
-                  <Badge variant="brand" size="sm">
-                    {project.language}
-                  </Badge>
-                  <Badge variant="cyan" size="sm">
-                    {project.framework}
-                  </Badge>
-                  <Badge variant="neutral" size="sm">
-                    {project.status}
-                  </Badge>
-                </div>
-              </Card>
-            ))}
-          </div>
-        )}
-      </div>
+        <div className="grid gap-5 xl:grid-cols-2">
+          {builder && (
+            <NeedsSection
+              id="needs-tasks"
+              title="Tasks waiting on you"
+              count={taskError || !work.ready ? null : yourTasks.length}
+              footer={
+                <>
+                  <FooterLink to="/tasks">Open Task Workspace</FooterLink>
+                  {yourTasks.length > SHOWN && <span>{yourTasks.length - SHOWN} more are listed there.</span>}
+                  {activeFull && <span>Checked your {TASK_PAGE} newest active tasks.</span>}
+                </>
+              }
+            >
+              {taskError?.status === 'error' ? (
+                <Note tone="error" live="alert">
+                  Tasks did not load: {taskError.message} Press Refresh to try again.
+                </Note>
+              ) : !work.ready ? (
+                <Note live="status">Loading tasks…</Note>
+              ) : yourTasks.length === 0 ? (
+                <Note>
+                  No task is waiting on you.{' '}
+                  {tasks.length ? 'Task Workspace shows who holds the others.' : 'Start a task with New task in Task Workspace.'}
+                </Note>
+              ) : (
+                <ul className="divide-y divide-surface-800">
+                  {yourTasks.slice(0, SHOWN).map((task) => (
+                    <li key={task.id}>
+                      <TaskRow task={task} route={work.routeOf(task)} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </NeedsSection>
+          )}
 
-      {/* Quick Action Shortcuts Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Link to="/workspace" className="group">
-          <div className="p-4 rounded-xl border border-line bg-panel hover:bg-elevated/70 hover:border-brand-300 dark:hover:border-brand-500/40 shadow-sm transition-all">
-            <Terminal className="w-5 h-5 text-brand-600 dark:text-brand-400 mb-2 group-hover:scale-110 transition-transform" />
-            <h3 className="text-xs font-semibold text-ink">Builder Workspace</h3>
-            <p className="text-[11px] text-ink-muted mt-1">
-              Chat with agent and view project files.
+          {builder && (
+            <NeedsSection
+              id="needs-runs"
+              title="Coding runs waiting on you"
+              count={runs?.status === 'ready' ? yourRuns.length : null}
+              footer={
+                <>
+                  <FooterLink to="/coding">Open Coding Runtime</FooterLink>
+                  {yourRuns.length > SHOWN && <span>{yourRuns.length - SHOWN} more are listed there.</span>}
+                  {runs?.status === 'ready' && !runs.complete && <span>Checked your {RUNS_LIMIT} newest runs.</span>}
+                </>
+              }
+            >
+              {!runs || runs.status === 'loading' ? (
+                <Note live="status">Loading coding runs…</Note>
+              ) : runs.status === 'unavailable' ? (
+                <Note>{runs.message}.</Note>
+              ) : runs.status === 'error' ? (
+                <Note tone="error" live="alert">
+                  Coding runs did not load: {runs.message} Press Refresh to try again.
+                </Note>
+              ) : yourRuns.length === 0 ? (
+                <Note>No coding run is waiting on you. Runs you own or review appear here when the next step is yours.</Note>
+              ) : (
+                <ul className="divide-y divide-surface-800">
+                  {yourRuns.slice(0, SHOWN).map(({ run, turn }) => (
+                    <li key={run.id}>
+                      <Link to={`/coding?run=${encodeURIComponent(run.id)}`} className={ROW_LINK}>
+                        <span className="block break-words font-semibold text-white">{run.goal || run.task_ref}</span>
+                        <span className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-sm text-surface-400">
+                          <span className="break-all font-mono text-surface-300">{run.task_ref}</span>
+                          <span>{codingStatus(run.status)}</span>
+                        </span>
+                        <span className="mt-1.5 flex items-start gap-2 text-sm font-semibold text-brand-300">
+                          <HolderMarker state={turn.marker} size="dot" className="mt-1.5" />
+                          <span>
+                            {run.owner_id === user?.id ? 'Your turn as run owner' : 'Your turn as reviewer'}
+                            {turn.action ? `: ${lowerFirst(turn.action)}` : ''}
+                          </span>
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </NeedsSection>
+          )}
+
+          {builder && (
+            <NeedsSection
+              id="needs-agents"
+              title="Agent versions to approve or activate"
+              count={agents?.status === 'ready' ? steps.length : null}
+              footer={
+                <>
+                  <FooterLink to="/studio">Open Builder Studio</FooterLink>
+                  <span>{STUDIO_LABEL}.</span>
+                </>
+              }
+            >
+              {!agents || agents.status === 'loading' ? (
+                <Note live="status">Loading agent versions…</Note>
+              ) : agents.status === 'error' ? (
+                <Note tone="error" live="alert">
+                  Agent versions did not load: {agents.message} Press Refresh to try again.
+                </Note>
+              ) : steps.length === 0 ? (
+                <Note>No agent version is waiting for approval or activation.</Note>
+              ) : (
+                <ul className="divide-y divide-surface-800">
+                  {steps.slice(0, SHOWN).map((step) => (
+                    <li key={step.agent.id}>
+                      <Link to={`/studio?agent=${encodeURIComponent(step.agent.id)}`} className={ROW_LINK}>
+                        <span className="block break-words font-semibold text-white">{step.agent.name}</span>
+                        <span className={`mt-1 block text-sm ${step.yours ? 'font-semibold text-brand-300' : 'text-surface-200'}`}>
+                          {step.line}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </NeedsSection>
+          )}
+
+          <NeedsSection
+            id="needs-notifications"
+            title="Recent notifications"
+            count={null}
+            footer={<span>All your notifications are under the bell in the top bar.</span>}
+          >
+            {!notifications || notifications.status === 'loading' ? (
+              <Note live="status">Loading notifications…</Note>
+            ) : notifications.status === 'error' ? (
+              <Note tone="error" live="alert">
+                Notifications did not load: {notifications.message} Press Refresh to try again.
+              </Note>
+            ) : notifications.value.length === 0 ? (
+              <Note>No notifications yet. Assignments and review requests appear here.</Note>
+            ) : (
+              <ul className="divide-y divide-surface-800">
+                {notifications.value.slice(0, SHOWN).map((item) => {
+                  const link = notificationLink(item);
+                  const content = (
+                    <span className="flex items-start gap-2.5">
+                      <span
+                        aria-hidden="true"
+                        className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${item.read_at ? '' : 'bg-brand-500'}`}
+                      />
+                      <span className="min-w-0">
+                        <span className="block break-words text-sm font-semibold text-white">{item.title}</span>
+                        <span className="block text-sm text-surface-400">
+                          {!item.read_at && <span className="sr-only">Unread. </span>}
+                          {notificationKindLabel(item.kind)},{' '}
+                          <time dateTime={item.created_at} title={absoluteTime(item.created_at)}>
+                            {relativeTime(item.created_at)}
+                          </time>
+                        </span>
+                      </span>
+                    </span>
+                  );
+                  return (
+                    <li key={item.id}>
+                      {link ? (
+                        <Link to={link} onClick={() => openNotification(item)} className={ROW_LINK}>
+                          {content}
+                        </Link>
+                      ) : (
+                        <div className="px-4 py-3.5 sm:px-5">{content}</div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </NeedsSection>
+        </div>
+      </section>
+
+      <section aria-labelledby="environment-title" className="space-y-3">
+        <h2 id="environment-title" className="text-xl font-semibold text-white">
+          Environment
+        </h2>
+        <dl className="divide-y divide-surface-800 rounded-lg border border-surface-800 bg-surface-900">
+          <Fact label="Builder API">
+            {connected ? (
+              <p>
+                Connected
+                <span className="text-surface-400">
+                  {' '}
+                  ({health!.environment}, version {health!.version})
+                </span>
+              </p>
+            ) : healthLoading ? (
+              <p className="text-surface-300">Checking…</p>
+            ) : (
+              <p className="text-rose-300">Not reachable{healthError ? `: ${healthError}` : ''}</p>
+            )}
+          </Fact>
+          <Fact label="AI provider">
+            <p className={SETTING_TONE[aiStatus.badgeVariant]}>{aiStatus.badgeLabel}</p>
+            <p className={SETTING_TONE[aiStatus.badgeVariant]}>{aiStatus.gateLabel}</p>
+            <p className="max-w-prose text-surface-400">{aiStatus.description}</p>
+          </Fact>
+          <Fact label="Human approval">
+            <p className={SETTING_TONE[approvalStatus.badgeVariant]}>{approvalStatus.badgeLabel}</p>
+            <p className="max-w-prose text-surface-400">The operator sets this on the server.</p>
+          </Fact>
+          <Fact label="Code execution">
+            <p className="max-w-prose">
+              Builder Workspace proposals are reviewed as text and never run. Coding Runtime runs fixed tests in an
+              isolated container after the run owner approves the exact plan, when the operator has enabled it.
             </p>
-          </div>
-        </Link>
-        <Link to="/editor" className="group">
-          <div className="p-4 rounded-xl border border-line bg-panel hover:bg-elevated/70 hover:border-brand-300 dark:hover:border-brand-500/40 shadow-sm transition-all">
-            <Code2 className="w-5 h-5 text-indigo-600 dark:text-indigo-400 mb-2 group-hover:scale-110 transition-transform" />
-            <h3 className="text-xs font-semibold text-ink">Code Editor</h3>
-            <p className="text-[11px] text-ink-muted mt-1">
-              Inspect and edit files with CodeMirror 6.
+          </Fact>
+          <Fact label="Python version">
+            <p>{health?.python_version ?? (healthLoading ? 'Checking…' : 'Unknown')}</p>
+          </Fact>
+          <Fact label="Database">
+            <p>
+              {!health
+                ? healthLoading
+                  ? 'Checking…'
+                  : 'Unavailable'
+                : health.database_url_configured
+                  ? 'Configured'
+                  : 'Not configured'}
             </p>
-          </div>
-        </Link>
-        <Link to="/sandbox" className="group">
-          <div className="p-4 rounded-xl border border-line bg-panel hover:bg-elevated/70 hover:border-brand-300 dark:hover:border-brand-500/40 shadow-sm transition-all">
-            <ShieldCheck className="w-5 h-5 text-emerald-600 dark:text-emerald-400 mb-2 group-hover:scale-110 transition-transform" />
-            <h3 className="text-xs font-semibold text-ink">Execution Sandbox</h3>
-            <p className="text-[11px] text-ink-muted mt-1">
-              Review approval gates and security policies.
+            <p className="max-w-prose text-surface-400">
+              Configured means a database address is set. Settings checks whether the database is ready.
             </p>
+          </Fact>
+        </dl>
+      </section>
+
+      <section aria-labelledby="projects-title" className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="projects-title" className="text-xl font-semibold text-white">
+            Recent projects
+          </h2>
+          <div className="flex flex-wrap items-center gap-4">
+            <Link to="/projects" className="text-sm font-medium text-brand-300 hover:underline">
+              All projects
+            </Link>
+            <ButtonLink to="/projects/new" variant="outline" size="sm" icon={<Plus aria-hidden="true" className="h-4 w-4" />}>
+              New Project
+            </ButtonLink>
           </div>
-        </Link>
-        <Link to="/settings" className="group">
-          <div className="p-4 rounded-xl border border-line bg-panel hover:bg-elevated/70 hover:border-brand-300 dark:hover:border-brand-500/40 shadow-sm transition-all">
-            <Server className="w-5 h-5 text-cyan-600 dark:text-cyan-400 mb-2 group-hover:scale-110 transition-transform" />
-            <h3 className="text-xs font-semibold text-ink">API Settings</h3>
-            <p className="text-[11px] text-ink-muted mt-1">
-              Configure endpoints and AI credentials.
-            </p>
-          </div>
-        </Link>
-      </div>
+        </div>
+        {projectsLoading ? (
+          <p role="status" className="text-sm text-surface-300">
+            Loading projects…
+          </p>
+        ) : projects.length === 0 ? (
+          <p className="rounded-lg border border-dashed border-surface-700 px-4 py-4 text-sm text-surface-300 sm:px-5">
+            No projects yet. A project holds the files a task is delivered in. Create one with New Project, or from a
+            task’s Delivery project panel.
+          </p>
+        ) : (
+          <ul className="divide-y divide-surface-800 rounded-lg border border-surface-800 bg-surface-900">
+            {projects.slice(0, 3).map((project) => (
+              <li key={project.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3.5 sm:px-5">
+                <div className="min-w-0">
+                  <p className="break-words font-semibold text-white">{project.name}</p>
+                  <p className="text-sm text-surface-400">{stackText(project)}</p>
+                  {project.description && (
+                    <p className="mt-0.5 max-w-prose text-sm text-surface-300 line-clamp-1">{project.description}</p>
+                  )}
+                </div>
+                <Link
+                  to="/workspace"
+                  onClick={() => setActiveProjectId(project.id)}
+                  className="shrink-0 text-sm font-medium text-brand-300 hover:underline"
+                >
+                  Open in Builder Workspace<span className="sr-only">: {project.name}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 };

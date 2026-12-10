@@ -1,0 +1,1135 @@
+{
+  "what": "Scratch visual-tour measurements of the Hand to hand build at commit 65c7a9e (not a repository test). Fixture data and explicit test doubles; see README.md.",
+  "captures": 64,
+  "text_elements_checked": 7272,
+  "per_capture": {
+    "light/login": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/0",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "light/dashboard": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/22",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "light/tasks": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/42",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "light/notifications-open": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/42",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "light/task-new": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/0",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "light/task-detail": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/12",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "light/task-detail-1600": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/12",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "light/task-mentor-turn": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/11",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "light/tasks-mentor": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/35",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "light/task-changes-requested": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/11",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "light/projects": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/0",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "light/project-new": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/0",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "light/workspace": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/0",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "light/editor": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/0",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "light/preview": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/0",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "light/sandbox": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/0",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "light/testing": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/0",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "light/history": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/0",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "light/settings": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/0",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "light/coding": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/10",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "light/coding-tests": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/10",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "light/coding-owner-turn": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/10",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "light/coding-reviewer": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/10",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "light/studio": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/5",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "light/phone390-login": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/0",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "light/phone390-tasks": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/35",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "light/phone390-task-detail": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/11",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "light/phone390-coding": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/10",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "light/phone320-login": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/0",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "light/phone320-tasks": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/35",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "light/phone320-task-detail": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/11",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "light/phone320-coding": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/10",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "dark/login": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/0",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "dark/dashboard": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/22",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "dark/tasks": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/42",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "dark/notifications-open": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/42",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "dark/task-new": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/0",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "dark/task-detail": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/12",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "dark/task-detail-1600": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/12",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "dark/task-mentor-turn": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/11",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "dark/tasks-mentor": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/35",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "dark/task-changes-requested": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/11",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "dark/projects": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/0",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "dark/project-new": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/0",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "dark/workspace": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/0",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "dark/editor": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/0",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "dark/preview": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/0",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "dark/sandbox": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/0",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "dark/testing": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/0",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "dark/history": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/0",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "dark/settings": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/0",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "dark/coding": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/10",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "dark/coding-tests": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/10",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "dark/coding-owner-turn": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/10",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "dark/coding-reviewer": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/10",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "dark/studio": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/5",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "dark/phone390-login": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/0",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "dark/phone390-tasks": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/35",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "dark/phone390-task-detail": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/11",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "dark/phone390-coding": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/10",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "dark/phone320-login": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/0",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "dark/phone320-tasks": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/35",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "dark/phone320-task-detail": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/11",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    },
+    "dark/phone320-coding": {
+      "overflowX": false,
+      "outsideMain": 0,
+      "h1": 1,
+      "skips": 0,
+      "low": 0,
+      "worst": null,
+      "fieldEdges": 0,
+      "markers": "0/10",
+      "unexplainedDisabled": 0,
+      "unnamed": 0,
+      "nested": 0
+    }
+  },
+  "sticky_task_page_1440x900": {
+    "before": {
+      "railTop": 298,
+      "scrollY": 0
+    },
+    "after": {
+      "scrollY": 1400,
+      "railTop": 108,
+      "railBottom": 556,
+      "saveBarTop": 653,
+      "saveBarBottom": 716,
+      "innerHeight": 900
+    },
+    "planScrolled": {
+      "scrollY": 660,
+      "saveBarTop": 837,
+      "saveBarBottom": 900,
+      "innerHeight": 900
+    }
+  },
+  "reduced_motion": {
+    "reduced": {
+      "coding": {
+        "running": 0,
+        "infinite": 0,
+        "classes": []
+      },
+      "task-detail": {
+        "running": 0,
+        "infinite": 0,
+        "classes": []
+      },
+      "tasks": {
+        "running": 0,
+        "infinite": 0,
+        "classes": []
+      }
+    },
+    "ambientInfiniteWithoutReduce": {
+      "tasks": 0,
+      "dashboard": 0
+    }
+  },
+  "fonts": {
+    "loaded": [
+      "Atkinson Hyperlegible Next Variable 200 800",
+      "Atkinson Hyperlegible Mono Variable 200 800"
+    ],
+    "requests": [
+      "/assets/atkinson-hyperlegible-next-latin-wght-normal-BcXVPD7q.woff2",
+      "/assets/atkinson-hyperlegible-mono-latin-wght-normal-CoA7y8X5.woff2"
+    ],
+    "bodyFont": "\"Atkinson Hyperlegible Next Variable\", system-ui, \"Segoe UI\", Roboto, sans-serif, \"Segoe UI Emoji\", \"Apple Color Emoji\""
+  },
+  "keyboard_focus": {
+    "light/login": {
+      "focused": 9,
+      "missing": [],
+      "weak": [],
+      "sample": [
+        "button \"Switch to dark theme\" 2px 7.81",
+        "button \"Sign in\" 2px 8.94",
+        "input \"name@example.com\" 2px 8.94",
+        "input \"INPUT\" 2px 8.94",
+        "button \"Sign in\" 2px 8.94",
+        "button \"Switch to dark theme\" 2px 7.81"
+      ]
+    },
+    "light/dashboard": {
+      "focused": 28,
+      "missing": [],
+      "weak": [],
+      "sample": [
+        "button \"Skip to main content\" 2px 7.81",
+        "button \"Collapse sidebar\" 2px 7.81",
+        "a \"Task Workspace\" 2px 7.81",
+        "a \"Projects\" 2px 7.81",
+        "a \"Builder Workspace\" 2px 7.81",
+        "a \"Coding Runtime\" 2px 7.81"
+      ]
+    },
+    "light/tasks": {
+      "focused": 28,
+      "missing": [],
+      "weak": [],
+      "sample": [
+        "button \"Skip to main content\" 2px 7.81",
+        "button \"Collapse sidebar\" 2px 7.81",
+        "a \"Task Workspace\" 2px 7.81",
+        "a \"Projects\" 2px 7.81",
+        "a \"Builder Workspace\" 2px 7.81",
+        "a \"Coding Runtime\" 2px 7.81"
+      ]
+    },
+    "light/task-detail": {
+      "focused": 28,
+      "missing": [],
+      "weak": [],
+      "sample": [
+        "button \"Skip to main content\" 2px 7.81",
+        "button \"Collapse sidebar\" 2px 7.81",
+        "a \"Task Workspace\" 2px 7.81",
+        "a \"Projects\" 2px 7.81",
+        "a \"Builder Workspace\" 2px 7.81",
+        "a \"Coding Runtime\" 2px 7.81"
+      ]
+    },
+    "light/coding-owner-turn": {
+      "focused": 27,
+      "missing": [],
+      "weak": [],
+      "sample": [
+        "button \"Reload run\" 2px 8.94",
+        "a \"Task79aa27f4\" 2px 8.94",
+        "a \"ProjectArithmetic delivery project\" 2px 8.94",
+        "button \"Approve this plan and file scope\" 2px 8.94",
+        "button \"Cancel and revoke run\" 2px 8.94",
+        "button \"Plan\" 2px 8.94"
+      ]
+    },
+    "light/studio": {
+      "focused": 28,
+      "missing": [],
+      "weak": [],
+      "sample": [
+        "button \"Skip to main content\" 2px 7.81",
+        "button \"Collapse sidebar\" 2px 7.81",
+        "a \"Task Workspace\" 2px 7.81",
+        "a \"Projects\" 2px 7.81",
+        "a \"Builder Workspace\" 2px 7.81",
+        "a \"Coding Runtime\" 2px 7.81"
+      ]
+    },
+    "dark/login": {
+      "focused": 9,
+      "missing": [],
+      "weak": [],
+      "sample": [
+        "button \"Switch to light theme\" 2px 5.38",
+        "button \"Sign in\" 2px 4.82",
+        "input \"name@example.com\" 2px 4.82",
+        "input \"INPUT\" 2px 4.82",
+        "button \"Sign in\" 2px 4.82",
+        "button \"Switch to light theme\" 2px 5.38"
+      ]
+    },
+    "dark/dashboard": {
+      "focused": 28,
+      "missing": [],
+      "weak": [],
+      "sample": [
+        "button \"Skip to main content\" 2px 5.38",
+        "button \"Collapse sidebar\" 2px 5.38",
+        "a \"Task Workspace\" 2px 5.38",
+        "a \"Projects\" 2px 5.38",
+        "a \"Builder Workspace\" 2px 5.38",
+        "a \"Coding Runtime\" 2px 5.38"
+      ]
+    },
+    "dark/tasks": {
+      "focused": 28,
+      "missing": [],
+      "weak": [],
+      "sample": [
+        "button \"Skip to main content\" 2px 5.38",
+        "button \"Collapse sidebar\" 2px 5.38",
+        "a \"Task Workspace\" 2px 5.38",
+        "a \"Projects\" 2px 5.38",
+        "a \"Builder Workspace\" 2px 5.38",
+        "a \"Coding Runtime\" 2px 5.38"
+      ]
+    },
+    "dark/task-detail": {
+      "focused": 28,
+      "missing": [],
+      "weak": [],
+      "sample": [
+        "button \"Skip to main content\" 2px 5.38",
+        "button \"Collapse sidebar\" 2px 5.38",
+        "a \"Task Workspace\" 2px 5.38",
+        "a \"Projects\" 2px 5.38",
+        "a \"Builder Workspace\" 2px 5.38",
+        "a \"Coding Runtime\" 2px 5.38"
+      ]
+    },
+    "dark/coding-owner-turn": {
+      "focused": 27,
+      "missing": [],
+      "weak": [],
+      "sample": [
+        "button \"Reload run\" 2px 4.82",
+        "a \"Task79aa27f4\" 2px 4.82",
+        "a \"ProjectArithmetic delivery project\" 2px 4.82",
+        "button \"Approve this plan and file scope\" 2px 4.82",
+        "button \"Cancel and revoke run\" 2px 4.82",
+        "button \"Plan\" 2px 4.82"
+      ]
+    },
+    "dark/studio": {
+      "focused": 28,
+      "missing": [],
+      "weak": [],
+      "sample": [
+        "button \"Skip to main content\" 2px 5.38",
+        "button \"Collapse sidebar\" 2px 5.38",
+        "a \"Task Workspace\" 2px 5.38",
+        "a \"Projects\" 2px 5.38",
+        "a \"Builder Workspace\" 2px 5.38",
+        "a \"Coding Runtime\" 2px 5.38"
+      ]
+    }
+  },
+  "sign_in_tabs_keyboard": {
+    "afterRight": {
+      "selected": "Create Account",
+      "focused": "Create Account",
+      "register": true
+    },
+    "afterHome": "Sign in"
+  },
+  "coding_tab_content_px": {
+    "1024x768": {
+      "onOpen": {
+        "visible": -82,
+        "content": 6507,
+        "docHeight": 768,
+        "docWidth": 1024,
+        "tabRows": 2
+      },
+      "plan": {
+        "visible": 378,
+        "content": 808,
+        "docHeight": 768,
+        "docWidth": 1024,
+        "tabRows": 2
+      },
+      "tests": {
+        "visible": 378,
+        "content": 6507,
+        "docHeight": 768,
+        "docWidth": 1024,
+        "tabRows": 2
+      }
+    },
+    "1280x720": {
+      "onOpen": {
+        "visible": 26,
+        "content": 1267,
+        "docHeight": 720,
+        "docWidth": 1280,
+        "tabRows": 1
+      },
+      "plan": {
+        "visible": 411,
+        "content": 708,
+        "docHeight": 720,
+        "docWidth": 1280,
+        "tabRows": 1
+      },
+      "tests": {
+        "visible": 411,
+        "content": 1267,
+        "docHeight": 720,
+        "docWidth": 1280,
+        "tabRows": 1
+      }
+    },
+    "1366x768": {
+      "onOpen": {
+        "visible": 122,
+        "content": 1258,
+        "docHeight": 768,
+        "docWidth": 1366,
+        "tabRows": 1
+      },
+      "plan": {
+        "visible": 483,
+        "content": 686,
+        "docHeight": 768,
+        "docWidth": 1366,
+        "tabRows": 1
+      },
+      "tests": {
+        "visible": 483,
+        "content": 1258,
+        "docHeight": 768,
+        "docWidth": 1366,
+        "tabRows": 1
+      }
+    }
+  },
+  "studio_first_screen_1366x768": {
+    "banner": 42,
+    "tabBarBottom": 579,
+    "docHeight": 1497
+  }
+}

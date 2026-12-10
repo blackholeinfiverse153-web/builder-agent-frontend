@@ -1,111 +1,67 @@
 import React, { useState } from 'react';
-import { Eye, RefreshCw, Smartphone, Tablet, Monitor } from 'lucide-react';
-import { Button } from '../components/common/Button';
-import { Badge } from '../components/common/Badge';
-import { EmptyState } from '../components/common/EmptyState';
+import { Monitor, Smartphone, Tablet } from 'lucide-react';
+import { ButtonLink } from '../components/common/ButtonLink';
 
+type Viewport = 'desktop' | 'tablet' | 'mobile';
+
+const VIEWPORTS: { value: Viewport; label: string; width: string; Icon: typeof Monitor }[] = [
+  { value: 'desktop', label: 'Full width', width: 'w-full', Icon: Monitor },
+  { value: 'tablet', label: 'Tablet width (768px)', width: 'max-w-[768px]', Icon: Tablet },
+  { value: 'mobile', label: 'Phone width (375px)', width: 'max-w-[375px]', Icon: Smartphone },
+];
+
+/**
+ * There is nothing to preview: Builder Workspace never starts the application it reviews, and
+ * Coding Runtime runs fixed tests without serving the application. The frame width control is
+ * kept for when a preview exists.
+ */
 export const PreviewPage: React.FC = () => {
-  const [viewport, setViewport] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
-  const [isRefreshing, setIsRefreshing] = useState(false);
-
-  const handleRefresh = () => {
-    setIsRefreshing(true);
-    setTimeout(() => setIsRefreshing(false), 800);
-  };
-
-  const getViewportWidth = () => {
-    switch (viewport) {
-      case 'mobile':
-        return 'max-w-[375px]';
-      case 'tablet':
-        return 'max-w-[768px]';
-      case 'desktop':
-      default:
-        return 'w-full';
-    }
-  };
+  const [viewport, setViewport] = useState<Viewport>('desktop');
+  const width = VIEWPORTS.find((item) => item.value === viewport)?.width ?? 'w-full';
 
   return (
-    <div className="space-y-4 max-w-7xl mx-auto h-[calc(100vh-6rem)] flex flex-col">
-      {/* Top Preview Controls */}
-      <div className="px-4 py-2.5 rounded-xl border border-line bg-panel flex flex-wrap items-center justify-between gap-3 shadow-sm">
-        <div className="flex items-center gap-3">
-          <Eye className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
-          <div className="flex items-center gap-1.5 px-3 py-1 bg-elevated border border-line rounded-md text-xs font-mono text-ink-muted">
-            <span className="w-2 h-2 rounded-full bg-amber-500 dark:bg-amber-400" />
-            <span>No application server connected</span>
-          </div>
-          <Badge variant="warning" size="sm">
-            Execution disabled
-          </Badge>
-        </div>
-
-        {/* Viewport Toggles */}
-        <div className="flex items-center gap-2">
-          <div className="flex items-center bg-elevated border border-line rounded-lg p-0.5">
+    <div className="flex h-[calc(100vh-6rem)] max-w-6xl flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-surface-800 bg-surface-900 px-4 py-2.5">
+        <p className="flex items-center gap-2 text-sm text-surface-300">
+          <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full border border-surface-400" />
+          No application is running
+        </p>
+        <div role="group" aria-label="Frame width" className="flex items-center gap-0.5 rounded-md border border-surface-700 p-0.5">
+          {VIEWPORTS.map(({ value, label, Icon }) => (
             <button
-              onClick={() => setViewport('desktop')}
-              className={`p-1.5 rounded text-xs transition-colors ${
-                viewport === 'desktop'
-                  ? 'bg-panel text-ink shadow-sm'
-                  : 'text-ink-muted hover:text-ink'
+              key={value}
+              type="button"
+              aria-pressed={viewport === value}
+              aria-label={label}
+              title={label}
+              onClick={() => setViewport(value)}
+              className={`rounded p-1.5 transition-colors ${
+                viewport === value ? 'bg-surface-800 text-white' : 'text-surface-400 hover:text-white'
               }`}
-              title="Desktop view (100%)"
             >
-              <Monitor className="w-3.5 h-3.5" />
+              <Icon aria-hidden="true" className="h-4 w-4" />
             </button>
-            <button
-              onClick={() => setViewport('tablet')}
-              className={`p-1.5 rounded text-xs transition-colors ${
-                viewport === 'tablet'
-                  ? 'bg-panel text-ink shadow-sm'
-                  : 'text-ink-muted hover:text-ink'
-              }`}
-              title="Tablet view (768px)"
-            >
-              <Tablet className="w-3.5 h-3.5" />
-            </button>
-            <button
-              onClick={() => setViewport('mobile')}
-              className={`p-1.5 rounded text-xs transition-colors ${
-                viewport === 'mobile'
-                  ? 'bg-panel text-ink shadow-sm'
-                  : 'text-ink-muted hover:text-ink'
-              }`}
-              title="Mobile view (375px)"
-            >
-              <Smartphone className="w-3.5 h-3.5" />
-            </button>
-          </div>
-
-          <Button
-            size="sm"
-            variant="outline"
-            icon={<RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />}
-            onClick={handleRefresh}
-            disabled
-          >
-            Refresh
-          </Button>
+          ))}
         </div>
       </div>
 
-      {/* Preview Surface Frame */}
-      <div className="flex-1 rounded-xl border border-line bg-elevated/60 p-4 flex items-center justify-center overflow-auto">
-        <div
-          className={`h-full border border-line rounded-lg bg-panel flex flex-col items-center justify-center p-8 transition-all duration-300 shadow-sm ${getViewportWidth()}`}
-        >
-          <EmptyState
-            icon={<Eye className="w-8 h-8 text-ink-muted" />}
-            title="Application Server Inactive"
-            description="This release reviews source without executing generated applications. No runtime preview is available."
-          />
-          <div className="mt-6 p-4 rounded-lg bg-elevated border border-line max-w-md w-full text-left font-mono text-[11px] text-ink-muted space-y-1.5">
-            <p className="text-ink-secondary font-semibold">
-              Source inspection is available in the workspace.
+      <div className="flex-1 overflow-auto rounded-lg border border-surface-800 bg-surface-950 p-4">
+        <div className={`mx-auto h-full rounded-lg border border-dashed border-surface-700 p-6 sm:p-8 ${width}`}>
+          <h2 className="text-lg font-semibold text-white">Nothing to preview</h2>
+          <div className="mt-2 max-w-prose space-y-2 text-sm text-surface-300">
+            <p>
+              Builder Workspace reviews proposed source as text. Approving a proposal saves its source; it never starts
+              the application, so there is no running application to show here.
             </p>
-            <p>Runtime isolation and port forwarding are not implemented.</p>
-            <p>Source approval does not launch an application.</p>
+            <p>
+              Coding Runtime runs fixed tests in an isolated container when the operator has enabled it. It does not
+              serve the application either.
+            </p>
+          </div>
+          <div className="mt-4">
+            <ButtonLink to="/workspace" variant="outline">
+              Open Builder Workspace
+            </ButtonLink>
           </div>
         </div>
       </div>

@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { useInRouterContext, useSearchParams } from 'react-router-dom';
 import {
   Terminal,
   FolderTree,
@@ -9,12 +10,14 @@ import {
   CheckCircle2,
   Trash2,
   Plus,
-  Check,
   X,
   FileDiff,
   ShieldCheck,
   Cpu,
   Loader2,
+  ArrowDown,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { useProjects } from '../hooks/useProjects';
 import { useHealth } from '../hooks/useHealth';
@@ -32,6 +35,7 @@ import { Button } from '../components/common/Button';
 import { Badge } from '../components/common/Badge';
 import { CodeMirrorEditor } from '../components/editor/CodeMirrorEditor';
 import { ReviewEvidence } from '../components/editor/ReviewEvidence';
+import { AI_TONE, APPROVAL_TONE } from '../components/layout/TopNav';
 import {
   executeApprovalAction,
   executePromptSubmission,
@@ -44,6 +48,266 @@ import {
   parseProposedChanges,
 } from '../utils/aiWorkflow';
 
+/** "delete" -> "Delete": action words in sentence case, never shouted. */
+const sentenceCase = (value: string) => (value ? value.charAt(0).toUpperCase() + value.slice(1).toLowerCase() : value);
+
+/** Who wrote a conversation message, in plain words. */
+const SENDER_LABEL: Record<string, string> = { system: 'System', user: 'You', agent: 'Builder agent' };
+
+/** True when a scroll container is within `threshold` px of its end. */
+export function isNearBottom(
+  el: Pick<HTMLElement, 'scrollTop' | 'scrollHeight' | 'clientHeight'>,
+  threshold = 96,
+) {
+  return el.scrollHeight - el.scrollTop - el.clientHeight <= threshold;
+}
+
+/**
+ * Scroll only `container` (never the page) until its end sentinel is in view. The sentinel
+ * is the container's last child, so this is "scroll to the newest item" without moving
+ * any outer scroll area.
+ */
+export function revealEnd(
+  container: Pick<HTMLElement, 'scrollTop' | 'getBoundingClientRect'>,
+  sentinel: Pick<HTMLElement, 'getBoundingClientRect'>,
+) {
+  const hidden = sentinel.getBoundingClientRect().bottom - container.getBoundingClientRect().bottom;
+  if (hidden > 0) container.scrollTop += hidden;
+}
+
+/** Ctrl+Enter or Cmd+Enter submits; plain Enter adds a line. Never during IME composition. */
+export function isSubmitShortcut(e: {
+  key: string;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  shiftKey?: boolean;
+  altKey?: boolean;
+  nativeEvent?: { isComposing?: boolean };
+}) {
+  return (
+    e.key === 'Enter' &&
+    (e.ctrlKey || e.metaKey) &&
+    !e.shiftKey &&
+    !e.altKey &&
+    !e.nativeEvent?.isComposing
+  );
+}
+
+/**
+ * Keeps a scroll container on its newest item while the reader is near the end. When they
+ * have scrolled up to read, new items do not move them; `unseen` reports that instead.
+ */
+function useFollowLatest(trigger: unknown, resetKey: unknown) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const endRef = useRef<HTMLDivElement>(null);
+  const following = useRef(true);
+  const [unseen, setUnseen] = useState(false);
+  const reveal = useCallback(() => {
+    if (containerRef.current && endRef.current) revealEnd(containerRef.current, endRef.current);
+  }, []);
+  const follow = useCallback(() => {
+    following.current = true;
+    setUnseen(false);
+    reveal();
+  }, [reveal]);
+  useEffect(() => {
+    following.current = true;
+    setUnseen(false);
+  }, [resetKey]);
+  useEffect(() => {
+    if (following.current) reveal();
+    else setUnseen(true);
+  }, [trigger, reveal]);
+  // The container also changes size (window resize, the proposal card moving between columns,
+  // the review details opening); a reader who is following stays on the newest item.
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      if (following.current) reveal();
+    });
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [reveal]);
+  const onScroll = useCallback(() => {
+    if (!containerRef.current) return;
+    following.current = isNearBottom(containerRef.current);
+    if (following.current) setUnseen(false);
+  }, []);
+  return { containerRef, endRef, onScroll, unseen, follow };
+}
+
+/** Applies `/workspace?project=<id>` (for example from a task's delivery project). */
+function ProjectFromQuery({
+  projectIds,
+  ready,
+  onSelect,
+}: {
+  projectIds: string[];
+  ready: boolean;
+  onSelect: (projectId: string) => void;
+}) {
+  const [params, setParams] = useSearchParams();
+  const requested = params.get('project');
+  const known = !!requested && projectIds.includes(requested);
+  useEffect(() => {
+    if (!requested || !known) return;
+    onSelect(requested);
+    // The selector owns the choice from here on; keep the address honest.
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.delete('project');
+        return next;
+      },
+      { replace: true },
+    );
+  }, [requested, known]);
+  return requested && ready && !known ? (
+    <p role="status" className="text-sm text-amber-300">
+      The linked project is not among your projects, so the current project stays selected.
+    </p>
+  ) : null;
+}
+
+/** Tailwind's `lg` breakpoint, where the workspace becomes three columns. */
+export const WIDE_LAYOUT_QUERY = '(min-width: 1024px)';
+
+/** Tracks a media query; without `matchMedia` (server rendering, tests) it reports `fallback`. */
+export function useMediaQuery(query: string, fallback = false) {
+  const read = () =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia(query).matches
+      : fallback;
+  const [matches, setMatches] = useState(read);
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const list = window.matchMedia(query);
+    const update = () => setMatches(list.matches);
+    update();
+    list.addEventListener?.('change', update);
+    return () => list.removeEventListener?.('change', update);
+  }, [query]);
+  return matches;
+}
+
+interface PendingProposalCardProps {
+  job: GenerationJobItem;
+  changes: ProposedChange[];
+  selectedPath: string | null;
+  approving: boolean;
+  rejecting: boolean;
+  onSelect: (change: ProposedChange) => void;
+  onApprove: () => void;
+  onReject: () => void;
+  /**
+   * `chat`: inside the conversation column (narrow screens).
+   * `review`: on top of the proposed-source preview (wide screens), so the conversation
+   * keeps the full height of its column.
+   */
+  placement?: 'chat' | 'review';
+}
+
+/**
+ * Human approval gate for a pending proposal. The proposed files come first, as chips in
+ * the header; the height is capped and only the explanation body scrolls, so the decision
+ * buttons always stay reachable.
+ */
+export function PendingProposalCard({
+  job,
+  changes,
+  selectedPath,
+  approving,
+  rejecting,
+  onSelect,
+  onApprove,
+  onReject,
+  placement = 'chat',
+}: PendingProposalCardProps) {
+  return (
+    <section
+      aria-label="Pending proposal review"
+      data-testid="pending-proposal"
+      data-placement={placement}
+      className={`flex min-h-[9.5rem] shrink flex-col overflow-hidden rounded-lg border border-amber-500/40 bg-amber-950/20 text-sm ${
+        placement === 'review' ? 'm-2 mb-0 max-h-[70%]' : 'mx-3 mt-3 max-h-[45%]'
+      }`}
+    >
+      <div className="shrink-0 space-y-2 border-b border-amber-500/20 px-3.5 py-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <FileDiff aria-hidden="true" className="w-4 h-4 text-amber-300" />
+          {/* The card's heading: its Current source / Proposed source parts are h3s. */}
+          <h2 className="font-semibold text-white">AI Proposed Code Changes</h2>
+          {/* Amber: a named person (you) must decide. */}
+          <Badge variant="warning">Waiting for your review</Badge>
+        </div>
+        {/* Files first: a long list scrolls inside this row instead of pushing the card. */}
+        <div
+          data-testid="pending-proposal-files"
+          className="flex max-h-[4.75rem] flex-wrap items-center gap-1.5 overflow-y-auto"
+        >
+          <span className="text-surface-400">Proposed Files ({changes.length}):</span>
+          {changes.map((change, idx) => (
+            <button
+              type="button"
+              key={idx}
+              title={change.path}
+              aria-pressed={selectedPath === change.path}
+              onClick={() => onSelect(change)}
+              className={`inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-md border px-2 py-0.5 text-left transition-colors ${
+                selectedPath === change.path
+                  ? 'bg-surface-800 font-semibold text-white border-surface-500'
+                  : 'bg-surface-950/40 text-surface-200 hover:bg-surface-900 border-surface-700'
+              }`}
+            >
+              <span className="truncate font-mono text-[13px]">{change.path}</span>
+              {/* The action in words; only a deletion is marked, since it removes source. */}
+              <Badge size="sm" variant={change.action === 'delete' ? 'error' : 'neutral'}>
+                {sentenceCase(change.action)}
+              </Badge>
+            </button>
+          ))}
+        </div>
+      </div>
+      {/* Padding lives on the inner wrapper so the scroll body itself can shrink to zero. */}
+      <div data-testid="pending-proposal-body" className="min-h-0 flex-1 overflow-y-auto">
+        <div className="space-y-2 px-3.5 py-2.5">
+          <p className="text-surface-300 break-words">
+            Model: {job.model || job.ai_provider || 'not recorded'}
+          </p>
+          {job.explanation && (
+            <p className="text-surface-300 bg-surface-950/60 p-2.5 rounded border border-surface-800 leading-relaxed whitespace-pre-wrap break-words">
+              {job.explanation}
+            </p>
+          )}
+        </div>
+      </div>
+      <div
+        data-testid="pending-proposal-actions"
+        className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-amber-500/20 px-3.5 py-2.5"
+      >
+        {/* Text-only buttons keep both decisions on one row in a ~400px-wide column. */}
+        <Button variant="outline" loading={rejecting} disabled={approving} onClick={onReject}>
+          Reject Proposal
+        </Button>
+        <Button
+          variant="primary"
+          loading={approving}
+          disabled={
+            rejecting ||
+            job.base_revision == null ||
+            !job.proposal_sha256 ||
+            !job.validation_json
+          }
+          onClick={onApprove}
+        >
+          Approve & Apply Changes
+        </Button>
+      </div>
+    </section>
+  );
+}
+
 export const WorkspacePage: React.FC = () => {
   const {
     activeProject,
@@ -52,11 +316,13 @@ export const WorkspacePage: React.FC = () => {
     currentFiles,
     filesLoading,
     filesError,
+    loading: projectsLoading,
     error: projectsError,
     addFile,
     deleteFile,
     fetchProjectFiles,
   } = useProjects();
+  const inRouter = useInRouterContext();
   const { health, loading: healthLoading, error: healthError } = useHealth();
   const aiStatus = getAiProviderStatus(health, healthLoading, healthError);
   const approvalStatus = getApprovalPolicyStatus(health, healthLoading, healthError);
@@ -276,6 +542,17 @@ export const WorkspacePage: React.FC = () => {
   const [testResults, setTestResults] = useState<TestResultRecord[]>([]);
   const [auditHistory, setAuditHistory] = useState<ActivityHistoryRecord[]>([]);
 
+  // Collapsible output panel. It starts collapsed (a reset project has no logs yet), so the
+  // conversation gets the room; the tab counts stay visible and any tab opens it.
+  const [outputOpen, setOutputOpen] = useState(false);
+  // Wide screens show the pending proposal above its source preview instead of in the chat.
+  const wide = useMediaQuery(WIDE_LAYOUT_QUERY);
+  const chatFollow = useFollowLatest(chatMessages, activeProject?.id);
+  const logFollow = useFollowLatest(
+    `${logs.length}:${logs[logs.length - 1]?.id}:${bottomTab}:${outputOpen}`,
+    activeProject?.id,
+  );
+
   useEffect(() => {
     let cancelled = false;
     setTestResults([]);
@@ -348,11 +625,16 @@ export const WorkspacePage: React.FC = () => {
     };
   }, [trackingJobId, activeProject?.id]);
 
-  // Handle prompt submission
-  const handleSendPrompt = async (e: React.FormEvent) => {
+  // Handle prompt submission (Submit button or Ctrl/Cmd+Enter)
+  const handleSendPrompt = (e: React.FormEvent) => {
     e.preventDefault();
+    void sendPrompt();
+  };
+  const sendPrompt = async () => {
     if (isSubmittingPrompt || trackingJobId || !promptInput.trim() || !activeProject) return;
     const operationScope = viewScope.current;
+    // The sender expects to see their instruction and the reply.
+    chatFollow.follow();
 
     const userText = promptInput.trim();
     const msgNonce = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -709,18 +991,45 @@ export const WorkspacePage: React.FC = () => {
     }
   };
 
+  const pendingCard =
+    pendingJob && proposedChanges.length > 0 ? (
+      <PendingProposalCard
+        job={pendingJob}
+        changes={proposedChanges}
+        selectedPath={selectedProposedFile?.path ?? null}
+        approving={isApproving}
+        rejecting={isRejecting}
+        onSelect={setSelectedProposedFile}
+        onApprove={handleApproveChanges}
+        onReject={handleRejectChanges}
+        placement={wide ? 'review' : 'chat'}
+      />
+    ) : null;
+
+  // Why Submit waits (said to screen readers next to the button).
+  const submitWait = !activeProject
+    ? 'Select or create a project first.'
+    : isSubmittingPrompt || trackingJobId
+      ? 'Wait for the current proposal to finish.'
+      : !promptInput.trim()
+        ? 'Write an instruction to submit.'
+        : null;
+
+  // lg: exactly the viewport below the 3.5rem top bar and the 1.5rem main padding (top and
+  // bottom). The minimum (32rem) is below the 616px a 1280x720 screen leaves, so the page
+  // itself only scrolls on screens shorter than about 616px.
   return (
-    <div className="min-h-[calc(100vh-5rem)] lg:h-[calc(100vh-5rem)] flex flex-col gap-3">
+    <div className="min-h-[calc(100vh-5.5rem)] lg:h-[calc(100vh-6.5rem)] lg:min-h-[32rem] flex flex-col gap-3">
       {/* Workspace Top Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-panel border border-line rounded-lg text-xs shrink-0 shadow-sm">
-        <div className="flex items-center gap-3 min-w-0 max-w-full">
-          <span className="font-mono text-ink-muted">Project:</span>
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-surface-900 border border-surface-800 rounded-lg text-sm shrink-0">
+        <div className="flex flex-wrap items-center gap-3 min-w-0 max-w-full">
+          <span className="text-surface-300">Project</span>
           {projects.length > 0 ? (
             <select
               aria-label="Active project"
               value={activeProject?.id || ''}
               onChange={(e) => setActiveProjectId(e.target.value)}
-              className="min-w-0 max-w-full bg-elevated border border-line-strong rounded px-2.5 py-1 text-xs text-ink focus:outline-none focus:border-brand-500 font-mono"
+              className="min-w-0 max-w-full rounded-md border border-surface-600 bg-surface-950 px-2.5 py-1 text-sm text-white"
             >
               {projects.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -729,160 +1038,161 @@ export const WorkspacePage: React.FC = () => {
               ))}
             </select>
           ) : (
-            <span className="text-amber-700 dark:text-amber-400 font-mono">No active project</span>
+            <span className="text-amber-300">No active project. Create one in Projects.</span>
           )}
-          {activeProject && (
-            <Badge variant="cyan" size="sm">
-              {activeProject.framework}
-            </Badge>
+          {activeProject && <Badge>{activeProject.framework}</Badge>}
+          {inRouter && (
+            <ProjectFromQuery
+              projectIds={projects.map((p) => p.id)}
+              ready={!projectsLoading}
+              onSelect={setActiveProjectId}
+            />
           )}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Settings as the API reports them, in the top bar's tones: a configured setting is
+              not a verified outcome, so it is never green; amber when it is off, rose when the
+              request failed. */}
           <span
-            className={`hidden sm:inline-flex items-center gap-1 text-[11px] font-mono px-2 py-0.5 rounded border ${
-              aiStatus.state === 'gemini'
-                ? 'text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-400/10 border-emerald-200 dark:border-emerald-400/20'
-                : aiStatus.state === 'unavailable'
-                  ? 'text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-400/10 border-rose-200 dark:border-rose-400/20'
-                  : aiStatus.state === 'none'
-                    ? 'text-amber-800 dark:text-amber-400 bg-amber-50 dark:bg-amber-400/10 border-amber-200 dark:border-amber-400/20'
-                    : 'text-cyan-800 dark:text-cyan-400 bg-cyan-50 dark:bg-cyan-400/10 border-cyan-200 dark:border-cyan-400/20'
-            }`}
+            className={`hidden sm:inline-flex items-center gap-1.5 rounded-md border border-surface-800 bg-surface-950 px-2 py-0.5 text-sm ${AI_TONE[aiStatus.state]}`}
           >
             {aiStatus.state === 'none' || aiStatus.state === 'unavailable' ? (
-              <AlertTriangle className="w-3 h-3" />
+              <AlertTriangle aria-hidden="true" className="w-3.5 h-3.5" />
             ) : (
-              <Cpu className="w-3 h-3" />
+              <Cpu aria-hidden="true" className="w-3.5 h-3.5" />
             )}
             AI Provider: {aiStatus.badgeLabel}
           </span>
           <span
-            className={`inline-flex items-center gap-1 text-[11px] font-mono px-2 py-0.5 rounded border ${
-              approvalStatus.state === 'required'
-                ? 'text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-400/10 border-emerald-200 dark:border-emerald-400/20'
-                : approvalStatus.state === 'unavailable'
-                  ? 'text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-400/10 border-rose-200 dark:border-rose-400/20'
-                  : 'text-amber-800 dark:text-amber-400 bg-amber-50 dark:bg-amber-400/10 border-amber-200 dark:border-amber-400/20'
-            }`}
+            className={`inline-flex items-center gap-1.5 rounded-md border border-surface-800 bg-surface-950 px-2 py-0.5 text-sm ${APPROVAL_TONE[approvalStatus.state]}`}
           >
-            <ShieldCheck className="w-3 h-3" /> Human Gate: {approvalStatus.badgeLabel}
+            <ShieldCheck aria-hidden="true" className="w-3.5 h-3.5" /> Human Gate: {approvalStatus.badgeLabel}
           </span>
         </div>
       </div>
 
       {reviewJob && <ReviewEvidence key={reviewJob.id} job={reviewJob} />}
       {trackingJobId && (
-        <p role="status" className="text-xs text-amber-700 dark:text-amber-300">
+        <p role="status" className="flex items-center gap-2 text-sm text-surface-200 shrink-0">
+          <Loader2 aria-hidden="true" className="w-4 h-4 shrink-0 motion-safe:animate-spin" />
           Generation is still running. Its recorded status is being checked; source has not been
           changed.
         </p>
       )}
-      {/* Main 3-Column Work Area */}
-      <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3 min-h-0">
+      {/* Main 3-Column Work Area: one row that fills the remaining height on large screens */}
+      <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-1 gap-3 min-h-0">
         {/* Left Column: File Explorer (3 cols) */}
-        <div className="lg:col-span-3 rounded-lg border border-line bg-panel flex flex-col overflow-hidden shadow-sm">
-          <div className="px-3 py-2 border-b border-line bg-elevated/60 flex items-center justify-between text-xs">
-            <span className="font-semibold text-ink-secondary font-mono flex items-center gap-1.5">
-              <FolderTree className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400" /> Files
+        <div className="lg:col-span-3 max-h-72 lg:max-h-none min-h-0 rounded-lg border border-surface-800 bg-surface-900 flex flex-col overflow-hidden">
+          <div className="shrink-0 px-3 py-2 border-b border-surface-800 flex items-center justify-between text-sm">
+            <span className="font-semibold text-surface-100 flex items-center gap-1.5">
+              <FolderTree aria-hidden="true" className="w-4 h-4 text-surface-400" /> Files
             </span>
             <div className="flex items-center gap-1">
               <button
+                type="button"
                 onClick={handleCreateFile}
                 disabled={!activeProject}
-                className="p-1 rounded text-ink-muted hover:text-brand-600 dark:hover:text-brand-300 hover:bg-subtle transition-colors disabled:opacity-50"
-                title="Create file"
+                className="p-1 rounded text-surface-300 hover:text-white hover:bg-surface-800 transition-colors disabled:text-surface-500 disabled:hover:bg-transparent"
+                title={activeProject ? 'Create file' : 'Create file (select a project first)'}
+                aria-label="Create file"
               >
-                <Plus className="w-3.5 h-3.5" />
+                <Plus aria-hidden="true" className="w-4 h-4" />
               </button>
-              <span className="text-[10px] font-mono text-ink-muted">
-                {currentFiles.length} items
+              <span className="text-sm tabular-nums text-surface-300">
+                {currentFiles.length} {currentFiles.length === 1 ? 'file' : 'files'}
               </span>
             </div>
           </div>
-          <div className="flex-1 p-2 overflow-y-auto space-y-0.5">
+          <div className="flex-1 min-h-0 p-2 overflow-y-auto space-y-0.5">
             {filesLoading ? (
-              <div className="p-4 flex items-center justify-center gap-2 text-xs font-mono text-ink-muted">
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-brand-500" />
-                <span>Loading files...</span>
+              <div className="p-4 flex items-center justify-center gap-2 text-sm text-surface-300">
+                <Loader2 aria-hidden="true" className="w-4 h-4 motion-safe:animate-spin" />
+                <span>Loading files…</span>
               </div>
             ) : filesError ? (
-              <p className="text-xs text-rose-700 dark:text-rose-400 p-2 font-mono text-center">
-                {filesError}
-              </p>
+              <p className="text-sm text-rose-300 p-2 break-words">{filesError}</p>
             ) : currentFiles.length > 0 ? (
               currentFiles.map((f) => {
                 const isSelected = selectedFile?.id === f.id && !selectedProposedFile;
+                // The file name is a real button (keyboard and screen readers reach it); the
+                // delete button sits beside it, never inside it.
                 return (
                   <div
                     key={f.id}
-                    onClick={() => {
-                      setSelectedFile(f);
-                      setSelectedProposedFile(null);
-                    }}
-                    className={`group flex items-center justify-between px-2 py-1 text-xs font-mono rounded cursor-pointer transition-colors ${
+                    className={`group flex items-center justify-between px-2 py-1 text-sm font-mono rounded transition-colors ${
                       isSelected
-                        ? 'bg-brand-50 text-brand-700 border border-brand-200 dark:bg-brand-600/20 dark:text-brand-300 dark:border-brand-500/30'
-                        : 'text-ink-muted hover:text-ink hover:bg-elevated border border-transparent'
+                        ? 'bg-surface-800 font-semibold text-white border border-surface-600'
+                        : 'text-surface-300 hover:text-white hover:bg-surface-800/40 border border-transparent'
                     }`}
                   >
-                    <div className="flex items-center gap-1.5 truncate">
+                    <button
+                      type="button"
+                      aria-current={isSelected ? 'true' : undefined}
+                      onClick={() => {
+                        setSelectedFile(f);
+                        setSelectedProposedFile(null);
+                      }}
+                      className="flex min-w-0 flex-1 items-center gap-1.5 rounded-sm text-left"
+                    >
                       <FileCode
-                        className={`w-3.5 h-3.5 shrink-0 ${
-                          isSelected ? 'text-brand-600 dark:text-brand-400' : 'text-ink-faint'
-                        }`}
+                        aria-hidden="true"
+                        className={`w-4 h-4 shrink-0 ${isSelected ? 'text-surface-200' : 'text-surface-400'}`}
                       />
                       <span className="truncate">{f.name}</span>
-                    </div>
+                    </button>
                     <button
+                      type="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         handleDeleteFile(f.id, f.path);
                       }}
-                      className="opacity-0 group-hover:opacity-100 p-0.5 rounded text-ink-muted hover:text-rose-600 dark:hover:text-rose-400 transition-opacity"
+                      className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-0.5 rounded text-surface-300 hover:text-rose-300 transition-opacity"
                       title="Delete file"
+                      aria-label={`Delete ${f.path}`}
                     >
-                      <Trash2 className="w-3 h-3" />
+                      <Trash2 aria-hidden="true" className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 );
               })
             ) : (
-              <p className="text-xs text-ink-muted p-2 font-mono text-center">
-                No files in project
+              <p className="text-sm text-surface-300 p-2">
+                No files yet. Use Create file above, or ask the agent to propose some.
               </p>
             )}
           </div>
         </div>
 
-        {/* Center Column: AI Prompt & Chat Area (5 cols) */}
-        <div className="lg:col-span-5 rounded-lg border border-line bg-panel flex flex-col overflow-hidden shadow-sm">
-          <div className="px-3 py-2 border-b border-line bg-elevated/60 flex items-center justify-between text-xs">
-            <span className="font-semibold text-ink-secondary font-mono flex items-center gap-1.5">
-              <Terminal className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400" /> Agent Conversation
+        {/* Center Column: AI Prompt & Chat Area (5 cols). Only the message list scrolls;
+            the column itself scrolls only as a fallback on very short screens. */}
+        <div
+          data-testid="workspace-chat-column"
+          className="lg:col-span-5 h-[70vh] min-h-[26rem] lg:h-auto lg:min-h-0 rounded-lg border border-surface-800 bg-surface-900 flex flex-col overflow-y-auto"
+        >
+          <div className="shrink-0 px-3 py-2 border-b border-surface-800 flex items-center justify-between gap-2 text-sm">
+            <span className="font-semibold text-surface-100 flex items-center gap-1.5">
+              <Terminal aria-hidden="true" className="w-4 h-4 text-surface-400" /> Agent Conversation
             </span>
-            <span className="text-[10px] font-mono text-ink-muted">
-              {isSubmittingPrompt
-                ? 'Generating...'
-                : isLoadingPrompts
-                  ? 'Loading...'
-                  : 'FastAPI Backend'}
-            </span>
+            {(isSubmittingPrompt || isLoadingPrompts) && (
+              <span className="flex items-center gap-1.5 text-sm text-surface-300">
+                <Loader2 aria-hidden="true" className="w-3.5 h-3.5 motion-safe:animate-spin" />
+                {isSubmittingPrompt ? 'Generating…' : 'Loading…'}
+              </span>
+            )}
           </div>
 
           {/* Error Banner */}
           {(errorMessage || projectsError) && (
             <div
               role="alert"
-              className="p-2.5 mx-3 mt-3 rounded-lg bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs font-mono flex items-start gap-2"
+              className="shrink-0 max-h-32 overflow-y-auto p-2.5 mx-3 mt-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-300 text-sm flex items-start gap-2"
             >
-              <AlertTriangle className="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400 mt-0.5" />
-              <div className="flex-1 space-y-1">
+              <AlertTriangle aria-hidden="true" className="w-4 h-4 shrink-0 text-rose-300 mt-0.5" />
+              <div className="flex-1 min-w-0 space-y-1 break-words">
                 <p>{errorMessage || projectsError}</p>
                 {errorMessage && errorRetryHint && (
-                  <p className="text-[11px] text-rose-600 dark:text-rose-200/80">
-                    {errorRetryHint}
-                  </p>
+                  <p className="text-rose-200/80">{errorRetryHint}</p>
                 )}
               </div>
               {errorMessage && (
@@ -892,140 +1202,64 @@ export const WorkspacePage: React.FC = () => {
                     setErrorMessage(null);
                     setErrorRetryHint(null);
                   }}
-                  className="text-ink-muted hover:text-ink"
+                  className="text-surface-400 hover:text-white"
                   aria-label="Dismiss error"
                 >
-                  <X className="w-3.5 h-3.5" />
+                  <X className="w-4 h-4" />
                 </button>
               )}
             </div>
           )}
 
-          {/* Pending Changes Review Card (Phase 6 Human Approval Gate) */}
-          {pendingJob && proposedChanges.length > 0 && (
-            <div className="m-3 p-3.5 rounded-xl border border-amber-300 dark:border-amber-500/40 bg-amber-50/70 dark:bg-amber-950/20 backdrop-blur-md shadow-md space-y-3 font-mono text-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <FileDiff className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                  <span className="font-bold text-ink">AI Proposed Code Changes</span>
-                  <Badge variant="warning" size="sm">
-                    Pending Approval
-                  </Badge>
-                </div>
-                <span className="text-[10px] text-ink-muted">
-                  Model: {pendingJob.model || 'gemini'}
-                </span>
-              </div>
+          {/* Pending Changes Review Card (Phase 6 Human Approval Gate), narrow screens */}
+          {!wide && pendingCard}
 
-              {pendingJob.explanation && (
-                <p className="text-[11px] text-ink-secondary bg-panel p-2.5 rounded border border-line leading-relaxed font-sans">
-                  {pendingJob.explanation}
-                </p>
-              )}
-
-              {/* Proposed Files List */}
-              <div className="space-y-1">
-                <span className="text-[10px] text-ink-muted uppercase tracking-wider">
-                  Proposed Files ({proposedChanges.length}):
-                </span>
-                <div className="space-y-1">
-                  {proposedChanges.map((change, idx) => (
-                    <div
-                      key={idx}
-                      onClick={() => setSelectedProposedFile(change)}
-                      className={`flex items-center justify-between px-2.5 py-1.5 rounded cursor-pointer transition-colors ${
-                        selectedProposedFile?.path === change.path
-                          ? 'bg-amber-100 dark:bg-amber-500/20 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-500/30'
-                          : 'bg-panel text-ink-secondary hover:bg-elevated border border-line'
-                      }`}
-                    >
-                      <span className="truncate">{change.path}</span>
-                      <Badge
-                        size="sm"
-                        variant={
-                          change.action === 'create'
-                            ? 'success'
-                            : change.action === 'delete'
-                              ? 'error'
-                              : 'warning'
-                        }
-                      >
-                        {change.action.toUpperCase()}
-                      </Badge>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Action Buttons */}
-              <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-amber-200 dark:border-surface-800">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  loading={isRejecting}
-                  disabled={isApproving}
-                  onClick={handleRejectChanges}
-                  icon={<X className="w-3.5 h-3.5" />}
-                >
-                  Reject Proposal
-                </Button>
-                <Button
-                  size="sm"
-                  variant="primary"
-                  loading={isApproving}
-                  disabled={
-                    isRejecting ||
-                    pendingJob.base_revision == null ||
-                    !pendingJob.proposal_sha256 ||
-                    !pendingJob.validation_json
-                  }
-                  onClick={handleApproveChanges}
-                  icon={<Check className="w-3.5 h-3.5" />}
-                >
-                  Approve & Apply Changes
-                </Button>
-              </div>
-            </div>
-          )}
-
-          {/* Messages list */}
-          <div className="flex-1 p-3 overflow-y-auto space-y-3 font-mono text-xs">
+          {/* Messages list: the scroll container. It follows the newest message only while
+              the reader is near the end; the sentinel is always its last child. */}
+          <div
+            ref={chatFollow.containerRef}
+            onScroll={chatFollow.onScroll}
+            role="log"
+            aria-label="Agent conversation messages"
+            data-testid="workspace-messages"
+            className="min-h-0 flex-1 overflow-y-auto px-3 pt-3 space-y-3 text-sm"
+          >
             {chatMessages.map((msg) => (
               <div
                 key={msg.id}
                 className={`p-3 rounded-lg border ${
                   msg.sender === 'user'
-                    ? 'bg-brand-50 dark:bg-brand-950/40 border-brand-200 dark:border-brand-500/30 text-ink ml-4'
+                    ? 'bg-surface-800/60 border-surface-700 text-surface-100 ml-4'
                     : msg.sender === 'system'
-                      ? 'bg-elevated/70 border-line text-ink-muted'
-                      : 'bg-panel border-line text-ink-secondary mr-4'
+                      ? 'bg-surface-950/60 border-surface-800 text-surface-300'
+                      : 'bg-surface-950 border-surface-800 text-surface-200 mr-4'
                 }`}
               >
-                <div className="flex items-center justify-between text-[10px] text-ink-muted mb-1">
-                  <span className="font-bold uppercase tracking-wider text-brand-600 dark:text-brand-400">
-                    {msg.sender}
+                <div className="flex items-center justify-between gap-2 text-sm text-surface-400 mb-1">
+                  <span className="font-semibold text-surface-200">
+                    {SENDER_LABEL[msg.sender] ?? sentenceCase(msg.sender)}
                   </span>
-                  <span>{msg.timestamp}</span>
+                  <span className="tabular-nums">{msg.timestamp}</span>
                 </div>
-                <p className="whitespace-pre-wrap leading-relaxed">{msg.content}</p>
+                <p className="whitespace-pre-wrap break-words leading-relaxed">{msg.content}</p>
                 {msg.status === 'error' && (
                   <div className="mt-2 space-y-1">
                     <div
-                      className={`text-[10px] flex items-center gap-1 ${
+                      className={`flex items-center gap-1 ${
                         msg.metadata?.failureStatus === 'failed'
-                          ? 'text-rose-700 dark:text-rose-400'
-                          : 'text-amber-700 dark:text-amber-400'
+                          ? 'text-rose-300'
+                          : 'text-amber-300'
                       }`}
                     >
-                      <AlertTriangle className="w-3 h-3 shrink-0" />
-                      <span>
+                      <AlertTriangle aria-hidden="true" className="w-4 h-4 shrink-0" />
+                      <span className="font-medium">
                         {msg.metadata?.failureStatus === 'failed'
                           ? 'Generation Failed'
-                          : 'Action Notice / Blocked'}
+                          : 'Blocked'}
                       </span>
                     </div>
                     {msg.metadata?.failureHint && (
-                      <p className="text-[10px] text-ink-muted leading-relaxed">
+                      <p className="text-surface-300 leading-relaxed">
                         {msg.metadata.failureHint}
                       </p>
                     )}
@@ -1033,21 +1267,38 @@ export const WorkspacePage: React.FC = () => {
                 )}
               </div>
             ))}
+            {chatFollow.unseen && (
+              <button
+                type="button"
+                onClick={chatFollow.follow}
+                className="sticky bottom-2 mx-auto flex w-fit items-center gap-1.5 rounded-full border border-brand-500/40 bg-brand-600 px-3 py-1.5 text-sm font-medium text-on-accent shadow-overlay"
+              >
+                <ArrowDown aria-hidden="true" className="w-4 h-4" /> Jump to latest
+              </button>
+            )}
+            <div
+              ref={chatFollow.endRef}
+              data-testid="workspace-messages-end"
+              aria-hidden="true"
+              className="h-0"
+            />
           </div>
 
           {/* Prompt input form */}
           <form
             onSubmit={handleSendPrompt}
-            className="p-2 border-t border-line bg-elevated/50"
+            data-testid="workspace-prompt-form"
+            className="shrink-0 p-2 border-t border-surface-800"
           >
-            <div className="flex items-center gap-2">
-              <input
-                type="text"
+            <div className="flex items-stretch gap-2">
+              <textarea
                 aria-label="Build instruction"
+                aria-describedby="build-instruction-hint"
+                rows={2}
                 maxLength={4000}
                 placeholder={
                   isSubmittingPrompt
-                    ? 'AI generation in progress...'
+                    ? 'AI generation in progress…'
                     : activeProject
                       ? 'Instruct agent: "Add an endpoint /users with Pydantic model"...'
                       : 'Select or create a project first...'
@@ -1055,67 +1306,93 @@ export const WorkspacePage: React.FC = () => {
                 disabled={!activeProject || isSubmittingPrompt || !!trackingJobId}
                 value={promptInput}
                 onChange={(e) => setPromptInput(e.target.value)}
-                className="flex-1 min-w-0 bg-panel border border-line-strong rounded-lg px-3 py-2 text-xs text-ink placeholder-ink-faint focus:outline-none focus:border-brand-500 font-mono disabled:opacity-50"
+                onKeyDown={(e) => {
+                  if (!isSubmitShortcut(e)) return;
+                  e.preventDefault();
+                  void sendPrompt();
+                }}
+                className="flex-1 min-w-0 min-h-[3.75rem] max-h-40 resize-y rounded-md border border-surface-600 bg-surface-950 px-3 py-2 text-sm leading-relaxed text-white placeholder:text-surface-400 disabled:cursor-not-allowed disabled:border-surface-700 disabled:bg-surface-900 disabled:text-surface-300"
               />
-              <Button
-                type="submit"
-                variant="primary"
-                size="sm"
-                loading={isSubmittingPrompt}
-                disabled={
-                  !activeProject || !promptInput.trim() || isSubmittingPrompt || !!trackingJobId
-                }
-                icon={<Send className="w-3.5 h-3.5" />}
-              >
-                Submit
-              </Button>
+              <div className="flex shrink-0 flex-col items-end justify-between gap-1">
+                <Button
+                  type="submit"
+                  variant="primary"
+                  loading={isSubmittingPrompt}
+                  disabled={
+                    !activeProject || !promptInput.trim() || isSubmittingPrompt || !!trackingJobId
+                  }
+                  aria-describedby={submitWait ? 'build-instruction-wait' : undefined}
+                  icon={<Send className="w-4 h-4" />}
+                >
+                  Submit
+                </Button>
+                {/* Why Submit waits, for screen readers; sighted users see the empty box or its placeholder. */}
+                {submitWait && (
+                  <span id="build-instruction-wait" className="sr-only">
+                    {submitWait}
+                  </span>
+                )}
+                <p
+                  id="build-instruction-hint"
+                  className="text-sm text-surface-400 whitespace-nowrap"
+                  title="Ctrl+Enter (⌘+Enter on Mac) submits. Enter adds a new line."
+                >
+                  Ctrl+Enter
+                  <span className="sr-only"> (⌘+Enter on Mac) submits. Enter adds a new line.</span>
+                </p>
+              </div>
             </div>
           </form>
         </div>
 
-        {/* Right Column: Code & Diff Preview Panel (4 cols) */}
-        <div className="lg:col-span-4 rounded-lg border border-line bg-panel flex flex-col overflow-hidden shadow-sm">
-          <div className="px-3 py-2 border-b border-line bg-elevated/60 flex items-center justify-between text-xs">
-            <span className="font-semibold text-ink-secondary font-mono flex items-center gap-1.5 truncate">
+        {/* Right Column: Code & Diff Preview Panel (4 cols). On wide screens a pending
+            proposal's approval card sits on top of it, next to the source it would change. */}
+        <div
+          data-testid="workspace-preview-column"
+          className="lg:col-span-4 h-[60vh] min-h-[20rem] lg:h-auto lg:min-h-0 rounded-lg border border-surface-800 bg-surface-900 flex flex-col overflow-hidden"
+        >
+          {wide && pendingCard}
+          <div className="shrink-0 px-3 py-2 border-b border-surface-800 flex items-center justify-between gap-2 text-sm">
+            <span className="min-w-0 font-semibold text-surface-100 flex items-center gap-1.5">
               {selectedProposedFile ? (
                 <>
-                  <FileDiff className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-                  <span className="text-amber-700 dark:text-amber-300">
-                    Proposed: {selectedProposedFile.path}
+                  <FileDiff aria-hidden="true" className="w-4 h-4 text-amber-300 shrink-0" />
+                  <span className="truncate text-amber-300">
+                    Proposed: <span className="font-mono text-[13px]">{selectedProposedFile.path}</span>
                   </span>
                 </>
               ) : selectedFile ? (
                 <>
-                  <Eye className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400 shrink-0" />
-                  <span>{selectedFile.name}</span>
+                  <Eye aria-hidden="true" className="w-4 h-4 text-surface-400 shrink-0" />
+                  <span className="truncate font-mono text-[13px]">{selectedFile.name}</span>
                 </>
               ) : (
-                'Code Preview'
+                'Code preview'
               )}
             </span>
-            <span className="text-[10px] font-mono text-ink-muted">
+            <span className="shrink-0 text-sm text-surface-300">
               {selectedProposedFile
-                ? `${selectedProposedFile.action.toUpperCase()} (${selectedProposedFile.language})`
+                ? `${sentenceCase(selectedProposedFile.action)} (${selectedProposedFile.language})`
                 : selectedFile?.language || 'raw'}
             </span>
           </div>
-          <div className="flex-1 p-2 overflow-hidden bg-panel">
+          <div className="flex-1 min-h-0 p-2 overflow-hidden bg-surface-950">
             {selectedProposedFile ? (
-              <div className="h-full overflow-y-auto space-y-3 text-xs">
+              <div className="h-full overflow-y-auto space-y-3 text-sm">
                 <section aria-label="Current source">
-                  <h3 className="text-ink-muted mb-1">Current source</h3>
-                  <pre className="whitespace-pre-wrap break-words rounded border border-line bg-elevated p-2 text-ink-secondary">
+                  <h3 className="text-surface-300 mb-1">Current source</h3>
+                  <pre className="whitespace-pre-wrap break-words rounded border border-surface-800 p-2 text-surface-300">
                     {currentFiles.find((f) => f.path === selectedProposedFile.path)?.content ??
                       '(File does not exist)'}
                   </pre>
                 </section>
                 <section aria-label="Proposed source">
-                  <h3 className="text-amber-700 dark:text-amber-300 mb-1">
+                  <h3 className="text-amber-300 mb-1">
                     {selectedProposedFile.action === 'delete'
                       ? 'Proposed deletion'
                       : 'Proposed source'}
                   </h3>
-                  <pre className="whitespace-pre-wrap break-words rounded border border-amber-300 dark:border-amber-500/30 bg-elevated p-2 text-ink">
+                  <pre className="whitespace-pre-wrap break-words rounded border border-amber-500/30 p-2 text-surface-200">
                     {selectedProposedFile.action === 'delete'
                       ? 'This file will be deleted only after approval.'
                       : selectedProposedFile.content}
@@ -1129,103 +1406,155 @@ export const WorkspacePage: React.FC = () => {
                 readOnly={true}
               />
             ) : (
-              <div className="h-full flex items-center justify-center text-xs font-mono text-ink-muted">
-                Select a file from the explorer or review proposed AI changes
+              <div className="h-full flex items-center justify-center p-4 text-center text-sm text-surface-300">
+                Choose a file to read it here, or ask the agent for a change to review.
               </div>
             )}
           </div>
         </div>
       </div>
 
-      {/* Bottom Row: Logs & Output Panel */}
-      <div className="h-44 rounded-lg border border-line bg-panel flex flex-col overflow-hidden shrink-0 shadow-sm">
+      {/* Bottom Row: Logs & Output Panel (collapsible) */}
+      <section
+        aria-label="Workspace output"
+        data-testid="workspace-output"
+        className={`shrink-0 rounded-lg border border-surface-800 bg-surface-900 flex flex-col overflow-hidden ${
+          outputOpen ? 'h-48' : ''
+        }`}
+      >
         {/* Tab Header */}
-        <div className="px-3 py-1.5 border-b border-line bg-elevated/60 flex items-center justify-between text-xs">
+        <div className="shrink-0 px-3 py-1.5 border-b border-surface-800 flex flex-wrap items-center justify-between gap-2 text-sm">
           <div className="flex flex-wrap items-center gap-2">
             <button
-              onClick={() => setBottomTab('logs')}
-              className={`px-2.5 py-1 rounded font-mono text-xs transition-colors ${
+              type="button"
+              aria-pressed={bottomTab === 'logs'}
+              onClick={() => {
+                setBottomTab('logs');
+                setOutputOpen(true);
+              }}
+              className={`px-2.5 py-1 rounded text-sm transition-colors ${
                 bottomTab === 'logs'
-                  ? 'bg-panel text-ink font-medium shadow-sm border border-line'
-                  : 'text-ink-muted hover:text-ink'
+                  ? 'bg-surface-800 text-white font-semibold'
+                  : 'text-surface-300 hover:text-white'
               }`}
             >
               Workspace Logs ({logs.length})
             </button>
             <button
-              onClick={() => setBottomTab('tests')}
-              className={`px-2.5 py-1 rounded font-mono text-xs transition-colors ${
+              type="button"
+              aria-pressed={bottomTab === 'tests'}
+              onClick={() => {
+                setBottomTab('tests');
+                setOutputOpen(true);
+              }}
+              className={`px-2.5 py-1 rounded text-sm transition-colors ${
                 bottomTab === 'tests'
-                  ? 'bg-panel text-ink font-medium shadow-sm border border-line'
-                  : 'text-ink-muted hover:text-ink'
+                  ? 'bg-surface-800 text-white font-semibold'
+                  : 'text-surface-300 hover:text-white'
               }`}
             >
               Test Results ({testResults.length})
             </button>
             <button
-              onClick={() => setBottomTab('audit')}
-              className={`px-2.5 py-1 rounded font-mono text-xs transition-colors ${
+              type="button"
+              aria-pressed={bottomTab === 'audit'}
+              onClick={() => {
+                setBottomTab('audit');
+                setOutputOpen(true);
+              }}
+              className={`px-2.5 py-1 rounded text-sm transition-colors ${
                 bottomTab === 'audit'
-                  ? 'bg-panel text-ink font-medium shadow-sm border border-line'
-                  : 'text-ink-muted hover:text-ink'
+                  ? 'bg-surface-800 text-white font-semibold'
+                  : 'text-surface-300 hover:text-white'
               }`}
             >
               Audit History ({auditHistory.length})
             </button>
           </div>
-          <button
-            onClick={() => setLogs([])}
-            className="p-1 rounded text-ink-muted hover:text-rose-600 dark:hover:text-rose-400 transition-colors"
-            title="Clear logs"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-          </button>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setLogs([])}
+              className="p-1 rounded text-surface-300 hover:text-rose-300 transition-colors"
+              title="Clear logs"
+              aria-label="Clear logs"
+            >
+              <Trash2 aria-hidden="true" className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              aria-expanded={outputOpen}
+              aria-controls="workspace-output-body"
+              onClick={() => setOutputOpen((open) => !open)}
+              className="flex items-center gap-1 px-2 py-1 rounded text-surface-300 hover:text-white hover:bg-surface-800 transition-colors"
+            >
+              {outputOpen ? (
+                <ChevronDown aria-hidden="true" className="w-4 h-4" />
+              ) : (
+                <ChevronUp aria-hidden="true" className="w-4 h-4" />
+              )}
+              {outputOpen ? 'Hide output' : 'Show output'}
+            </button>
+          </div>
         </div>
 
         {/* Tab Body */}
-        <div className="flex-1 p-2.5 font-mono text-xs overflow-y-auto space-y-1 bg-panel">
+        <div
+          id="workspace-output-body"
+          hidden={!outputOpen}
+          ref={logFollow.containerRef}
+          onScroll={logFollow.onScroll}
+          className={`flex-1 min-h-0 px-2.5 pt-2.5 font-mono text-sm overflow-y-auto space-y-1 bg-surface-950 ${
+            bottomTab === 'logs' ? '' : 'pb-2.5'
+          }`}
+        >
           {bottomTab === 'logs' &&
             (logs.length === 0 ? (
-              <p className="text-ink-muted text-[11px]">No active logs.</p>
+              <p className="text-surface-300">No logs yet. Submitting an instruction records its steps here.</p>
             ) : (
               logs.map((log) => (
-                <div key={log.id} className="flex items-start gap-2 text-[11px] leading-relaxed">
-                  <span className="text-ink-muted shrink-0">[{log.timestamp}]</span>
+                <div key={log.id} className="flex items-start gap-2 leading-relaxed">
+                  <span className="text-surface-400 shrink-0 tabular-nums">[{log.timestamp}]</span>
+                  {/* Levels in words, not caps; your own saved change is a record, not a green verdict. */}
                   <span
-                    className={`font-semibold shrink-0 uppercase text-[10px] px-1 rounded ${
+                    className={`font-semibold shrink-0 px-1 rounded ${
                       log.level === 'warn'
-                        ? 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-400'
+                        ? 'bg-amber-500/15 text-amber-300'
                         : log.level === 'error'
-                          ? 'bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-400'
-                          : log.level === 'success'
-                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-400'
-                            : 'bg-brand-100 text-brand-700 dark:bg-brand-500/20 dark:text-brand-400'
+                          ? 'bg-rose-500/15 text-rose-300'
+                          : 'bg-surface-800 text-surface-200'
                     }`}
                   >
                     {log.level}
                   </span>
-                  <span className="text-ink-secondary">{log.message}</span>
+                  <span className="min-w-0 break-words text-surface-300">{log.message}</span>
                 </div>
               ))
             ))}
+          {/* End sentinel and bottom spacing of the log list (followed like the chat). */}
+          {bottomTab === 'logs' && (
+            <div ref={logFollow.endRef} aria-hidden="true" className="h-1.5" />
+          )}
 
           {bottomTab === 'tests' && (
-            <div className="space-y-1 text-[11px]">
+            <div className="space-y-1">
               {isLoadingMetadata ? (
-                <p className="text-ink-muted text-[11px] flex items-center gap-1.5">
-                  <Loader2 className="w-3 h-3 animate-spin" /> Loading test results...
+                <p className="text-surface-300 flex items-center gap-1.5">
+                  <Loader2 aria-hidden="true" className="w-4 h-4 motion-safe:animate-spin" /> Loading test results…
                 </p>
               ) : testResults.length === 0 ? (
-                <p className="text-ink-muted text-[11px]">
-                  No test runs recorded for this project in the backend database.
+                <p className="text-surface-300">
+                  No test runs recorded for this project. Builder Workspace never runs code; fixed
+                  tests run in Coding Runtime.
                 </p>
               ) : (
                 testResults.map((r) => (
+                  // Recorded counts in words: a failure is marked, a pass is not shown as verified.
                   <div
                     key={r.id}
-                    className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400"
+                    className={`flex items-center gap-2 ${r.failed_count > 0 ? 'text-rose-300' : 'text-surface-200'}`}
                   >
-                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                    <CheckCircle2 aria-hidden="true" className="w-4 h-4 shrink-0" />
                     <span>
                       {r.test_suite} [Passed: {r.passed_count}, Failed: {r.failed_count}] (
                       {r.duration_seconds.toFixed(2)}s)
@@ -1237,30 +1566,30 @@ export const WorkspacePage: React.FC = () => {
           )}
 
           {bottomTab === 'audit' && (
-            <div className="text-[11px] text-ink-muted space-y-1">
+            <div className="text-surface-400 space-y-1">
               {isLoadingMetadata ? (
-                <p className="text-ink-muted text-[11px] flex items-center gap-1.5">
-                  <Loader2 className="w-3 h-3 animate-spin" /> Loading audit history...
+                <p className="text-surface-300 flex items-center gap-1.5">
+                  <Loader2 aria-hidden="true" className="w-4 h-4 motion-safe:animate-spin" /> Loading audit history…
                 </p>
               ) : auditHistory.length === 0 ? (
-                <p className="text-ink-muted text-[11px]">No activity history logged yet.</p>
+                <p className="text-surface-300">No activity recorded for this project yet.</p>
               ) : (
                 auditHistory.map((h) => (
                   <div key={h.id} className="flex items-start gap-2 leading-relaxed">
-                    <span className="text-ink-muted shrink-0">
+                    <span className="text-surface-400 shrink-0 tabular-nums">
                       [{new Date(h.created_at).toLocaleTimeString()}]
                     </span>
-                    <span className="text-cyan-700 dark:text-cyan-400 font-semibold uppercase text-[10px]">
-                      {h.action_type}:
+                    <span className="text-surface-100 font-semibold shrink-0">
+                      {sentenceCase(h.action_type.replace(/_/g, ' '))}:
                     </span>
-                    <span className="text-ink-secondary">{h.description}</span>
+                    <span className="min-w-0 break-words text-surface-300">{h.description}</span>
                   </div>
                 ))
               )}
             </div>
           )}
         </div>
-      </div>
+      </section>
     </div>
   );
 };

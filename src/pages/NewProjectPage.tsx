@@ -1,9 +1,8 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { FolderPlus, ArrowLeft, Check, AlertCircle } from 'lucide-react';
 import { useProjects } from '../hooks/useProjects';
-import { Card } from '../components/common/Card';
 import { Button } from '../components/common/Button';
+import { FIELD_CLASS, FIELD_HINT_CLASS, FIELD_LABEL_CLASS } from '../components/common/fieldStyles';
 import { SupportedLanguage, SupportedFramework } from '../types';
 
 export const NewProjectPage: React.FC = () => {
@@ -21,11 +20,11 @@ export const NewProjectPage: React.FC = () => {
   const validate = () => {
     const errs: { name?: string } = {};
     if (!name.trim()) {
-      errs.name = 'Project name is required';
+      errs.name = 'Enter a project name.';
     } else if (name.length < 3) {
-      errs.name = 'Project name must be at least 3 characters';
+      errs.name = 'Use at least 3 characters.';
     } else if (!/^[a-zA-Z0-9-_]+$/.test(name)) {
-      errs.name = 'Project name can only contain letters, numbers, hyphens, and underscores';
+      errs.name = 'Use only letters, numbers, hyphens and underscores, for example ai-data-pipeline.';
     }
     setErrors(errs);
     return Object.keys(errs).length === 0;
@@ -47,133 +46,119 @@ export const NewProjectPage: React.FC = () => {
       });
       navigate('/workspace');
     } catch (err: any) {
-      setApiError(err.message || 'Failed to initialize project on backend server');
+      setApiError(err.message || 'The server did not confirm the new project.');
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <div className="max-w-2xl mx-auto space-y-6">
-      {/* Back button */}
-      <div>
-        <Link
-          to="/projects"
-          className="inline-flex items-center gap-1.5 text-xs font-mono text-ink-muted hover:text-ink transition-colors"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" /> Back to Projects Directory
-        </Link>
-      </div>
+    <div className="max-w-2xl space-y-6">
+      <Link to="/projects" className="text-sm font-medium text-brand-300 hover:underline">
+        All projects
+      </Link>
 
-      <Card
-        title="Create New Project"
-        subtitle="Initialize a structured sandbox project with starter files."
-        icon={<FolderPlus className="w-5 h-5 text-brand-600 dark:text-brand-400" />}
-      >
+      <header className="space-y-1.5">
+        <h2 className="text-xl font-semibold text-white">Create a project</h2>
+        <p className="max-w-prose text-base text-surface-300">
+          Creates a project with starter files. You can open it in Builder Workspace, or link it to a task as its
+          delivery project.
+        </p>
+      </header>
+
+      <form onSubmit={handleSubmit} noValidate className="space-y-5 rounded-lg border border-surface-800 bg-surface-900 p-5 sm:p-7">
         {apiError && (
-          <div className="mb-4 p-3 rounded-lg bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400" />
-            <span>{apiError}</span>
-          </div>
+          <p role="alert" className="rounded-md border border-rose-500/40 bg-rose-500/10 p-3 text-sm text-rose-200">
+            The project was not created: {apiError}
+          </p>
         )}
-        <form onSubmit={handleSubmit} className="space-y-5">
-          {/* Project Name Field */}
+
+        <div>
+          <label htmlFor="project-name" className={FIELD_LABEL_CLASS}>
+            Project name (required)
+          </label>
+          <input
+            id="project-name"
+            type="text"
+            required
+            placeholder="ai-data-pipeline"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            aria-invalid={errors.name ? true : undefined}
+            aria-describedby={errors.name ? 'project-name-error project-name-hint' : 'project-name-hint'}
+            className={`${FIELD_CLASS} mt-1.5 py-2 ${errors.name ? 'border-rose-500' : ''}`}
+          />
+          <p id="project-name-hint" className={`mt-1.5 ${FIELD_HINT_CLASS}`}>
+            Letters, numbers, hyphens and underscores; at least 3 characters.
+          </p>
+          {errors.name && (
+            <p id="project-name-error" className="mt-1 text-sm text-rose-300">
+              {errors.name}
+            </p>
+          )}
+        </div>
+
+        <div>
+          <label htmlFor="project-description" className={FIELD_LABEL_CLASS}>
+            Description (optional)
+          </label>
+          <textarea
+            id="project-description"
+            rows={3}
+            placeholder="What the application does, its main endpoints or who uses it"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            className={`${FIELD_CLASS} mt-1.5 resize-y py-2`}
+          />
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <label className="block text-xs font-medium text-ink-secondary mb-1.5">
-              Project Name <span className="text-rose-600 dark:text-rose-400">*</span>
+            <label htmlFor="project-language" className={FIELD_LABEL_CLASS}>
+              Language
             </label>
-            <input
-              type="text"
-              placeholder="e.g. ai-data-pipeline"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className={`w-full bg-elevated border rounded-lg px-3.5 py-2 text-xs text-ink placeholder-ink-faint focus:outline-none transition-colors ${
-                errors.name
-                  ? 'border-rose-500 focus:border-rose-500'
-                  : 'border-line-strong focus:border-brand-500'
-              }`}
-            />
-            {errors.name && (
-              <p className="text-[11px] text-rose-600 dark:text-rose-400 mt-1 flex items-center gap-1">
-                <AlertCircle className="w-3 h-3 shrink-0" /> {errors.name}
-              </p>
-            )}
+            <select
+              id="project-language"
+              value={language}
+              onChange={(e) => setLanguage(e.target.value as SupportedLanguage)}
+              className={`${FIELD_CLASS} mt-1.5 py-2`}
+            >
+              <option value="python">Python</option>
+              <option value="typescript">TypeScript</option>
+              <option value="javascript">JavaScript</option>
+              <option value="go">Go</option>
+              <option value="rust">Rust</option>
+            </select>
           </div>
 
-          {/* Description Field */}
           <div>
-            <label className="block text-xs font-medium text-ink-secondary mb-1.5">
-              Description (Optional)
+            <label htmlFor="project-framework" className={FIELD_LABEL_CLASS}>
+              Framework
             </label>
-            <textarea
-              rows={3}
-              placeholder="Describe the application goals, expected endpoints, or user requirements..."
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="w-full bg-elevated border border-line-strong rounded-lg p-3 text-xs text-ink placeholder-ink-faint focus:outline-none focus:border-brand-500 transition-colors resize-none"
-            />
-          </div>
-
-          {/* Language Selection */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-ink-secondary mb-1.5">
-                Programming Language
-              </label>
-              <select
-                value={language}
-                onChange={(e) => setLanguage(e.target.value as SupportedLanguage)}
-                className="w-full bg-elevated border border-line-strong rounded-lg px-3 py-2 text-xs text-ink focus:outline-none focus:border-brand-500"
-              >
-                <option value="python">Python</option>
-                <option value="typescript">TypeScript</option>
-                <option value="javascript">JavaScript</option>
-                <option value="go">Go</option>
-                <option value="rust">Rust</option>
-              </select>
-            </div>
-
-            {/* Framework Selection */}
-            <div>
-              <label className="block text-xs font-medium text-ink-secondary mb-1.5">
-                Framework Template
-              </label>
-              <select
-                value={framework}
-                onChange={(e) => setFramework(e.target.value as SupportedFramework)}
-                className="w-full bg-elevated border border-line-strong rounded-lg px-3 py-2 text-xs text-ink focus:outline-none focus:border-brand-500"
-              >
-                <option value="fastapi">FastAPI</option>
-                <option value="react">React</option>
-                <option value="express">Express</option>
-                <option value="node">Node.js Clean</option>
-                <option value="vanilla">Vanilla</option>
-              </select>
-            </div>
-          </div>
-
-          {/* Action buttons */}
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-line">
-            <Button
-              type="button"
-              variant="outline"
-              size="md"
-              onClick={() => navigate('/projects')}
+            <select
+              id="project-framework"
+              value={framework}
+              onChange={(e) => setFramework(e.target.value as SupportedFramework)}
+              className={`${FIELD_CLASS} mt-1.5 py-2`}
             >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              variant="primary"
-              size="md"
-              loading={submitting}
-              icon={<Check className="w-4 h-4" />}
-            >
-              {submitting ? 'Creating Project...' : 'Create Project'}
-            </Button>
+              <option value="fastapi">FastAPI</option>
+              <option value="react">React</option>
+              <option value="express">Express</option>
+              <option value="node">Node.js</option>
+              <option value="vanilla">Vanilla</option>
+            </select>
           </div>
-        </form>
-      </Card>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-end gap-3 border-t border-surface-800 pt-5">
+          <Button type="button" variant="outline" onClick={() => navigate('/projects')}>
+            Cancel
+          </Button>
+          <Button type="submit" variant="primary" loading={submitting}>
+            {submitting ? 'Creating project…' : 'Create project'}
+          </Button>
+        </div>
+      </form>
     </div>
   );
 };

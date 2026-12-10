@@ -149,6 +149,12 @@ export function formatHttpErrorMessage(
 interface RequestOptions extends RequestInit {
   skipAuth?: boolean;
   timeoutMs?: number;
+  /**
+   * The route signs in to another service on the user's behalf (the Niyantran link). Such a
+   * route reports that service's credential failures as 401 with a machine-readable `code`;
+   * Builder's own session failures carry none. Only the latter end the Builder session.
+   */
+  externalAuth?: boolean;
 }
 
 export async function apiRequest<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
@@ -189,10 +195,23 @@ async function requestBody<T>(
   options.signal?.addEventListener('abort', cancel, { once: true });
   try {
     const response = await fetch(url, { ...options, headers, signal: controller.signal });
+    let failureData: unknown = null;
+    let failureRead = false;
+    if (response.status === 401 && options.externalAuth) {
+      failureRead = true;
+      try {
+        failureData = await response.json();
+      } catch {
+        // No readable body: treated as Builder's own session failure below.
+      }
+    }
+    const externalFailure =
+      failureRead && typeof (failureData as { code?: unknown } | null)?.code === 'string';
     // An old request must not sign out a user who has since signed in again.
     if (
       response.status === 401 &&
       !options.skipAuth &&
+      !externalFailure &&
       token === getAuthToken() &&
       baseUrl === getApiBaseUrl()
     ) {
@@ -203,9 +222,9 @@ async function requestBody<T>(
     if (response.status === 204) return undefined as T;
 
     if (!response.ok) {
-      let data: unknown = null;
+      let data: unknown = failureData;
       try {
-        data = await response.json();
+        if (!failureRead) data = await response.json();
       } catch {
         // Keep the known HTTP failure, even when a proxy returns HTML or the
         // error body stalls. A 5xx remains uncertain to idempotent callers.
