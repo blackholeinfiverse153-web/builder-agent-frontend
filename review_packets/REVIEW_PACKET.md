@@ -1,3 +1,14 @@
+# Latest update: Riddhi Khatate individual completion & Chrome verification — 2026-12-09
+
+See [RIDDHI_COMPLETION_REPORT.md](RIDDHI_COMPLETION_REPORT.md) for the full requirement-by-requirement completion matrix across both task PDFs (verified against local `89bf44d` prior to merging `b064b34`).
+
+- **Entry point:** `src/main.tsx` → `src/App.tsx` (Task Workspace `/#/tasks`, Coding Runtime `/#/coding`, Source Review `/#/workspace`). Run `npm run dev` against backend `http://127.0.0.1:8000/api/v1`.
+- **Core execution flow:** `src/pages/CodingPage.tsx` · `src/components/editor/CodingEvidence.tsx` · `src/pages/TaskDetailPage.tsx`.
+- **Proof & evidence retained:** `npm test` **7/7 files, 63/63 tests passed**; `tsc -b --noEmit && npm run build` **passed**; `npm run test:browser` **41/41 Chrome checks passed (0 page errors)** using explicit offline AI/runner doubles (`evidence/riddhi-completion-2026-12-09/browser-results.json`, plus desktop/mobile screenshots and JSON/Markdown sample exports).
+- **Blocked / external limits:** Live in-app Docker coding execution and SumScript remain blocked pending Hemanth's Docker Linux daemon / `coding.local.json` setup, Harsha's SumScript handoff, Gate E reproduction, and external BHIV contracts.
+
+---
+
 # Review packet - frontend - 9 December 2026 (night): focus below the sticky top bar; demo honesty line restored
 
 **Overall status: PARTIAL**, not an accepted delivery. A fourth commit on `feat/governed-coding-runtime`, on top of `be5a354`.
@@ -19,6 +30,8 @@
 - **Label check:** every UI text that the demo check and `tests/niyantran_workflow.mjs` click or wait for exists in the source. Texts that belong to Niyantran's own web pages were excluded. `tests/niyantran_workflow.mjs` itself was not run.
 - **Unchanged:** the curated design screenshots in `review_packets/evidence/design-2026-12-09/`. This commit changes only focus scrolling and the accepted-run sentence, and none of those views shows either.
 - **Known, cosmetic:** the demo check crops some panels with `scrollIntoView({block: 'start'})`. The sticky top bar therefore covers the top edge of those crops (a non-focusable panel keeps no scroll margin).
+
+---
 
 # Review packet - frontend - 9 December 2026 (night): design evidence retaken on the final tree
 

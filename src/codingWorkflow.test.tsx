@@ -425,3 +425,14 @@ it('merges run events and model calls into one timeline in time order', () => {
   const executed = {...run, status: 'test_failed', details: {...run.details, agent, integrity: {flags: ['test_file_modified']}, execution: {commands: [{status: 'passed'}, {status: 'failed'}]}}} as unknown as CodingRun;
   expect(activitySummary(executed)).toBe('3 events, 1/2 commands passed, 1 integrity flag. Agent: dev:coding-agent@0.1 (not Registry approved)');
 });
+
+it('escapes HTML and script markup inside bounded failure diagnostics', () => {
+  const failure = {
+    code: 'invalid_output',
+    message: 'Proposal failed validation <script>bad</script>.',
+    details: {reason: 'schema_validation', fields: [{field: '<script>bad</script>', type: 'literal_error'}]},
+  };
+  const html = renderToStaticMarkup(<CodingFailureNotice failure={failure} />);
+  expect(html).toContain('&lt;script&gt;bad&lt;/script&gt;');
+  expect(html).not.toContain('<script>');
+});

@@ -1,0 +1,47 @@
+{
+  "schema_version": "bhiv.review-packet.v1",
+  "job_id": "0155edb5-29d5-4bf7-a54a-b3e60750d073",
+  "project_id": "dfece1df-aeff-488f-be5d-d6682945f726",
+  "base_revision": 0,
+  "current_revision": 0,
+  "request_sha256": "fa76e469b790b7905898e71fcaa7e48c1979df218682a8c64cd7a054c650e085",
+  "proposal_sha256": "1bd25c640eafc560055613e9cd2d46f6c8444cbc8ec03d67e1216fa448fa5220",
+  "provider": "gemini",
+  "model": "offline-browser-test-double",
+  "status": "pending_review",
+  "created_at": "2026-12-09T07:01:08.333372+00:00",
+  "decision": {
+    "actor_id": null,
+    "at": null,
+    "type": "pending"
+  },
+  "validation": {
+    "checks": [
+      {
+        "check": "python_ast_parse",
+        "path": "/service.py",
+        "status": "passed"
+      }
+    ],
+    "code_executed": false,
+    "functional_tests_run": false,
+    "independent_review": "not_recorded",
+    "schema_version": 1,
+    "scope": "Paths, action preconditions, size limits, Python and JSON syntax only.",
+    "security_review": "not_performed",
+    "status": "passed"
+  },
+  "independent_acceptance": "not_recorded",
+  "code_executed": false,
+  "deployment_performed": false,
+  "files": [
+    {
+      "path": "/service.py",
+      "content": "from fastapi import FastAPI\n\napp = FastAPI()\n\n@app.get(\"/health\")\ndef health():\n    return {\"status\": \"ok\"}\n",
+      "language": "python",
+      "action": "create",
+      "description": null,
+      "content_sha256": "8e1d72ddbd6a5cc115b4b3ff0b7b81d94c8dd33f18dffb410c189db05007b274"
+    }
+  ]
+}
