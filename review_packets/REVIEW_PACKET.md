@@ -1,3 +1,40 @@
+# Review packet - frontend - 10 December 2026: Stage 1 (honesty UI, command palette, daily AIM and end of day), merged with main
+
+**Overall status: PARTIAL**, not an accepted delivery. On `feat/governed-coding-runtime`:
+- `4269894`: Stage 1;
+- `b15cb8c`: merge of `main` `e0f5657` (another developer's coding workflow evidence and test, kept in full);
+- `c28a111`: the browser runner prefers `../upstream-backend`;
+- `1e80c36`: the browser suite declares its synthetic task text.
+
+The branch still contains `5793f99` (focus scroll margin and the honesty line), which is not yet in `main`.
+
+**What it adds:**
+- The honesty checks panel, with one acknowledgement per flag (Approve is disabled until each is ticked).
+- The completion chip: green only for a real container run.
+- The done dialog, offering the server's grounds.
+- Read-only base rules in Studio, and the data-use card.
+- Task text is not prefilled into a run unless the server allows it (decision 9a).
+- The Ctrl+K palette and Commands button, the task command bar, and `/` in the Workspace.
+- Today: AIM preview and confirm, end-of-day review (90% cap), the deep link with copy buttons, and the fill helper (pinned to Niyantran ae0ed40).
+- Byte-identical standards copies.
+
+**Verification** (on `1e80c36`):
+- `tsc -b`: exit 0.
+- vitest: **533 passed** in 32 files (532 of ours plus main's new escaping test).
+- `npm run build`: passed.
+- Standards gate P1: passed.
+- `npm run test:browser`: **69 checks passed**.
+- `npm run test:browser:daily`: **8 checks passed** (2026-12-10, 11:16Z).
+- Both browser runs used `BHIV_BACKEND_DIR` = `upstream-backend` at `fba2ae7`, the offline model and runner doubles and the FakeNiyantran double. Screenshots were kept out of tracked evidence.
+
+**Not run:**
+- hosted CI;
+- the opt-in fill-helper check against a real Niyantran page;
+- a screen-reader pass;
+- independent human acceptance.
+
+---
+
 # Latest update: Riddhi Khatate individual completion & Chrome verification — 2026-12-09
 
 See [RIDDHI_COMPLETION_REPORT.md](RIDDHI_COMPLETION_REPORT.md) for the full requirement-by-requirement completion matrix across both task PDFs (verified against local `89bf44d` prior to merging `b064b34`).
