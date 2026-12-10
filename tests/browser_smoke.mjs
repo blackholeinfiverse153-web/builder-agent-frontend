@@ -116,6 +116,11 @@ try {
     BACKEND_CORS_ORIGINS: uiBase,
     AI_PROVIDER: 'gemini',
     GEMINI_API_KEY: 'offline-test-double',
+    // Every task in this suite is a synthetic fixture and the model is an offline double, so the
+    // operator statement "task and Niyantran text here are synthetic test material" is true (it is
+    // honoured only with ENVIRONMENT test or development). Without it, decision 9a withholds task
+    // text from coding runs; that default is covered by src/taskTextPrefill.test.tsx.
+    MODEL_SYNTHETIC_DATA_CLASSES: 'task_text,niyantran_text',
     PROMPT_RATE_LIMIT_SECONDS: '0',
     REQUIRE_HUMAN_APPROVAL: 'true',
     BHIV_BROWSER_CODING_BASE: codingTemporary,
