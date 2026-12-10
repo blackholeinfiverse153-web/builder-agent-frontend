@@ -20,6 +20,7 @@ function download(value: unknown, filename: string) {
 export function CodingPage() {
   const { user } = useAuth();
   const [capabilities, setCapabilities] = useState<CodingCapabilities | null>(null);
+  const [capabilitiesLoading, setCapabilitiesLoading] = useState(true);
   const [runs, setRuns] = useState<CodingRunSummary[]>([]);
   const [run, setRun] = useState<CodingRun | null>(null);
   const [error, setError] = useState('');
@@ -45,6 +46,7 @@ export function CodingPage() {
 
   const load = useCallback(async () => {
     const current = epoch.current;
+    setCapabilitiesLoading(true);
     try {
       const next = await codingApi.capabilities();
       if (!mounted.current || current !== epoch.current) return;
@@ -53,7 +55,11 @@ export function CodingPage() {
         const items = await codingApi.list();
         if (mounted.current && current === epoch.current) setRuns(items);
       }
-    } catch (failure) { if (mounted.current && current === epoch.current) setError(errorText(failure)); }
+    } catch (failure) {
+      if (mounted.current && current === epoch.current) setError(errorText(failure));
+    } finally {
+      if (mounted.current && current === epoch.current) setCapabilitiesLoading(false);
+    }
   }, []);
 
   useEffect(() => {
@@ -112,9 +118,9 @@ export function CodingPage() {
   return <div className="max-w-6xl mx-auto space-y-6 text-base text-ink-secondary">
     <header><h1 className="text-2xl font-semibold text-ink">Coding Runtime</h1><p className="text-ink-muted mt-2">Inspect approved source, review a plan, run isolated tests and submit the result for review.</p><p className="text-sm text-ink-muted mt-2 break-all">Your account ID: {user?.id}</p></header>
     <div className="rounded-lg border border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/20 dark:text-amber-200 p-4"><strong>Development test workflow.</strong> BHIV platform handoffs are pending. This workspace cannot deploy code, approve its own work or close SETU assignments.</div>
-    {error && <div role="alert" className="rounded-lg border border-rose-300 bg-rose-50 text-rose-900 dark:border-red-700 dark:bg-red-950/20 dark:text-red-200 p-4">{error}</div>}
+    {error && <div role="alert" className="rounded-lg border border-rose-300 bg-rose-50 text-rose-900 dark:border-red-700 dark:bg-red-950/20 dark:text-red-200 p-4 flex flex-wrap items-center justify-between gap-3"><span>{error}</span>{!capabilities && <Button variant="outline" size="sm" onClick={() => { setError(''); void load(); }}>Retry capabilities</Button>}</div>}
     {busy && <p role="status" className="text-brand-700 dark:text-brand-300">{busy}…</p>}
-    {!capabilities && <p role="status" className="text-ink-muted">Loading server capabilities…</p>}
+    {!capabilities && capabilitiesLoading && <p role="status" className="text-ink-muted">Loading server capabilities…</p>}
     {capabilities && <>
       <section className={panel} aria-label="Runtime configuration">
         <div className="flex flex-wrap justify-between gap-3"><h2 className="text-lg font-semibold text-ink">Available capabilities</h2><Button variant="outline" onClick={() => { setError(''); void load(); }}>Refresh capabilities</Button></div>
@@ -139,6 +145,7 @@ export function CodingPage() {
           <label className="block">Server model profile<select required className={input} value={modelId} onChange={e => setModelId(e.target.value)}><option value="">Select provider/model</option>{capabilities.models.map(model => <option key={model.id} value={model.id} disabled={!model.configured}>{model.provider} / {model.model} · {model.version}{model.configured ? '' : ' · not configured'}</option>)}</select></label>
           <p className="text-sm text-ink-muted">Model profiles and credentials are configured by the backend operator. Keys never belong in this form.</p>
           <label className="block">Distinct reviewer account<select required className={input} value={reviewerId} onChange={e => setReviewerId(e.target.value)}><option value="">Select approved reviewer</option>{repository?.reviewer_ids.map(id => <option key={id} value={id}>{id}</option>)}</select></label>
+          {repository && repository.owner_operations && <p className="text-sm text-ink-muted">Permitted operations: <span className="font-mono text-ink-secondary">{repository.owner_operations.join(', ')}</span> · pinned commit <span className="font-mono">{repository.commit.slice(0, 12)}</span></p>}
           {repository && <fieldset className="space-y-2"><legend className="text-ink font-medium">Permitted file changes</legend>{repository.write_paths.map(name => <label key={name} className="flex items-center gap-3 text-sm"><input type="checkbox" checked={scope.includes(name)} onChange={e => setScope(current => e.target.checked ? [...current, name] : current.filter(p => p !== name))} />{name}</label>)}</fieldset>}
           <label className="block">Assignment<textarea required minLength={10} maxLength={6000} rows={3} className={input} value={goal} onChange={e => setGoal(e.target.value)} /></label>
           <label className="block">Acceptance criteria<textarea required minLength={5} maxLength={3000} rows={2} className={input} value={criteria} onChange={e => setCriteria(e.target.value)} /></label>
@@ -157,7 +164,7 @@ export function CodingPage() {
     </>}
     {run && <section className={panel} aria-label="Selected coding run">
       <div className="flex flex-wrap justify-between gap-3"><div><h2 className="text-xl font-semibold text-ink">{run.details.assignment.task_ref}</h2><p>{codingStatus(run.status)} · attempt {run.details.attempt_number}</p></div><div className="flex gap-2"><Button variant="outline" onClick={() => void selectRun(run.id)}>Reload run</Button><Button variant="outline" onClick={() => void exportData('evidence')}>Export evidence</Button></div></div>
-      <p>{run.details.assignment.goal}</p>
+      <p className="break-words">{run.details.assignment.goal}</p>
       <CodingEvidence run={run} />
       <div className="flex flex-wrap gap-3">
         {owner && ['inspected', 'planning'].includes(run.status) || owner && run.status === 'blocked' && !run.details.execution ? <Button disabled={!!busy} onClick={() => void act('Generating plan', () => codingApi.plan(user!.id, run))}>Generate implementation plan</Button> : null}

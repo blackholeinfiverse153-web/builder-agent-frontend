@@ -55,3 +55,60 @@ it('binds plan approval to the displayed revision and digest', async () => {
   expect(fetcher.mock.calls[0][0]).toContain('run%2Fsafe/approve-plan');
   expect(JSON.parse(fetcher.mock.calls[0][1].body)).toEqual({expected_revision: 4, plan_sha256: 'approved-digest'});
 });
+
+it('renders approval provenance, prompt provenance, diagnostics, attempts, and toolchain versions safely', () => {
+  const run = {
+    status: 'blocked',
+    details: {
+      assignment: {model_attempt_budget: 2},
+      agent: {id: 'dev', version: '1'},
+      model: {provider: 'gemini', model: 'gemini-3.5-flash-lite', version: 'declared'},
+      snapshot: {commit: 'abc', files: {}},
+      model_attempts: 1,
+      failure: {
+        code: 'invalid_output',
+        message: 'Proposal failed validation.',
+        details: {reason: 'schema_validation', fields: ['<script>bad</script>']},
+      },
+      planning_attempts: [
+        {attempt: 1, at: '2026-12-09T00:00:00Z', outcome: 'invalid_output', tokens_used: 120, resolved_model: 'gemini-3.5-flash-lite'},
+      ],
+      plan: {
+        summary: 'Bounded change',
+        steps: ['Step 1'],
+        risks: [],
+        changes: [],
+        instruction_sha256: 'inst-sha',
+        response_schema_sha256: 'schema-sha',
+      },
+      plan_sha256: 'plan-sha',
+      plan_approval: {
+        actor_id: 'owner-1',
+        at: '2026-12-09T00:01:00Z',
+        plan_sha256: 'plan-sha',
+        kind: 'authenticated_owner_action',
+      },
+      execution: {
+        started_at: '2026-12-09T00:02:00Z',
+        source_modified: true,
+        toolchain_versions: {python: 'Python 3.11.15', javascript: 'v22.23.5'},
+        commands: [],
+      },
+      commands: [],
+      events: [],
+      independent_validation: {status: 'pending'},
+      canonical_evidence: {status: 'not_submitted'},
+      pmc_closure: 'not_performed',
+    },
+  } as unknown as CodingRun;
+  const html = renderToStaticMarkup(<CodingEvidence run={run} />);
+  expect(html).toContain('schema_validation');
+  expect(html).toContain('&lt;script&gt;bad&lt;/script&gt;');
+  expect(html).toContain('Planning attempts (1)');
+  expect(html).toContain('Owner approval recorded');
+  expect(html).toContain('owner-1');
+  expect(html).toContain('inst-sha');
+  expect(html).toContain('schema-sha');
+  expect(html).toContain('Python 3.11.15');
+  expect(html).toContain('v22.23.5');
+});

@@ -13,6 +13,7 @@ export interface CodingRepository {
   write_paths: string[];
   reviewer_ids: string[];
   can_create: boolean;
+  owner_operations?: string[];
   allow_external_context: boolean;
   commands: CodingCommand[];
 }
@@ -21,8 +22,8 @@ export interface CodingCapabilities {
   mode: 'manual_test';
   enabled: boolean;
   repositories: CodingRepository[];
-  models: { id: string; provider: string; model: string; version: string; configured: boolean }[];
-  agent?: { id: string; version: string; supervisor: string; registry_status: string };
+  models: { id: string; provider: string; model: string; version: string; configured: boolean; native_inference_verified?: boolean | null }[];
+  agent?: { id: string; version: string; supervisor: string; instruction_version?: string; registry_status: string };
   toolchains: { language: string; status: string; authority_ref: string | null }[];
   integration_status: { component: string; status: string; live_verified: boolean }[];
   blockers: { code: string; message: string }[];
@@ -87,13 +88,14 @@ export interface CodingRun extends Omit<CodingRunSummary, 'task_ref' | 'reposito
     cost: number | null;
     snapshot: { commit: string; sha256: string; files: Record<string, string>; detected_languages?: Record<string, string>; unclassified_paths?: string[] };
     commands: CodingCommand[];
-    plan?: { summary: string; steps: string[]; risks: string[]; changes: { path: string; content: string; action: string }[] };
+    plan?: { summary: string; steps: string[]; risks: string[]; changes: { path: string; content: string; action: string }[]; instruction_sha256?: string; response_schema_sha256?: string };
     plan_sha256?: string;
-    plan_approval?: { actor_id: string; at: string; plan_sha256: string };
+    plan_approval?: { actor_id: string; at: string; plan_sha256: string; kind?: string };
     diff?: string;
-    execution?: { started_at: string; finished_at?: string; commands: CodingResult[]; source_modified: boolean; toolchain_versions: Record<string, string> };
+    execution?: { started_at: string; finished_at?: string; wall_seconds?: number; commands: CodingResult[]; source_modified: boolean; toolchain_versions: Record<string, string> };
     review?: { decision: string; comment: string; actor_id: string; at: string };
-    failure?: { code: string; message: string };
+    failure?: { code: string; message: string; details?: Record<string, unknown> };
+    planning_attempts?: { attempt: number; at: string; outcome: string; tokens_used?: number | null; resolved_model?: string | null; details?: Record<string, unknown> }[];
     events: { revision: number; event: string; at: string; status: string }[];
     independent_validation: { authority: string; status: string };
     canonical_evidence: { authority: string; status: string };

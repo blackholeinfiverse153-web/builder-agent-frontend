@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { createServer as createSocket } from 'node:net';
 import { spawn } from 'node:child_process';
-import { promises as fs } from 'node:fs';
+import { existsSync, promises as fs } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer-core';
@@ -12,12 +13,16 @@ import { runFoundationWorkflow } from './foundation_workflow.mjs';
 import { runCodingWorkflow } from './coding_workflow.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const backend = path.resolve(
-  process.env.BHIV_BACKEND_DIR || path.join(root, '../upstream-backend'),
-);
+const defaultBackend = existsSync(path.join(root, '../builder-agent-backend'))
+  ? path.join(root, '../builder-agent-backend')
+  : path.join(root, '../upstream-backend');
+const backend = path.resolve(process.env.BHIV_BACKEND_DIR || defaultBackend);
+const venvPython = path.join(backend, '.venv/Scripts/python.exe');
+const pythonExecutable = process.env.PYTHON || (existsSync(venvPython) ? venvPython : 'python');
 const cacheRoot = path.join(root, '.cache');
 await fs.mkdir(cacheRoot, { recursive: true });
 const temporary = await fs.mkdtemp(path.join(cacheRoot, 'browser-'));
+const codingTemporary = await fs.mkdtemp(path.join(os.tmpdir(), 'bhiv-coding-'));
 const schemaRecovery = process.argv.includes('--schema-recovery');
 const evidenceDir = process.env.BHIV_EVIDENCE_DIR
   ? path.resolve(process.env.BHIV_EVIDENCE_DIR)
@@ -100,13 +105,13 @@ try {
     GEMINI_API_KEY: 'offline-test-double',
     PROMPT_RATE_LIMIT_SECONDS: '0',
     REQUIRE_HUMAN_APPROVAL: 'true',
-    BHIV_BROWSER_CODING_BASE: temporary,
+    BHIV_BROWSER_CODING_BASE: codingTemporary,
     GROQ_API_KEY: '',
     OPENROUTER_API_KEY: '',
   };
   const startApi = (legacySchema = false) => {
     serverOutput = '';
-    apiProcess = spawn(process.env.PYTHON || 'python', ['tests/browser_server.py'], {
+    apiProcess = spawn(pythonExecutable, ['tests/browser_server.py'], {
       cwd: backend,
       windowsHide: true,
       env: { ...apiEnv, BHIV_BROWSER_LEGACY_SCHEMA: legacySchema ? '1' : '0' },
@@ -189,7 +194,7 @@ try {
     apiProcess.kill();
     await stopped;
     const preparation = spawn(
-      process.env.PYTHON || 'python',
+      pythonExecutable,
       ['scripts/start_local.py', '--prepare-only'],
       {
         cwd: backend,
@@ -494,4 +499,6 @@ try {
   if (!path.resolve(temporary).startsWith(path.resolve(cacheRoot) + path.sep))
     throw new Error('Unsafe temporary path');
   await fs.rm(temporary, { recursive: true, force: true });
+  if (path.resolve(codingTemporary).startsWith(path.resolve(os.tmpdir()) + path.sep))
+    await fs.rm(codingTemporary, { recursive: true, force: true });
 }

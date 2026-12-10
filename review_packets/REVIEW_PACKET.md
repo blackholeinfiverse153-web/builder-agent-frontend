@@ -1,3 +1,15 @@
+# Latest update: Riddhi Khatate individual completion & Chrome verification — 2026-12-09
+
+See [RIDDHI_COMPLETION_REPORT.md](RIDDHI_COMPLETION_REPORT.md) for the full requirement-by-requirement completion matrix across both task PDFs.
+
+- **Entry point:** `src/main.tsx` → `src/App.tsx` (Task Workspace `/#/tasks`, Coding Runtime `/#/coding`, Source Review `/#/workspace`). Run `npm run dev` against backend `http://127.0.0.1:8000/api/v1`.
+- **Core execution flow:** `src/pages/CodingPage.tsx` (assignment intake, repository permission summary, capability retry UX, distinct review) · `src/components/editor/CodingEvidence.tsx` (diff, prompt/approval provenance, diagnostics, attempts, toolchain versions, raw execution logs) · `src/pages/TaskDetailPage.tsx` (7-section plan editing, approval invalidation, records & exports).
+- **What was built/updated:** Synced `src/types/coding.ts`, `CodingPage.tsx`, and `CodingEvidence.tsx` with Dec 8 backend provenance/diagnostic/toolchain fields; fixed capability-error retry UX and 390px mobile token wrapping; aligned `tests/browser_smoke.mjs` / `tests/coding_workflow.mjs` for `builder-agent-backend` and clean OS temp isolation.
+- **Proof & test results:** `npm test` **7/7 files, 63/63 tests passed**; `tsc -b --noEmit && npm run build` **passed**; `npm run test:browser` **41/41 Chrome checks passed (0 page errors)** using explicit offline AI/runner doubles (`evidence/riddhi-completion-2026-12-09/browser-results.json`, plus fresh desktop/mobile screenshots and JSON/Markdown sample exports).
+- **Blocked / external limits:** Live in-app Docker coding execution and SumScript remain blocked pending Hemanth's Docker Linux daemon / `coding.local.json` setup, Harsha's SumScript handoff, Gate E reproduction, and external BHIV contracts.
+
+---
+
 # Latest delivery: governed Coding Runtime - 2026-12-05
 
 Read [CODING_REVIEW_PACKET.md](CODING_REVIEW_PACKET.md) for the current paired workflow, actual unit/build checks and browser/runtime acceptance blockers. Older entries below are historical and do not establish acceptance of the new coding workflow.

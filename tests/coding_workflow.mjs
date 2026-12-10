@@ -8,9 +8,14 @@ export async function runCodingWorkflow({page, click, waitText, textVisible, unt
     const response = await fetch(apiBase + '/auth/login', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({email: `coding-${role}-fixture@example.com`, password: 'coding-fixture-password'})});
     assert.equal(response.status, 200);
     const {access_token: token} = await response.json();
-    await page.evaluate(value => sessionStorage.setItem('bhiv_auth_token', value), token);
+    await page.evaluate(value => {
+      sessionStorage.setItem('bhiv_auth_token', value);
+      localStorage.setItem('bhiv_auth_token', value);
+    }, token);
     await page.goto(uiBase + '/#/coding');
+    await page.reload();
     await waitText('Available capabilities');
+    await waitText(`coding-${role}-fixture@example.com`);
     return token;
   };
   const field = async (label, value) => {
@@ -38,6 +43,7 @@ export async function runCodingWorkflow({page, click, waitText, textVisible, unt
     deadline.setMinutes(deadline.getMinutes() - deadline.getTimezoneOffset());
     await field('Deadline (your local time)', deadline.toISOString().slice(0,16));
     await click('Inspect approved repository');
+    await until(() => page.evaluate((ref) => document.querySelector('[aria-label="Selected coding run"] h2')?.textContent === ref, reference), `selected run ${reference}`);
     await waitText('Repository inspected');
   };
   const planAndRun = async () => {
