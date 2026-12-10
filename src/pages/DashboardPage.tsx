@@ -9,6 +9,8 @@ import { ButtonLink } from '../components/common/ButtonLink';
 import { HolderMarker, runsByTurn } from '../components/route';
 import { TaskRow } from '../components/dashboard/TaskRow';
 import { useLoaded, useRouteContext } from '../components/dashboard/useWork';
+import { TodayAimAction, TodayBody, TodayFooter, useMinuteClock } from '../components/daily/TodaySection';
+import { dailyApi } from '../services/daily';
 import { RUNS_LIMIT, laneOf, stackText, studioSteps } from '../components/dashboard/work';
 import { STUDIO_LABEL, agentsApi } from '../services/agents';
 import { codingStatus } from '../services/coding';
@@ -126,6 +128,11 @@ export const DashboardPage: React.FC = () => {
   const activeTasks = useLoaded(builder ? () => tasksApi.list(false, 0) : null, key);
   const agents = useLoaded(builder ? agentsApi.list : null, key);
   const notifications = useLoaded(user ? () => notificationsApi.list({ limit: SHOWN }) : null, key);
+  // Today's work and the end-of-day reminder (shown here while Builder is open; no notification is
+  // created). A posted AIM line reloads only this section.
+  const [todayRefresh, setTodayRefresh] = useState(0);
+  const today = useLoaded(builder ? () => dailyApi.today() : null, `${key}:${todayRefresh}`);
+  const now = useMinuteClock();
 
   const tasks = useMemo(() => {
     const seen = new Set<string>();
@@ -178,6 +185,25 @@ export const DashboardPage: React.FC = () => {
         </div>
 
         <div className="grid gap-5 xl:grid-cols-2">
+          {builder && (
+            <NeedsSection
+              id="needs-today"
+              title="Today"
+              count={today?.status === 'ready' ? today.value.tasks.length : null}
+              footer={<TodayFooter load={today} now={now} />}
+            >
+              <TodayBody
+                load={today}
+                now={now}
+                actions={
+                  today?.status === 'ready' && today.value.tasks.length > 0 ? (
+                    <TodayAimAction today={today.value} actorId={user?.id ?? 'me'} onPosted={() => setTodayRefresh((n) => n + 1)} />
+                  ) : null
+                }
+              />
+            </NeedsSection>
+          )}
+
           {builder && (
             <NeedsSection
               id="needs-tasks"

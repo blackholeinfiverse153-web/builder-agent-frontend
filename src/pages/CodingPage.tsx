@@ -6,7 +6,10 @@ import {
 import { Button } from '../components/common/Button';
 import { CodingEvidence, CodingFailureNotice, CodingPlanPanel, CodingTestsPanel } from '../components/editor/CodingEvidence';
 import { activitySummary as summarizeActivity, formatWhen, registryTag } from '../components/coding/activity';
+import { CompletionChip } from '../components/coding/CompletionChip';
 import { CopyButton } from '../components/coding/Digest';
+import { ApprovePlanButton, ApproveReason, flagInputId, HONESTY_PANEL_ID, HONESTY_TITLE_ID } from '../components/coding/HonestyChecks';
+import { acceptBlocker, acceptNote, approveBlocker, flagCodes, flagsToAcknowledge, honestyFromError } from '../components/coding/honesty';
 import { parseUnifiedDiff } from '../components/coding/diff';
 import { diffAnchor, DiffCounts, DiffView } from '../components/coding/DiffView';
 import { downloadExecutionEvent, downloadJson, safeFileName } from '../components/coding/download';
@@ -27,7 +30,7 @@ import { useAuth } from '../context/AuthContext';
 import { ApiError, projectsApi } from '../services/api';
 import { AGENT_STOP_CODES, codingApi, codingStatus, errorCode, errorText, outcomeUncertain, type RepeatOptions } from '../services/coding';
 import { personLabel, personName, usersApi } from '../services/users';
-import type { CodingCapabilities, CodingRepository, CodingRun, CodingRunSummary } from '../types/coding';
+import type { CodingCapabilities, CodingHonesty, CodingRepository, CodingRun, CodingRunSummary } from '../types/coding';
 
 const TABS: { id: RunTab; label: string; icon: typeof ListChecks }[] = [
   { id: 'plan', label: 'Plan', icon: ListChecks },
@@ -48,7 +51,9 @@ const UNCERTAIN: Partial<Record<Scope, string>> = {
   step: ' Reload to confirm the outcome. Retrying reuses the saved request.',
 };
 const RETRIED = 'Retried the previous request with its saved key; the server returned its recorded outcome.';
-const OUTSIDE = 'PARIKSHAK validation and SETU closure happen outside Builder and are still pending.';
+// Kept verbatim from before the redesign: it is an honesty label, and the local demo check
+// (upstream-backend scripts/demo/e2e_local_demo.py) waits for "... remain external".
+const OUTSIDE = 'PARIKSHAK validation and SETU closure remain external and pending.';
 
 // The next step in words, under the turn band's title ("Your turn", "With Priya Rao (reviewer)").
 const OWNER_NEXT: Record<string, string> = {
@@ -119,6 +124,22 @@ export function reviewerName(accountId: string, enrolled: string | null, lookedU
   return name + (viewerId && viewerId === accountId ? ' (you)' : '');
 }
 
+/**
+ * The line under the reviewer's decision buttons: what blocks a decision, why Accept is off (the
+ * run's completion is not verified with an allowed origin: block point 5), or what is recorded.
+ */
+export function reviewHint({ commentShort, status, acceptRefusal, acceptDoubleNote }: {
+  commentShort: boolean;
+  status: string;
+  acceptRefusal: string | null;
+  acceptDoubleNote: string | null;
+}): string {
+  if (commentShort) return 'Write at least 3 characters of feedback to record a decision.';
+  if (status !== 'completed_pending_review') return 'Accept is available only after the fixed tests pass.';
+  if (acceptRefusal) return acceptRefusal;
+  return `Your decision and feedback are recorded with your account.${acceptDoubleNote ? ` ${acceptDoubleNote}` : ''}`;
+}
+
 const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 /** Keeps the newer of two copies of the same run (a slow response never rolls the view back). */
 const newer = (previous: CodingRun | null, next: CodingRun) => (previous && previous.id === next.id && previous.revision > next.revision ? previous : next);
@@ -142,7 +163,11 @@ export function CodingPage() {
   const [intakeChoice, setIntakeChoice] = useState<boolean | null>(null);
   const [activityOpen, setActivityOpen] = useState(false);
   const [tabChoice, setTabChoice] = useState<{ stage: string; tab: RunTab } | null>(null);
-  const [tabJump, setTabJump] = useState<{ count: number; anchor?: string }>({ count: 0 });
+  const [tabJump, setTabJump] = useState<{ count: number; anchor?: string; focus?: string }>({ count: 0 });
+  // Honesty flags the owner ticked ("I have read this flag"), for one run, plan digest and honesty computation.
+  const [ticks, setTicks] = useState<{ key: string; keys: string[] }>({ key: '', keys: [] });
+  // The recomputed honesty a refused approval returned (409 flags_not_acknowledged), for one run and plan digest.
+  const [refusedHonesty, setRefusedHonesty] = useState<{ key: string; honesty: CodingHonesty } | null>(null);
   const [stuck, setStuck] = useState(false);
   const [reviewComment, setReviewComment] = useState('');
   const [revisionGoal, setRevisionGoal] = useState('');
@@ -184,11 +209,24 @@ export function CodingPage() {
   // a tab the user picks applies until then (derived synchronously, no effect race).
   const stage = run ? `${run.id}:${run.status}` : '';
   const tab: RunTab = run ? (tabChoice?.stage === stage ? tabChoice.tab : defaultTabFor(run)) : 'plan';
-  /** A tab the user picks also brings the tab bar to the top of the run panel (lg) and, optionally, an anchor into view. */
-  const chooseTab = (next: RunTab, anchor?: string) => {
+  /**
+   * A tab the user picks also brings the tab bar to the top of the run panel (lg) and, optionally, an
+   * anchor into view and an element into focus.
+   */
+  const chooseTab = (next: RunTab, anchor?: string, focus?: string) => {
     setTabChoice({ stage, tab: next });
-    setTabJump(previous => ({ count: previous.count + 1, anchor }));
+    setTabJump(previous => ({ count: previous.count + 1, anchor, focus }));
   };
+  // Honesty checks of the shown plan: the server's, or the newer set a refused approval returned.
+  const planKey = run ? `${run.id}:${run.details.plan_sha256 ?? ''}` : '';
+  const honesty = run ? (refusedHonesty?.key === planKey ? refusedHonesty.honesty : run.details.honesty) : undefined;
+  const tickKey = `${planKey}:${honesty?.computed_at ?? ''}`;
+  const ticked = new Set(ticks.key === tickKey ? ticks.keys : []);
+  const tickFlag = (key: string, checked: boolean) => setTicks(previous => {
+    const keys = new Set(previous.key === tickKey ? previous.keys : []);
+    if (checked) keys.add(key); else keys.delete(key);
+    return { key: tickKey, keys: [...keys] };
+  });
 
   // Names for the route markers and turn lines: enrolled reviewers come with the capabilities,
   // other accounts from one lookup, and the viewer from the session. Never invented: without a
@@ -285,6 +323,7 @@ export function CodingPage() {
       if (!fits) panel.scrollTo?.({ top: panel.scrollTop + markerTop - viewTop });
     }
     if (tabJump.anchor) document.getElementById(tabJump.anchor)?.scrollIntoView({ block: 'start' });
+    if (tabJump.focus) document.getElementById(tabJump.focus)?.focus({ preventScroll: !!tabJump.anchor });
   }, [tabJump]);
 
   useEffect(() => {
@@ -434,6 +473,16 @@ export function CodingPage() {
   // Owner steps refused by the kill switch stay visible but disabled, with the reason.
   const gate = agentBlocked ? { title: AGENT_INACTIVE_TITLE, 'aria-describedby': 'coding-agent-inactive' } : {};
   const ownerStepDisabled = !!runBusy || agentBlocked;
+  // Approval waits until no honesty block exists and every flag is ticked; the reason sits beside the
+  // button (aria-describedby) and links to the checks. The server checks the same rules again.
+  const approvalBlock = owner && run?.status === 'awaiting_approval' ? approveBlocker(honesty, ticked) : null;
+  const firstUnticked = flagsToAcknowledge(honesty).findIndex(item => !ticked.has(item.key));
+  const approvePlan = (target: CodingRun) => codingApi.approve(target, flagCodes(honesty)).catch((failure: unknown) => {
+    // A refused approval may carry the server's recomputed checks (plans stored before the rule): show them.
+    const recomputed = honestyFromError(failure);
+    if (recomputed && mounted.current) setRefusedHonesty({ key: `${target.id}:${target.details.plan_sha256 ?? ''}`, honesty: recomputed });
+    throw failure;
+  });
   const holders = run ? runHolders(run, user?.id, nameOf) : undefined;
   const band = run ? runBandTurn(run, user?.id, nameOf, guidance || (agentBlocked ? 'The pinned agent version is no longer active, so this run cannot take its next owner step.' : codingStatus(run.status))) : null;
   const tone = run ? statusTone(run.status) : null;
@@ -442,6 +491,9 @@ export function CodingPage() {
   const ownerSteps = owner && !!run && (canGenerate || ['awaiting_approval', 'approved', 'running'].includes(run.status));
   const cancellable = !!run && CANCELLABLE.includes(run.status);
   const commentShort = reviewComment.trim().length < 3;
+  // Block point 5: the server accepts only a verified completion with an allowed origin.
+  const acceptRefusal = run ? acceptBlocker(run.details.completion) : null;
+  const acceptDoubleNote = run ? acceptNote(run.details.completion) : null;
 
   const accountLine = <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
     <p className="min-w-0 break-all text-sm text-surface-300">Your account ID: <span className={`${codeClass} text-surface-100`}>{user?.id}</span></p>
@@ -578,6 +630,7 @@ export function CodingPage() {
               {/* The run reference is the run's heading (browser checks read it). */}
               <h2 ref={runHeading} tabIndex={-1} className="min-w-0 max-w-full break-all font-mono text-base font-semibold text-white decoration-brand-400 decoration-2 underline-offset-4 focus:outline-none focus-visible:underline">{run.details.assignment.task_ref}</h2>
               <p className="text-surface-300"><span className={`font-semibold ${tone.text}`}>{codingStatus(run.status)}</span><span className="text-surface-400">, attempt {run.details.attempt_number}</span></p>
+              <CompletionChip completion={run.details.completion} />
             </div>
             <Button variant="outline" icon={<RefreshCw aria-hidden="true" className="h-4 w-4" />} onClick={() => void selectRun(run.id)}>Reload run</Button>
           </div>
@@ -617,11 +670,15 @@ export function CodingPage() {
               </div>}
               {(ownerSteps || cancellable) && <div className="flex flex-wrap items-center gap-3">
                 {canGenerate && <Button disabled={ownerStepDisabled} {...gate} onClick={() => void act(run.id, 'step', 'Generating plan', options => codingApi.plan(run.owner_id, run, options), true)}>Generate implementation plan</Button>}
-                {owner && run.status === 'awaiting_approval' && <Button disabled={ownerStepDisabled} {...gate} onClick={() => void act(run.id, 'step', 'Approving exact plan', () => codingApi.approve(run))}>Approve this plan and file scope</Button>}
+                {owner && run.status === 'awaiting_approval' && <ApprovePlanButton blocker={approvalBlock} disabled={ownerStepDisabled}
+                  title={agentBlocked ? AGENT_INACTIVE_TITLE : undefined} describedBy={agentBlocked ? ['coding-agent-inactive'] : []}
+                  onApprove={() => void act(run.id, 'step', 'Approving exact plan', () => approvePlan(run))} />}
                 {owner && ['approved', 'running'].includes(run.status) && <Button disabled={ownerStepDisabled} {...gate} onClick={() => void act(run.id, 'step', 'Executing commands', options => codingApi.execute(run.owner_id, run, options), true)}>Run approved changes and tests</Button>}
                 {/* Destructive, never the next step: an outline at the end of the row. */}
                 {cancellable && <Button variant="danger-outline" className="sm:ml-auto" disabled={runBusy?.scope === 'cancel'} onClick={() => void act(run.id, 'cancel', 'Cancelling run', () => codingApi.cancel(run))}>Cancel and revoke run</Button>}
               </div>}
+              <ApproveReason blocker={approvalBlock}
+                onShowChecks={() => chooseTab('plan', HONESTY_PANEL_ID, firstUnticked >= 0 ? flagInputId(firstUnticked) : HONESTY_TITLE_ID)} />
               {feedback('step')}
               {feedback('cancel')}
               {owner && run.status === 'blocked' && !run.details.execution && !attemptsLeft && <p className="text-amber-300">Model-attempt budget used ({run.details.model_attempts} of {run.details.assignment.model_attempt_budget}). Review the recorded cause, then create a new reviewed attempt below.</p>}
@@ -629,13 +686,13 @@ export function CodingPage() {
                 <h4 className="text-base font-semibold text-white">Reviewer decision</h4>
                 <label className={labelClass}>Review feedback<textarea minLength={3} maxLength={2000} rows={3} className={fieldClass} value={reviewComment} aria-describedby="coding-review-hint" onChange={event => setReviewComment(event.target.value)} /></label>
                 <div className="flex flex-wrap gap-2">{(['accept', 'reject', 'request_revision'] as const).map(decision => <Button key={decision}
-                  disabled={!!runBusy || commentShort || decision === 'accept' && run.status !== 'completed_pending_review'}
+                  disabled={!!runBusy || commentShort || decision === 'accept' && (run.status !== 'completed_pending_review' || !!acceptRefusal)}
                   aria-describedby="coding-review-hint"
                   variant={decision === 'accept' ? 'primary' : decision === 'reject' ? 'danger-outline' : 'outline'}
                   onClick={() => void act(run.id, 'review', 'Recording review', () => codingApi.review(run, decision, reviewComment))}>
                   {decision === 'accept' ? 'Accept local result' : decision === 'reject' ? 'Reject' : 'Request revision'}
                 </Button>)}</div>
-                <p id="coding-review-hint" className={hintClass}>{commentShort ? 'Write at least 3 characters of feedback to record a decision.' : run.status !== 'completed_pending_review' ? 'Accept is available only after the fixed tests pass.' : 'Your decision and feedback are recorded with your account.'}</p>
+                <p id="coding-review-hint" className={hintClass}>{reviewHint({ commentShort, status: run.status, acceptRefusal, acceptDoubleNote })}</p>
                 {feedback('review')}
                 <p className={hintClass}>Local review does not replace PARIKSHAK validation or close a SETU assignment.</p>
               </div>}
@@ -670,7 +727,8 @@ export function CodingPage() {
           </div>
         </div>
         <div ref={tabBody} role="tabpanel" id="coding-tab-panel" aria-labelledby={`coding-tab-${tab}`} tabIndex={0} className="min-w-0 p-4 lg:shrink-0 lg:grow">
-          {tab === 'plan' && <CodingPlanPanel run={run} />}
+          {tab === 'plan' && <CodingPlanPanel run={run} honesty={honesty} ticked={ticked} onTick={tickFlag}
+            canAcknowledge={owner && run.status === 'awaiting_approval' && !agentBlocked} />}
           {tab === 'diff' && <div className="space-y-3">
             <p className={hintClass}>Proposed changes only. Files change in an isolated workspace, and only after exact-plan approval.</p>
             <DiffView diff={run.details.diff} />

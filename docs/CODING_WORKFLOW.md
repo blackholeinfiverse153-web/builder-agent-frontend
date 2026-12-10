@@ -91,6 +91,7 @@ The backend enforces the same rules and remains authoritative. In that case:
 - the reference becomes the read-only `task:<id>@r<revision>`;
 - the assignment is prefilled from the title and the approved execution plan;
 - acceptance criteria are prefilled from the description, and out of scope from *What NOT to do*. Both stay editable;
+- **decision 9a (10 Dec 2026):** task text goes to the model only when `GET /agent/data-use` reports the paid-tier attestation, or the operator marked `task_text` (and `niyantran_text` for a Niyantran import) as synthetic. Otherwise only the title is filled in, the plan, criteria and non-goals stay empty, and the form explains why (`TASK_TEXT_WITHHELD_NOTE`). If that view cannot be read, the text is withheld;
 - the request carries `task_id` and `project_id`;
 - the **New run** form is open, even when you already have runs.
 
@@ -139,7 +140,7 @@ The server still intersects the version's grants with the operator manifest and 
 - The action bar offers only the steps that can succeed for you: **Run server checks**, **Approve**, **Activate**, **New draft from vN**, **Suspend** and **Retire**.
   - Destructive **Suspend** and **Retire** sit apart at the end of the row as outline danger buttons. Their confirm buttons are solid.
   - Choosing **Approve**, **Suspend** or **Retire** opens a required note field (*Approval note*, *Reason for suspending* or *Reason for retiring*) and a confirm button. The other steps have no note field.
-- Lifecycle badges and check results are neutral records. Only a suspended version (rose), a failed check (rose) and a blocked check (amber) are coloured. Tabs use the same ink-bar style as the Coding workbench, with arrow-key, Home and End navigation.
+- Lifecycle badges and check results are neutral records. Only a suspended version (rose), a failed check (rose), a blocked check (amber) and a flagged check (amber: instruction lines the approver should read; it does not change the result) are coloured. Tabs use the same ink-bar style as the Coding workbench, with arrow-key, Home and End navigation.
 - The server enforces the rules, and the page mirrors them:
   - only the agent's creator or supervisor runs checks, starts drafts, suspends or retires;
   - approval needs passing server checks for that exact version, and the approver must not have created or edited it, or any version it was cloned from;
@@ -151,6 +152,44 @@ The server still intersects the version's grants with the operator manifest and 
 - If a lifecycle action finishes after you switched to another agent, the page shows *For “<agent name>”: …* and refreshes the list. The agent on screen keeps its tab.
 
 The backend's `docs/BUILDER_STUDIO.md` describes the API and the lifecycle rules.
+
+## Honesty checks, completion and the done gate (WS1 Stage 1, 10 Dec 2026)
+
+Built against the Stage 1 contract while the backend half was written in parallel, so the unit tests use typed fixtures of the contract's API shapes. Every new field is optional: an older server's runs and tasks render as before, and missing data is called *not recorded*, never assumed. The browser checks below need the paired backend with these routes; see the newest review packet or implementer report for whether they have run.
+
+- **Honesty checks (Plan tab).** `details.honesty` (`coding-honesty/0.1`) holds Builder's static checks of the proposed files and the plan text.
+  - **Blocks (Builder refuses this plan)** come first, in rose. Then **Flags (read each one before approving)**, in amber, each with its own checkbox, *I have read this flag*, for the run owner while the plan waits for approval. Then *Not checked: …* for checks that had nothing to run on (for example no collect command), and the placeholders a person allowed.
+  - **Approve this plan and file scope** stays disabled while a block exists or any flag is unticked. The reason sits under the button and is linked with `aria-describedby`: *Tick “I have read this flag” for every flag before approving.* **Show the honesty checks** opens the Plan tab and moves focus to the first unticked flag.
+  - Approval sends the flag codes as `acknowledged_flags`, only when there are flags. If the server refuses with 409 `flags_not_acknowledged` and returns its recomputed checks (plans stored before the rule), the page shows those checks for ticking.
+  - Reviewers, and runs past approval, see the flags read-only: *Read and acknowledged by the run owner at plan approval.*
+  - The checks are evidence for a person, not proof of intent. A mock with no tell-tale word passes them; runner evidence decides completion.
+- **Activity** lists the honesty blocks above the integrity flags, whose texts are unchanged.
+- **Completion chip (run header).** `details.completion` (`coding-completion/0.1`) is computed by Builder from runner evidence, never from model text.
+  - *Verified (real container run)* is green, and it is the only green chip.
+  - *Verified by a test double — not real execution* is neutral.
+  - *Failed* is rose only when an actual container recorded it.
+  - *Blocked — not verified* is amber; a blocked run is never shown as failed or passed.
+  - *Not run* is neutral.
+  - A failed or blocked run on a repository that the operator has not marked verification-ready also says: *This repository is not marked verification-ready: a failure may come from the toolchain image, not the code.*
+  - Without a reported completion (older servers) no chip is shown.
+- **Plan provenance.** When the server records them, the Plan tab also shows the Builder base rules digest with its version, the *Standards layer (L1) digest* (the SHA-256 of the L1 text sent with this call; not the *Checklist sha256* of `standards/checklist.json` that the PR template and the evidence script print), the composed system text digest, the approved task plan digest and the model data use. The data use is written only from what the server recorded: its basis, the data classes the request carried (`classes`, for example *The request carried repository source.*), the classes sent because the operator stated they are synthetic on that server (`synthetic_data_classes`) and the classes the gate left out with its reason (`withheld_classes`, `withheld_reason`: *Left out of this request: the Niyantran text and task text, because the paid tier is not confirmed.*). A class is called left out only when the server lists it. For a run recorded by an older server (no `synthetic_data_classes`), whose synthetic-repository mark covered the whole request, the text says that the mark also covered the task and Niyantran text it carried. The approval line names the flags acknowledged. The Tests tab adds parsed test counts, the image and the `collect_baseline` rows (the pinned source before the change).
+- **Placeholders you allow (optional)** is on the intake form after *Out of scope*: one `path, marker, reason` per line (*One per line: path, marker, reason. Example: calculator.py, TODO, tracked in issue 12*).
+  - The page applies the server's rules before sending: a relative path, a marker of 1–80 characters, a reason of 5–300 characters, at most 10 lines, and no repeated path and marker (compared case-insensitively, as the server matches them). **Inspect approved repository** stays disabled until the problems are fixed.
+  - `allowed_placeholders` is sent only when there is at least one, so earlier request digests do not change. A note says when a path is not among the permitted file changes.
+- **Marking a task done** (decision 1b (i)). On the task page, saving *Done* as the **Task status** opens **Mark this task done** instead of saving.
+  - The dialog loads `GET /tasks/{id}/done-options` and offers only the grounds the server allows: *Done (verified run)*, *Done without coding (reason)* and *Done — not verified by Builder (reason)*. The others are listed under *Why other grounds are not offered*, with the server's reason.
+  - A ground that needs a reason asks for 5–1000 characters (*Reason (required)*). **Mark done** ignores a held Enter. **Cancel** closes the dialog and restores the saved status; nothing is saved.
+  - The save sends `done: {ground, reason}` with the brief, only on the transition to done.
+  - The task header (with the reason and when it was recorded) and the task rows show the done chip: *Done (verified run)* (green only when the accepted run's origin is `actual_container_execution`), *Done (verified by a test double — not real execution)*, *Done without coding*, *Done — not verified by Builder* (amber, never green) and *Done (recorded before the evidence rule)*.
+  - The Tasks page's **Done** lane counts the *not verified by Builder* tasks separately, in amber.
+- **Builder Studio.** The Version editor shows **Builder base rules (cannot be changed here)** above the instruction: the base-rule text from `GET /agent/base-layer`, read-only, with its version, size and SHA-256 (with **Copy**). Every model call puts these rules first, then the standards checklist, then the version's instruction.
+  - The local pre-check no longer requires the two old clauses (*Return only JSON*, *Only change exact permitted write_paths*).
+  - Lines that may ask the model to relax the base rules (the server's role-conflict phrases, on a line without a negation such as *never* or *do not*) are listed as a note for the approver, not as a problem.
+- **Settings → Model data use** (under *Set on the server*, after *AI provider*; builder accounts) shows `GET /agent/data-use`: Google's terms for Gemini requests, the paid-tier attestation (*Paid tier confirmed: …* or *Not confirmed — Gemini receives only what the operator marked synthetic (below) and test-harness data; other real code, task text, documents and Niyantran text are not sent. A coding run on a synthetic repository leaves its linked task’s text and Niyantran text out unless they are marked synthetic too.*), what the gate covers, the consent classes, the repositories marked synthetic (the mark covers a repository's files and the runs written for it, not a linked task's text or Niyantran text) and **Data stated synthetic** (`synthetic_data_classes`: task or Niyantran text the operator states is synthetic test material on a development or test server; never inferred). Against an older server whose view has no `synthetic_data_classes`, whose synthetic mark covered the whole run request, the card says so instead (*… Such a run’s request goes whole and may include its linked task’s text and Niyantran text …*). They are settings, so they are shown in ink, never green.
+- **Reviewer decision.** *Accept local result* is enabled only for a run whose completion is verified with a real container origin or the labelled test double; any other completion disables it and the hint under the buttons says why (the server refuses it with `unverified_work_not_acceptable`). A result verified by the test double also notes that the server accepts it only when the operator allows labelled doubles.
+- **Niyantran readiness** names the two new blockers, `completion_not_verified` and `honesty_block_present`, in words.
+
+Limits: the browser suite runs only the backend's labelled doubles, so a green *Verified (real container run)* chip is covered by unit tests only. The terminal (a sandbox shell for people and agents) is not part of Stage 1; the Coding page's **Tests & terminal** tab still only shows recorded command results.
 
 ## Planning failures and retries
 
@@ -217,6 +256,10 @@ npm run test:browser
 - an action error staying on its own run when another run is selected;
 - no horizontal overflow at 390 px;
 - the *not sent* label on the execution-event export.
+
+`src/honesty.test.tsx` covers the Stage 1 honesty UI against typed fixtures of the contract's shapes: blocks before flags and one checkbox per flag; **Approve this plan and file scope** disabled with its announced reason until every flag is ticked, and the `acknowledged_flags` request; the five completion chips with only the real container run green, and the not-ready note; the done dialog offering only the allowed grounds, the done chips (never green for *not verified*) and the Done lane count; the read-only base rules with their digest in Studio, the role-conflict note and a flagged check; the placeholders field and its parser; and the Model data use card.
+
+`tests/honesty_workflow.mjs` (run by `npm run test:browser` after the platform workflow) checks in a real browser: Approve stays disabled until each flag of the model double's *honesty flag fixture* plan is ticked, and the codes are recorded with the approval; a test double's verified run is labelled and not green, and a *honesty block fixture* plan is refused with its block listed and the chip *Not run*; the done dialog offers exactly the grounds the server lists (the platform task's accepted run and a task without coding runs), **Cancel** saves nothing, and *Done without coding* is recorded with its reason; Studio shows the base rules read-only, matching the server's text and digest. `tests/foundation_workflow.mjs` now marks its task done through the dialog with *Done without coding (reason)*.
 
 `tests/platform_workflow.mjs` checks the task → delivery project → **Start coding** → linked run journey, the Builder Studio lifecycle and the kill switch end to end. After a Builder Studio version is suspended, both runs pinned to it show the inactive-version notice: **Generate implementation plan** is disabled on the inspected run, and **Approve this plan and file scope** on the run awaiting approval. Direct API calls are still refused with `agent_suspended`, and nothing advances.
 

@@ -10,6 +10,7 @@ import {
   FlaskConical,
   Info,
   Loader2,
+  Lock,
   Plus,
   Power,
   PowerOff,
@@ -23,6 +24,7 @@ import { FIELD_CLASS } from '../components/common/fieldStyles';
 import { Digest } from '../components/coding/Digest';
 import { HolderMarker, MARKER_WORDS, initialsOf, serverTime, type StationState } from '../components/route';
 import { useAuth } from '../context/AuthContext';
+import { agentRuntimeApi } from '../services/agentRuntime';
 import { codingApi } from '../services/coding';
 import { personLabel, searchBuilders, usersApi } from '../services/users';
 import type { DirectoryAccount } from '../types/users';
@@ -46,6 +48,7 @@ import {
   openDraftOf,
   precheckVersion,
   previousVersionOf,
+  roleConflictLines,
   slugify,
   studioErrorText,
   validateAgentInput,
@@ -70,9 +73,12 @@ import {
   type AgentVersionStatus,
   type AgentVersionUpdateInput,
 } from '../types/agents';
+import type { BaseLayer } from '../types/agentRuntime';
 import type { CodingCapabilities } from '../types/coding';
 
 export type StudioTab = 'overview' | 'editor' | 'evidence' | 'diff' | 'events';
+/** The Builder base rules as the page loaded them (GET /agent/base-layer). */
+export type BaseLayerState = { status: 'loading' } | { status: 'ready'; layer: BaseLayer } | { status: 'error'; message: string };
 type BadgeVariant = 'brand' | 'success' | 'warning' | 'error' | 'neutral' | 'cyan';
 
 const TABS: [StudioTab, string][] = [
@@ -93,11 +99,13 @@ const STATUS_VARIANT: Record<AgentVersionStatus, BadgeVariant> = {
   retired: 'neutral',
 };
 // Deterministic server checks: a pass is a record, not a verified outcome (neutral); a failure
-// stops the version (rose); a blocked check waits on a person to fix the draft (amber).
+// stops the version (rose); a blocked check waits on a person to fix the draft (amber); a flagged
+// check (the role-conflict scan) lists lines the approver must read (amber), without failing.
 const OUTCOME_VARIANT: Record<AgentCheckOutcome, BadgeVariant> = {
   passed: 'neutral',
   failed: 'error',
   blocked: 'warning',
+  flagged: 'warning',
 };
 const ACTIONS: Record<
   AgentVersionAction,
@@ -1190,6 +1198,70 @@ export function rebaseVersionEdits(base: VersionForm, edited: VersionForm, lates
   return { ...latest, ...versionChanges(base, edited) };
 }
 
+/**
+ * The Builder base rules (L0), read-only. Code puts them first, byte for byte, in every model call
+ * a version makes; the version's instruction (L2) comes after the standards checklist (L1) and
+ * cannot change, weaken or remove them. Their wording changes only through a reviewed code change
+ * with a new version string. Whether a model follows them is not guaranteed.
+ */
+export function BuilderBaseRules({ state }: { state: BaseLayerState }) {
+  const layer = state.status === 'ready' ? state.layer : null;
+  return (
+    <section
+      aria-labelledby="builder-base-rules-title"
+      data-testid="builder-base-rules"
+      className="space-y-2 rounded-lg border border-surface-700 bg-surface-900 p-3 text-sm"
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 id="builder-base-rules-title" className="flex items-center gap-2 text-sm font-semibold text-white">
+          <Lock aria-hidden="true" className="h-4 w-4 shrink-0 text-surface-400" />
+          Builder base rules (cannot be changed here)
+        </h3>
+        {layer && (
+          <span className="tabular-nums text-surface-300">
+            <span className="font-mono text-[13px]">{layer.version}</span>, {layer.chars.toLocaleString('en-US')} of{' '}
+            {layer.max_chars.toLocaleString('en-US')} characters
+          </span>
+        )}
+      </div>
+      {state.status === 'loading' && (
+        <p role="status" className="text-surface-400">
+          Loading the Builder base rules…
+        </p>
+      )}
+      {state.status === 'error' && (
+        <p className="break-words text-rose-200">
+          The base rules could not load ({state.message}). They still come first in every model call; this page
+          cannot show them right now. Use Refresh to try again.
+        </p>
+      )}
+      {layer && (
+        <>
+          <p className="flex flex-wrap items-baseline gap-x-2 text-surface-300">
+            <span>SHA-256</span>
+            <Digest value={layer.sha256} label="Builder base rules digest" />
+          </p>
+          <pre
+            aria-label="Builder base rules text"
+            tabIndex={0}
+            className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-md border border-surface-800 bg-surface-950 p-3 font-mono text-[13px] leading-relaxed text-surface-200"
+          >
+            {layer.text}
+          </pre>
+          <p className="max-w-prose text-surface-300">
+            Every model call puts these rules first, then the standards checklist (
+            {layer.standards.version
+              ? `${layer.standards.version}, ${layer.standards.item_count} item${layer.standards.item_count === 1 ? '' : 's'}`
+              : 'none on this server'}
+            ), then this version&apos;s instruction, which cannot change, weaken or remove them. Whether a model
+            follows them is not guaranteed: runner evidence and people decide what is done.
+          </p>
+        </>
+      )}
+    </section>
+  );
+}
+
 export function VersionEditor({
   version,
   capabilities,
@@ -1197,6 +1269,7 @@ export function VersionEditor({
   busy,
   onSave,
   onDirtyChange,
+  baseLayer,
 }: {
   version: AgentVersion;
   capabilities: CodingCapabilities | null;
@@ -1204,6 +1277,8 @@ export function VersionEditor({
   busy: boolean;
   onSave: (version: AgentVersion, changes: AgentVersionUpdateInput, expectedRevision: number) => Promise<boolean>;
   onDirtyChange?: (dirty: boolean) => void;
+  /** The Builder base rules, shown read-only above the instruction (the page loads them once). */
+  baseLayer?: BaseLayerState;
 }) {
   const editable = version.status === 'draft';
   const [saved, setSaved] = useState<VersionForm>(() => versionFormOf(version));
@@ -1298,6 +1373,8 @@ export function VersionEditor({
       ),
     }));
   const issues = editable ? precheckVersion(form) : [];
+  // A note, never a blocker: the server's role-conflict scan flags the same lines for the approver.
+  const conflicts = editable ? roleConflictLines(form.instruction_text) : [];
 
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -1345,6 +1422,7 @@ export function VersionEditor({
           </span>
         </div>
       )}
+      {baseLayer && <BuilderBaseRules state={baseLayer} />}
       <div className="space-y-2">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <label htmlFor={`instruction-${version.id}`} className="text-sm font-semibold text-white">
@@ -1433,6 +1511,21 @@ export function VersionEditor({
           ) : (
             <p className="text-surface-300">No local problems found. Save, then run the server checks.</p>
           )}
+          {conflicts.length > 0 && (
+            <div data-testid="role-conflict-note" className="space-y-1">
+              <p className="text-amber-300">
+                Possible role conflicts: these lines may ask the model to relax the Builder base rules. This is a
+                note for the approver, not a problem to fix; the base rules still come first.
+              </p>
+              <ul className="list-disc space-y-1 pl-5 font-mono text-[13px] text-amber-200">
+                {conflicts.map((line, index) => (
+                  <li key={`${index}:${line}`} className="break-words">
+                    {line}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       )}
       {editable && (
@@ -1498,6 +1591,12 @@ export function TestEvidencePanel({ version }: { version: AgentVersion }) {
           </li>
         ))}
       </ul>
+      {(evidence.checks ?? []).some((check) => check.outcome === 'flagged') && (
+        <p className="max-w-prose text-sm text-amber-300">
+          A flagged check lists instruction lines the approver should read before approving. It does not change
+          the result.
+        </p>
+      )}
       {evidence.result !== 'passed' && version.status === 'draft' && (
         <p className="text-sm text-rose-300">
           v{version.version_no} stays a draft until every check passes. Fix the draft and run the checks
@@ -1681,6 +1780,7 @@ export function AgentWorkspace({
   capabilities,
   capabilityError,
   nameOf,
+  baseLayer,
 }: {
   agent: AgentDetail;
   version: AgentVersion | null;
@@ -1706,6 +1806,8 @@ export function AgentWorkspace({
   onExport: () => void;
   capabilities: CodingCapabilities | null;
   capabilityError: string;
+  /** The Builder base rules, shown read-only in the version editor. */
+  baseLayer?: BaseLayerState;
 }) {
   return (
     <section aria-label="Agent detail" className="ide-panel min-w-0">
@@ -1827,6 +1929,7 @@ export function AgentWorkspace({
             busy={!!busy}
             onSave={onSaveVersion}
             onDirtyChange={onEditorDirty}
+            baseLayer={baseLayer}
           />
         ) : (
           <p className="text-sm text-surface-300">No version selected.</p>
@@ -1904,6 +2007,8 @@ export function BuilderStudioPage() {
   const [listForbidden, setListForbidden] = useState(false);
   const [capabilities, setCapabilities] = useState<CodingCapabilities | null>(null);
   const [capabilityError, setCapabilityError] = useState('');
+  // The Builder base rules (a code constant on the server): loaded once, again by Refresh after a failure.
+  const [baseLayer, setBaseLayer] = useState<BaseLayerState>({ status: 'loading' });
   const [creating, setCreating] = useState(false);
   const [detail, setDetail] = useState<AgentDetail | null>(null);
   const [detailError, setDetailError] = useState('');
@@ -1981,6 +2086,16 @@ export function BuilderStudioPage() {
     }
   }, []);
 
+  const loadBaseLayer = useCallback(async () => {
+    setBaseLayer((current) => (current.status === 'ready' ? current : { status: 'loading' }));
+    try {
+      const layer = await agentRuntimeApi.baseLayer();
+      if (mounted.current) setBaseLayer({ status: 'ready', layer });
+    } catch (failure) {
+      if (mounted.current) setBaseLayer({ status: 'error', message: studioErrorText(failure, false) });
+    }
+  }, []);
+
   /** Loads the agent and its events. Resolves false only when the agent itself failed to load. */
   const loadDetail = useCallback(async (id: string, prefer?: 'draft') => {
     const seq = ++detailSeq.current;
@@ -2015,13 +2130,14 @@ export function BuilderStudioPage() {
     setCapabilityError('');
     void loadList();
     void loadCapabilities();
+    void loadBaseLayer();
     return () => {
       mounted.current = false;
       epoch.current += 1;
       listSeq.current += 1;
       detailSeq.current += 1;
     };
-  }, [userId, loadList, loadCapabilities]);
+  }, [userId, loadList, loadCapabilities, loadBaseLayer]);
 
   useEffect(() => {
     epoch.current += 1;
@@ -2193,6 +2309,7 @@ export function BuilderStudioPage() {
     setError('');
     void loadList();
     void loadCapabilities();
+    if (baseLayer.status === 'error') void loadBaseLayer();
     if (selectedId) void loadDetail(selectedId);
   }
 
@@ -2348,6 +2465,7 @@ export function BuilderStudioPage() {
           capabilities={capabilities}
           capabilityError={capabilityError}
           nameOf={nameOf}
+          baseLayer={baseLayer}
         />
       </>
     );

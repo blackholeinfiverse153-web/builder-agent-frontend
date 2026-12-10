@@ -3,6 +3,7 @@ import { useLocation, Outlet } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { TopNav } from './TopNav';
 import { useHealth } from '../../hooks/useHealth';
+import { CommandPalette } from '../commands/CommandPalette';
 
 interface AppShellProps {
   children?: React.ReactNode;
@@ -14,6 +15,8 @@ export function pageTitleFor(pathname: string): string {
   switch (pathname) {
     case '/':
       return 'Dashboard';
+    case '/today':
+      return 'Today';
     case '/projects':
       return 'Projects';
     case '/projects/new':
@@ -98,6 +101,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
           {children || <Outlet />}
         </main>
       </div>
+      {/* One command palette for the app: closed (and rendered as nothing) until opened. */}
+      <CommandPalette />
     </div>
   );
 };

@@ -7,6 +7,8 @@ import { AccountSelect, type KnownAccount } from '../components/common/AccountSe
 import { Button } from '../components/common/Button';
 import { ButtonLink } from '../components/common/ButtonLink';
 import { FIELD_LABEL_CLASS } from '../components/common/fieldStyles';
+import { PlacementButtons } from '../components/commands/CommandButton';
+import { TaskCommandBar } from '../components/commands/TaskCommandBar';
 import { NiyantranPanel } from '../components/niyantran/NiyantranPanel';
 import {
   HolderMarker,
@@ -22,6 +24,9 @@ import {
   type RouteStation,
   type StationKey,
 } from '../components/route';
+import { DoneGroundRecord } from '../components/tasks/DoneGroundChip';
+import { doneChip } from '../components/tasks/doneGround';
+import { MarkDoneDialog } from '../components/tasks/MarkDoneDialog';
 import { TaskFields, inputClass, labelClass, moduleFacts } from '../components/tasks/TaskFields';
 import { TaskRecords, recordDefinitions } from '../components/tasks/TaskRecords';
 import { dayText, sentenceCase, shortName, whenText } from '../components/tasks/format';
@@ -51,6 +56,7 @@ import {
   Registry,
   SectionKey,
   TaskCodingRun,
+  TaskDoneRequest,
   TaskEvent,
   TaskInput,
   TaskProjectDraft,
@@ -1326,6 +1332,8 @@ export function TaskWorkspace({ id, seed }: { id: string; seed?: TaskWorkspaceSe
   const [briefOpen, setBriefOpen] = useState<boolean | null>(null);
   // Stations already stamped when the viewer's own last action started: what it newly stamps plays the stamp.
   const [stampBase, setStampBase] = useState<StationKey[] | null>(null);
+  // "Mark this task done": saving "Done" as the status asks why first (decision 1b (i)).
+  const [doneDialog, setDoneDialog] = useState(false);
   const live = useRef(true);
   const requestSequence = useRef(0);
   const projectSequence = useRef(0);
@@ -1543,6 +1551,39 @@ export function TaskWorkspace({ id, seed }: { id: string; seed?: TaskWorkspaceSe
       if (live.current) setError((e as Error).message);
     } finally {
       if (live.current) setBusy(false);
+    }
+  }
+  /**
+   * Saves the brief with status "done" and the chosen ground (the dialog's confirm). Resolves once the
+   * saved task is shown; throws on failure so the dialog shows the server's reason and stays open.
+   */
+  async function markDone(current: BuilderTask, input: TaskInput, done: TaskDoneRequest) {
+    const before = stampedNow.current;
+    setSpot('brief');
+    setStampBase(null);
+    setBusy(true);
+    setError('');
+    setNotice('');
+    let saved: BuilderTask;
+    try {
+      saved = await tasksApi.update(current, { ...input, status: 'done', archived: current.archived, done });
+    } catch (e) {
+      if (live.current) setBusy(false);
+      throw e;
+    }
+    if (!live.current) return;
+    acceptTask(saved, dirtyPlan ? 'plan' : undefined);
+    setStampBase(before);
+    // Enabled again before the dialog closes, so focus can return to Save task.
+    setBusy(false);
+    setDoneDialog(false);
+    const recorded = doneChip(saved);
+    const message = `Task saved. ${recorded ? `${recorded.text}.` : 'Marked done.'}`;
+    setNotice(message);
+    try {
+      await extras();
+    } catch {
+      if (live.current) setNotice(message + ' History could not refresh; reload to view it.');
     }
   }
   async function recordMutation(action: () => Promise<TaskRecord>) {
@@ -1891,6 +1932,7 @@ export function TaskWorkspace({ id, seed }: { id: string; seed?: TaskWorkspaceSe
             Plan: {task.review_status.split('_').join(' ')}
           </span>
         </p>
+        <DoneGroundRecord task={task} />
         {/* Present facts are label/value pairs; absent ones are plain statements. */}
         <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
           <dl className="flex flex-wrap gap-x-6 gap-y-1">
@@ -1934,6 +1976,9 @@ export function TaskWorkspace({ id, seed }: { id: string; seed?: TaskWorkspaceSe
             <TurnBand turn={route.turn} viewerInitials={viewerInitials} actions={bandAction}>
               {bandNote}
             </TurnBand>
+            {/* Start today / Stop for today and the later workstream commands, for the people who can
+                start or stop this task; everyone else uses the palette (Ctrl+K, or Commands). */}
+            {canEdit && <TaskCommandBar taskId={task.id} />}
           </div>
 
           <Station n={1} id="station-brief" title="Brief and people">
@@ -1954,6 +1999,11 @@ export function TaskWorkspace({ id, seed }: { id: string; seed?: TaskWorkspaceSe
                   className="min-w-0 space-y-5"
                   onSubmit={(e) => {
                     e.preventDefault();
+                    // Only the transition to done asks why (the server requires the ground then).
+                    if (status === 'done' && task.status !== 'done') {
+                      setDoneDialog(true);
+                      return;
+                    }
                     void mutate(
                       () => tasksApi.update(task, { ...draft, status, archived: task.archived }),
                       'Task saved. Changes to scope require a fresh review.',
@@ -2414,6 +2464,13 @@ export function TaskWorkspace({ id, seed }: { id: string; seed?: TaskWorkspaceSe
                   Status snapshot (proposed BIQOS contract)
                 </Button>
               </div>
+              {/* Document tools (WS7): listed from the command registry, disabled with their reason until they ship. */}
+              <PlacementButtons
+                placement="handover.exports"
+                context={{ kind: 'task', id: task.id }}
+                label="Document tools"
+                enabled={!candidate}
+              />
               <p className={`max-w-prose ${hint}`}>
                 The brief is Markdown, the packet is the full JSON review record and the snapshot
                 uses a proposed BIQOS format. Each downloads to your computer: nothing is sent
@@ -2584,6 +2641,18 @@ export function TaskWorkspace({ id, seed }: { id: string; seed?: TaskWorkspaceSe
           </section>
         </div>
       </div>
+      {doneDialog && (
+        <MarkDoneDialog
+          task={task}
+          onConfirm={(done) => markDone(task, draft, done)}
+          onClose={() => {
+            // Cancelling keeps the brief edits but not the unsaved "Done" status.
+            setDoneDialog(false);
+            setStatus(task.status);
+          }}
+          returnFocus={() => [document.getElementById('task-status')]}
+        />
+      )}
     </div>
   );
 }

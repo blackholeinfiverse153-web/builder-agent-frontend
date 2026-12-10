@@ -1,5 +1,5 @@
 import React from 'react';
-import { Menu, Cpu, LogOut, ShieldAlert, ShieldCheck, ShieldQuestion, User as UserIcon } from 'lucide-react';
+import { Command, Menu, Cpu, LogOut, ShieldAlert, ShieldCheck, ShieldQuestion, User as UserIcon } from 'lucide-react';
 import { HealthData } from '../../types';
 import { StatusIndicator } from '../common/StatusIndicator';
 import { ThemeToggle } from '../common/ThemeToggle';
@@ -7,6 +7,7 @@ import { useAuth } from '../../context/AuthContext';
 import { getAiProviderStatus, getApprovalPolicyStatus } from '../../utils/aiWorkflow';
 import { initialsOf } from '../route/turn';
 import { NotificationsBell } from './NotificationsBell';
+import { COMMANDS_BUTTON_ID, openCommandPalette } from '../commands/paletteEvents';
 
 interface TopNavProps {
   pageTitle: string;
@@ -104,6 +105,23 @@ export const TopNav: React.FC<TopNavProps> = ({
           <ApprovalIcon aria-hidden="true" className="w-3.5 h-3.5" />
           <span>{approvalStatus.navLabel}</span>
         </div>
+
+        {/* The command palette. Ctrl+K / Cmd+K also opens it, but the browser may keep that chord for
+            its own address bar, so this button is the path that always works. Not inside a link. */}
+        {user && (
+          <button
+            id={COMMANDS_BUTTON_ID}
+            type="button"
+            onClick={() => openCommandPalette()}
+            aria-haspopup="dialog"
+            aria-keyshortcuts="Control+K Meta+K"
+            title="Commands (Ctrl+K or Cmd+K)"
+            className="inline-flex items-center gap-1.5 rounded-md border border-surface-800 bg-surface-900 px-2.5 py-1 text-sm text-surface-200 transition-colors hover:bg-surface-800 hover:text-white"
+          >
+            <Command aria-hidden="true" className="h-4 w-4" />
+            <span className="sr-only md:not-sr-only">Commands</span>
+          </button>
+        )}
 
         {/* Light / dark theme toggle (same setting as Settings -> Appearance) */}
         <ThemeToggle />

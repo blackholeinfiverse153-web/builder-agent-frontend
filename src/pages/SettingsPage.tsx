@@ -4,6 +4,8 @@ import { Card } from '../components/common/Card';
 import { Button } from '../components/common/Button';
 import { FIELD_CLASS, FIELD_HINT_CLASS, FIELD_LABEL_CLASS } from '../components/common/fieldStyles';
 import { ConnectedAccountsCard } from '../components/niyantran/ConnectedAccounts';
+import { DAILY_CARD_TITLE, DailyPreferencesCard } from '../components/daily/DailyPreferencesCard';
+import { ModelDataUseCard } from '../components/settings/ModelDataUseCard';
 import { useHealth } from '../hooks/useHealth';
 import { useTheme, type Theme } from '../context/ThemeContext';
 import { ApiError, fetchReadiness, getApiBaseUrl, setApiBaseUrl } from '../services/api';
@@ -414,6 +416,10 @@ export const SettingsPage: React.FC = () => {
             </Setting>
           </dl>
         </Card>
+        {/* The provider data-use gate: what may reach Google Gemini without the paid-tier confirmation. */}
+        <Card title="Model data use" subtitle="What the operator allows Builder to send to Google Gemini.">
+          <ModelDataUseCard />
+        </Card>
         <Card title="Builder Workspace approval" subtitle="Proposals here are approved as text and never run.">
           <dl className="divide-y divide-surface-800">
             <Setting label="Human approval">
@@ -469,6 +475,14 @@ export const SettingsPage: React.FC = () => {
           subtitle="Link a local Niyantran test account to import tasks and submit reviewed work."
         >
           <ConnectedAccountsCard />
+        </Card>
+
+        {/* The work-day clock, the end-of-day reminder and the optional fill helper (WS4). */}
+        <Card
+          title={DAILY_CARD_TITLE}
+          subtitle="Your work-day clock and end-of-day reminder. Builder never starts or ends your Niyantran attendance day."
+        >
+          <DailyPreferencesCard />
         </Card>
       </section>
     </div>

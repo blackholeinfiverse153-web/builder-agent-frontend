@@ -43,6 +43,19 @@ select {
   outline-offset: 2px;
 }
 
+/* The window scrolls under the 56px sticky top bar (TopNav). A control the browser scrolls into
+   view when it takes keyboard focus stops below the bar instead of under it (WCAG 2.2, focus not
+   obscured). Elements with their own scroll-mt-* utility keep that value (a class outranks this). */
+a,
+button,
+input,
+select,
+textarea,
+summary,
+[tabindex] {
+  scroll-margin-top: 4.5rem;
+}
+
 /* Route jumps (jumpToStation) land below the 56px sticky top bar. */
 [id^='station-'] {
   scroll-margin-top: 5rem;

@@ -163,17 +163,45 @@ export function definiteAnswer(error: unknown): boolean {
 
 /**
  * A write whose outcome is unknown: the answer was lost (no response, or a gateway error
- * without a Builder code), Niyantran did not confirm it (niyantran_unreachable, unless the
- * server says no request reached Niyantran: `outcome_unknown: false`), or the Builder server
- * has no recorded outcome for it (request_in_progress, niyantran_outcome_unrecorded).
+ * without a Builder code), the server says so (`outcome_unknown: true`, whatever the code: a
+ * Niyantran 5xx on a progress note is `niyantran_error` with that flag), Niyantran did not
+ * confirm it (niyantran_unreachable, unless the server says no request reached Niyantran:
+ * `outcome_unknown: false`), or the Builder server has no recorded outcome for it
+ * (request_in_progress, niyantran_outcome_unrecorded).
  */
 export function writeOutcomeUncertain(error: unknown): boolean {
   if (error instanceof NiyantranActionFailed) return false;
   if (!(error instanceof ApiError)) return true;
   if (error.status === 0) return true;
+  const flag = record(error.data)?.outcome_unknown;
+  if (flag === true) return true;
   const code = niyantranErrorCode(error);
-  if (code && OUTCOME_UNKNOWN_CODES.has(code)) return record(error.data)?.outcome_unknown !== false;
+  if (code && OUTCOME_UNKNOWN_CODES.has(code)) return flag !== false;
   return error.status >= 500 && !code;
+}
+
+/**
+ * A request the Builder server started is settled well within this time: its one Niyantran call
+ * is capped at 60 s (NIYANTRAN_TIMEOUT_SECONDS, at most 60), and the server counts a recorded
+ * attempt as in flight for that timeout plus 30 s.
+ */
+export const IN_FLIGHT_LIMIT_MS = 120000;
+
+/**
+ * Progress notes only: whether a 409 request_in_progress ends this request key. The server keeps a
+ * note whose outcome is unknown pending for good and answers its key with request_in_progress
+ * every time, while it reconciles a re-send of the same note under a NEW key (it first reads your
+ * own Niyantran progress entries, then adopts the earlier note or sends; contract 2.17.7). The key
+ * ends only when the previous send under it is older than IN_FLIGHT_LIMIT_MS: the attempt the
+ * server holds can then no longer be in flight and turn "sent" after a new key posted the note again.
+ */
+export function progressKeyEnds(error: unknown, previousSentAt: number | undefined, now = Date.now()): boolean {
+  return (
+    error instanceof ApiError &&
+    niyantranErrorCode(error) === 'request_in_progress' &&
+    typeof previousSentAt === 'number' &&
+    now - previousSentAt > IN_FLIGHT_LIMIT_MS
+  );
 }
 
 /**
@@ -790,15 +818,29 @@ const statusIn = (status: NiyantranTaskStatus | null, list: string[]) =>
 
 /** Niyantran statuses in which a progress note would lower the progress (none is posted then). */
 export const NO_PROGRESS_STATUSES = ['Submitted for Review', 'Completed', 'Closed'];
+/**
+ * The only Niyantran statuses Builder posts progress notes for (Stage 1 contract 2.17.7, the
+ * server's PROGRESS_ALLOWED). Below 100 %, Niyantran moves Pending and Approved to In Progress.
+ */
+export const PROGRESS_ALLOWED_STATUSES = ['Pending', 'Approved', 'In Progress'];
 /** Niyantran statuses a task can be first submitted from. */
 export const SUBMITTABLE_STATUSES = IMPORTABLE_STATUSES;
 
-/** "Post progress note": linked creator/assignee, and Niyantran is not reviewing or done. */
+/**
+ * "Post progress note": linked creator/assignee, and Niyantran shows the task as Pending,
+ * Approved or In Progress (an allow-list; the server checks again). The three statuses in which a
+ * note would lower the recorded progress keep their own reason.
+ */
 export function progressGate(input: GateInput): WriteGate {
   const reasons = commonReasons(input, 'post progress notes');
+  const status = input.status?.task_status?.trim() ?? '';
   if (statusIn(input.status, NO_PROGRESS_STATUSES))
     reasons.push(
       `Niyantran shows this task as ${input.status?.task_status}; a progress note now would lower its recorded progress, so none is posted.`,
+    );
+  else if (status && !statusIn(input.status, PROGRESS_ALLOWED_STATUSES))
+    reasons.push(
+      `Niyantran shows this task as ${status}; Builder posts progress only for Pending, Approved or In Progress tasks.`,
     );
   return { enabled: reasons.length === 0, reasons };
 }
@@ -814,6 +856,9 @@ export const READINESS_TEXT: Record<string, string> = {
   niyantran_task_not_submittable: `Niyantran's task status does not allow a first submission (it must be ${IMPORTABLE_STATUSES.join(', ')}).`,
   niyantran_review_pending: PENDING_REASON,
   niyantran_already_approved: 'Niyantran already approved this work; there is nothing to submit.',
+  completion_not_verified:
+    'The accepted coding run is not verified by a container run (or a labelled test double the server allows), so it cannot be submitted.',
+  honesty_block_present: 'The accepted coding run has an honesty block, so it cannot be submitted.',
 };
 export const readinessText = (code: string) => READINESS_TEXT[code] ?? `Not ready: ${code.replace(/_/g, ' ')}.`;
 
@@ -1130,7 +1175,8 @@ export function startStatusPolling({
 
 // ------------------------------------------------------------------ idempotent writes
 
-type Ticket = { key: string; body: string };
+/** `sentAt`: when a request last went out under this key (ms since the epoch; progress notes). */
+type Ticket = { key: string; body: string; sentAt?: number };
 const tickets = new Map<string, Ticket>();
 const storage = () => (typeof window !== 'undefined' ? window.sessionStorage : undefined);
 const ticketStorageKey = (scope: string) => `bhiv_niyantran:${getApiBaseUrl()}:${scope}`;
@@ -1161,7 +1207,8 @@ export function ticketFor(scope: string, identity: unknown): Ticket {
   if (!saved) {
     try {
       const value = JSON.parse(storage()?.getItem(storageKey) || 'null');
-      if (value && typeof value.key === 'string' && typeof value.body === 'string') saved = value;
+      if (value && typeof value.key === 'string' && typeof value.body === 'string')
+        saved = { key: value.key, body: value.body, ...(typeof value.sentAt === 'number' ? { sentAt: value.sentAt } : {}) };
     } catch {
       /* unavailable storage still allows the request */
     }
@@ -1176,7 +1223,8 @@ export function ticketFor(scope: string, identity: unknown): Ticket {
   return saved;
 }
 
-function dropTicket(scope: string, key: string) {
+/** Forgets the key of `scope` after a definite answer, so the next request gets a new one. */
+export function dropTicket(scope: string, key: string) {
   const storageKey = ticketStorageKey(scope);
   if (tickets.get(storageKey)?.key !== key) return;
   tickets.delete(storageKey);
@@ -1187,8 +1235,26 @@ function dropTicket(scope: string, key: string) {
   }
 }
 
-async function keyedPost(scope: string, endpoint: string, body: unknown, identity: unknown = body) {
+/** Records that a request goes out under this ticket now (kept with it, also across a reload). */
+function markSent(scope: string, ticket: Ticket, now: number) {
+  ticket.sentAt = now;
+  try {
+    storage()?.setItem(ticketStorageKey(scope), JSON.stringify(ticket));
+  } catch {
+    /* memory fallback */
+  }
+}
+
+async function keyedPost(
+  scope: string,
+  endpoint: string,
+  body: unknown,
+  identity: unknown = body,
+  { progressNote = false }: { progressNote?: boolean } = {},
+) {
   const ticket = ticketFor(scope, identity);
+  const previousSentAt = ticket.sentAt;
+  markSent(scope, ticket, Date.now());
   try {
     const result = await apiRequest<unknown>(endpoint, {
       method: 'POST',
@@ -1201,7 +1267,7 @@ async function keyedPost(scope: string, endpoint: string, body: unknown, identit
     return result;
   } catch (error) {
     // writeRetryAdvice tells the user what this means for a retry.
-    if (definiteAnswer(error)) dropTicket(scope, ticket.key);
+    if (definiteAnswer(error) || (progressNote && progressKeyEnds(error, previousSentAt))) dropTicket(scope, ticket.key);
     throw error;
   }
 }
@@ -1247,7 +1313,9 @@ export const niyantranApi = {
    * server forwards it to Niyantran's POST /api/progress).
    */
   postProgress: async (actor: string, taskId: string, request: NiyantranProgressRequest) =>
-    sentAction(await keyedPost(`${actor}:progress:${taskId}`, `${taskPath(taskId)}/progress`, request)),
+    sentAction(
+      await keyedPost(`${actor}:progress:${taskId}`, `${taskPath(taskId)}/progress`, request, request, { progressNote: true }),
+    ),
   /** Exactly what Submit would send now; `githubLink` previews a GitHub link instead of the run link. */
   previewSubmission: async (taskId: string, githubLink?: string) => {
     const link = (githubLink ?? '').trim();

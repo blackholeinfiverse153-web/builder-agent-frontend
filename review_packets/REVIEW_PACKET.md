@@ -1,3 +1,40 @@
+# Review packet - frontend - 10 December 2026: Stage 1 (honesty UI, command palette, daily AIM and end of day), merged with main
+
+**Overall status: PARTIAL**, not an accepted delivery. On `feat/governed-coding-runtime`:
+- `4269894`: Stage 1;
+- `b15cb8c`: merge of `main` `e0f5657` (another developer's coding workflow evidence and test, kept in full);
+- `c28a111`: the browser runner prefers `../upstream-backend`;
+- `1e80c36`: the browser suite declares its synthetic task text.
+
+The branch still contains `5793f99` (focus scroll margin and the honesty line), which is not yet in `main`.
+
+**What it adds:**
+- The honesty checks panel, with one acknowledgement per flag (Approve is disabled until each is ticked).
+- The completion chip: green only for a real container run.
+- The done dialog, offering the server's grounds.
+- Read-only base rules in Studio, and the data-use card.
+- Task text is not prefilled into a run unless the server allows it (decision 9a).
+- The Ctrl+K palette and Commands button, the task command bar, and `/` in the Workspace.
+- Today: AIM preview and confirm, end-of-day review (90% cap), the deep link with copy buttons, and the fill helper (pinned to Niyantran ae0ed40).
+- Byte-identical standards copies.
+
+**Verification** (on `1e80c36`):
+- `tsc -b`: exit 0.
+- vitest: **533 passed** in 32 files (532 of ours plus main's new escaping test).
+- `npm run build`: passed.
+- Standards gate P1: passed.
+- `npm run test:browser`: **69 checks passed**.
+- `npm run test:browser:daily`: **8 checks passed** (2026-12-10, 11:16Z).
+- Both browser runs used `BHIV_BACKEND_DIR` = `upstream-backend` at `fba2ae7`, the offline model and runner doubles and the FakeNiyantran double. Screenshots were kept out of tracked evidence.
+
+**Not run:**
+- hosted CI;
+- the opt-in fill-helper check against a real Niyantran page;
+- a screen-reader pass;
+- independent human acceptance.
+
+---
+
 # Latest update: Riddhi Khatate individual completion & Chrome verification — 2026-12-09
 
 See [RIDDHI_COMPLETION_REPORT.md](RIDDHI_COMPLETION_REPORT.md) for the full requirement-by-requirement completion matrix across both task PDFs (verified against local `89bf44d` prior to merging `b064b34`).
@@ -6,6 +43,30 @@ See [RIDDHI_COMPLETION_REPORT.md](RIDDHI_COMPLETION_REPORT.md) for the full requ
 - **Core execution flow:** `src/pages/CodingPage.tsx` · `src/components/editor/CodingEvidence.tsx` · `src/pages/TaskDetailPage.tsx`.
 - **Proof & evidence retained:** `npm test` **7/7 files, 63/63 tests passed**; `tsc -b --noEmit && npm run build` **passed**; `npm run test:browser` **41/41 Chrome checks passed (0 page errors)** using explicit offline AI/runner doubles (`evidence/riddhi-completion-2026-12-09/browser-results.json`, plus desktop/mobile screenshots and JSON/Markdown sample exports).
 - **Blocked / external limits:** Live in-app Docker coding execution and SumScript remain blocked pending Hemanth's Docker Linux daemon / `coding.local.json` setup, Harsha's SumScript handoff, Gate E reproduction, and external BHIV contracts.
+
+---
+
+# Review packet - frontend - 9 December 2026 (night): focus below the sticky top bar; demo honesty line restored
+
+**Overall status: PARTIAL**, not an accepted delivery. A fourth commit on `feat/governed-coding-runtime`, on top of `be5a354`.
+
+- **Focus not obscured (WCAG 2.2, 2.4.11).** The redesign made the window the scroll container under the 56px sticky top bar.
+  - **How it was found:** a scratch probe walked keyboard focus backwards (Shift+Tab) from the bottom of Task detail, Settings and Tasks at 1366x768. At each focused control it asked `elementFromPoint` what is on top.
+  - **Before:** on a build of `be5a354`, 6 Task detail controls were entirely hidden under the bar: *All tasks*, *Reload saved task*, *Generate guidance*, *Save plan*, a plan field and the *Evidence & mentoring* tab.
+  - **The fix:** `src/index.css` gives focusable controls `scroll-margin-top: 4.5rem`. Elements with their own `scroll-mt-*` utility, and the route stations, keep their values.
+  - **After:** none hidden, partly or entirely, among the 101 focus stops.
+- **Honesty line restored.**
+  - For accepted runs, `CodingPage.tsx` again says *PARIKSHAK validation and SETU closure remain external and pending.*, word for word as before the redesign.
+  - The redesign's rewording broke the local demo check: `upstream-backend/scripts/demo/e2e_local_demo.py` waits for "... remain external". The design spec also asked to keep the honesty labels.
+- **Verification (this commit):**
+  - `npx tsc -p tsconfig.json --noEmit`: exit 0.
+  - `npx vitest run`: 455 passed in 26 files.
+  - `npm run build`: passed, with the existing CodeMirror chunk warning.
+  - `npm run test:browser`: passed, 56 checks, `run_at` 2026-12-09T18:34:23Z. It refreshed `review_packets/evidence/`.
+  - **Local Builder and Niyantran demo check:** `python -m scripts.demo.e2e_local_demo --confirm-reset --ui-dist <this build>` passed **37/37 steps** with this exact build. It ran against the real local Niyantran stack, its Parikshak stand-in and Mailpit, with Builder's model and runner doubles. Its screenshots show this design, and its evidence was kept outside this repository. At the end it reset the local stack, reseeded it and left it running.
+- **Label check:** every UI text that the demo check and `tests/niyantran_workflow.mjs` click or wait for exists in the source. Texts that belong to Niyantran's own web pages were excluded. `tests/niyantran_workflow.mjs` itself was not run.
+- **Unchanged:** the curated design screenshots in `review_packets/evidence/design-2026-12-09/`. This commit changes only focus scrolling and the accepted-run sentence, and none of those views shows either.
+- **Known, cosmetic:** the demo check crops some panels with `scrollIntoView({block: 'start'})`. The sticky top bar therefore covers the top edge of those crops (a non-focusable panel keeps no scroll margin).
 
 ---
 

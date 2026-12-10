@@ -47,6 +47,7 @@ const NewTaskPage = lazy(() =>
 const TaskDetailPage = lazy(() =>
   import('./pages/TaskDetailPage').then((m) => ({ default: m.TaskDetailPage })),
 );
+const TodayPage = lazy(() => import('./pages/TodayPage').then((m) => ({ default: m.TodayPage })));
 
 function BuilderArea() {
   const { user } = useAuth();
@@ -79,6 +80,7 @@ export default function App() {
               <Route path="/tasks/:id" element={<TaskDetailPage />} />
               <Route element={<BuilderArea />}>
                 <Route path="/" element={<DashboardPage />} />
+                <Route path="/today" element={<TodayPage />} />
                 <Route path="/projects" element={<ProjectsPage />} />
                 <Route path="/projects/new" element={<NewProjectPage />} />
                 <Route path="/workspace" element={<WorkspacePage />} />

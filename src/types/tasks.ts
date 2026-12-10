@@ -63,8 +63,53 @@ export interface BuilderTask extends TaskInput {
   active_generation_id: string | null;
   /** The Builder project this task is delivered in. Absent from older API responses. */
   project_id?: string | null;
+  /**
+   * Why a done task is done (decision 1b (i)), from its latest `task_done_recorded` event.
+   * Null for tasks that are not done and for tasks marked done before the evidence rule;
+   * absent from older API responses.
+   */
+  done_ground?: DoneGround | null;
+  done_reason?: string | null;
+  done_recorded_at?: string | null;
+  /** Evidence origin of the accepted run behind a `verified_run` ground. */
+  done_completion_origin?: string | null;
   created_at: string;
   updated_at: string;
+}
+
+/**
+ * The three grounds for marking a task done (decision 1b (i)):
+ * - `verified_run`: an accepted run of the current plan whose completion is verified;
+ * - `done_without_coding`: with a reason, only for a task that has no coding run;
+ * - `done_not_verified`: with a reason, only while the task's repository is not verification-ready.
+ */
+export type DoneGround = 'verified_run' | 'done_without_coding' | 'done_not_verified';
+export interface DoneGroundOption {
+  ground: DoneGround;
+  label: string;
+  available: boolean;
+  reason_required: boolean;
+  unavailable_reason: string | null;
+}
+/** GET /tasks/{id}/done-options: which grounds the server allows for this task now. */
+export interface DoneOptions {
+  task_id: string;
+  task_revision: number;
+  status: BuilderTask['status'];
+  plan_approved: boolean;
+  has_coding_runs: boolean;
+  repository_id: string | null;
+  repository_verification_ready: boolean | null;
+  accepted_verified_run: { run_id: string; completion_status: string; completion_origin: string | null } | null;
+  can_mark_done: boolean;
+  cannot_mark_done_reasons: string[];
+  grounds: DoneGroundOption[];
+  current: { ground: DoneGround; reason: string | null; recorded_at: string } | null;
+}
+/** The `done` field of a task PATCH, sent only on the transition to done. */
+export interface TaskDoneRequest {
+  ground: DoneGround;
+  reason?: string | null;
 }
 /** Body of "Create project from task"; the backend creates it for the acting builder. */
 export interface TaskProjectDraft {

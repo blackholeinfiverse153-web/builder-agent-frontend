@@ -1,0 +1,162 @@
+{
+  "schema": "builder-self/1",
+  "repository": "builder-agent-frontend",
+  "current_phase": "P1",
+  "checklist_sha256": "34bf3d6c7c49177c54b903e148f01160c710a7619248512756d891c2165ae7cf",
+  "phase_gates": {
+    "P1": {"must": ["WA-12", "WA-13", "WA-36", "WA-37", "IBM-I13", "OWASP-LLM01", "FE-01", "FE-02", "FE-03", "FE-04", "FE-05", "FE-06", "FE-07", "FE-08", "FE-09", "FE-10"]}
+  },
+  "not_applicable": [
+    {"item": "WA-07", "reason": "backend concern; evidenced in builder-agent-backend"},
+    {"item": "WA-19", "reason": "backend concern; evidenced in builder-agent-backend"},
+    {"item": "WA-22", "reason": "backend concern; evidenced in builder-agent-backend"},
+    {"item": "WA-24", "reason": "backend concern; evidenced in builder-agent-backend"},
+    {"item": "WA-26", "reason": "backend concern; evidenced in builder-agent-backend"},
+    {"item": "WA-27", "reason": "backend concern; evidenced in builder-agent-backend"},
+    {"item": "WA-33", "reason": "backend concern; evidenced in builder-agent-backend"},
+    {"item": "IBM-I14", "reason": "backend concern; evidenced in builder-agent-backend"},
+    {"item": "OWASP-LLM06", "reason": "backend concern; evidenced in builder-agent-backend"},
+    {"item": "API-01", "reason": "backend concern; evidenced in builder-agent-backend"}
+  ],
+  "evidence": {
+    "WA-12": {
+      "status": "met",
+      "refs": [
+        "test:src/codingWorkflow.test.tsx::renders proposals, logs and file text as escaped text with actual status labels",
+        "test:src/workspaceLayout.test.tsx::renders the explanation as inert text and names the recorded provider only",
+        "test:src/codingWorkbench.test.tsx::renders the Files tab with changed files highlighted, access in words and inert paths"
+      ],
+      "note": "Frontend scope: model text and generated source are rendered as text, never as markup, and nothing in the browser acts on model output. Validating model output before use is the backend's (builder-agent-backend)."
+    },
+    "WA-13": {
+      "status": "partial",
+      "refs": [
+        "test:src/honesty.test.tsx::keeps Approve disabled until every flag is ticked and announces why",
+        "test:src/codingWorkflow.test.tsx::binds plan approval to the displayed revision and digest",
+        "test:src/niyantran.test.tsx::shows exactly the request it sends and confirms with one action",
+        "test:src/daily.test.tsx::previews the lines with their states, the merged text and the visibility note",
+        "test:src/daily.test.tsx::renders the end-of-day card with Niyantran labels, copy buttons and the right progress link"
+      ],
+      "note": "Plan approval, Niyantran progress notes, submissions and AIM lines are sent only after a preview and the person's confirmation; nothing posts automatically. Unit tests with stubbed requests; the Today browser checks (tests/daily_workflow.mjs) are written but not yet run."
+    },
+    "WA-36": {
+      "status": "partial",
+      "refs": [
+        "test:src/daily.test.tsx::labels where the end-of-day wording came from: template text or AI-drafted text"
+      ],
+      "note": "End-of-day drafts say whether their text is a template or AI-drafted, and Builder Workspace proposals are shown as AI proposals. Not every AI-produced text has a reviewed label yet, and nothing explains a draft on request."
+    },
+    "WA-37": {
+      "status": "met",
+      "refs": [
+        "test:src/honesty.test.tsx::shows the five completion chips with only the real container run green",
+        "test:src/honesty.test.tsx::shows the not verification-ready note and never paints done-not-verified green",
+        "test:src/daily.test.tsx::calls a post sent only when Niyantran echoed it, and says what to do after a refusal",
+        "test:src/builderStudio.test.tsx::hides Approve from the version author with an explanation, and offers it to others"
+      ],
+      "note": "Frontend scope: approvals, posts and verified states are shown only from the server's recorded outcomes, and actions that change something wait for the person's confirmation."
+    },
+    "IBM-I13": {
+      "status": "partial",
+      "refs": [
+        "file:.github/workflows/verify.yml",
+        "test:src/honesty.test.tsx::shows the Builder base rules read-only with their digest in Studio",
+        "test:src/fillHelper.test.ts::published helper sha256 matches the source"
+      ],
+      "note": "CI runs the unit tests and the production build on every push and pull request; the base rules and the fill helper are shown with their digests. The browser suites are not part of CI, and the frontend holds no prompts of its own."
+    },
+    "OWASP-LLM01": {
+      "status": "partial",
+      "refs": [
+        "test:src/commands.test.tsx::refuses unknown commands and never sends them",
+        "test:src/codingWorkflow.test.tsx::renders proposals, logs and file text as escaped text with actual status labels",
+        "test:src/fillHelper.test.ts::refuses another task, another page, a changed page, a tampered code and a foreign code"
+      ],
+      "note": "Frontend scope: untrusted and model text is rendered inert, slash commands are parsed by a fixed grammar and unknown ones are never sent, and the fill helper checks its input before touching three fixed fields. Containment of the model's input and privileges is the backend's."
+    },
+    "FE-01": {
+      "status": "met",
+      "refs": [
+        "test:src/themeGuard.test.ts::uses no dark: variants, none of the token-theme colour names and no light-default white or black colours",
+        "file:palette.js",
+        "file:tailwind.config.js"
+      ],
+      "note": "Colours come from the palette variables in both themes; the guard reads class names as text, so a class built at run time is not checked."
+    },
+    "FE-02": {
+      "status": "partial",
+      "refs": [
+        "test:src/honesty.test.tsx::shows the five completion chips with only the real container run green",
+        "test:src/pagesWork.test.tsx::scopes execution honestly and never shows a configured setting as verified green",
+        "test:src/themePolish.test.tsx::marks the top-bar states that need someone in amber and failed requests in rose, never green"
+      ],
+      "note": "Automated checks of the named surfaces only; the human review this item asks for is pending."
+    },
+    "FE-03": {
+      "status": "partial",
+      "refs": [
+        "test:src/themePolish.test.tsx::gives each page one h1 (the top-bar title, named like its sidebar link) and a skip control that is a button",
+        "test:src/themePolish.test.tsx::keeps the global focus ring: no shared control removes the outline or uses a faint 50% ring",
+        "test:src/themePolish.test.tsx::meets the Hand to hand floors in both themes: ink, field edges, focus, links, markers and the turn band"
+      ],
+      "note": "Automated checks; the human review this item asks for is pending."
+    },
+    "FE-04": {
+      "status": "partial",
+      "refs": [
+        "test:src/commands.test.tsx::renders the task command bar with the attendance note and disabled reasons",
+        "test:src/honesty.test.tsx::keeps Approve disabled until every flag is ticked and announces why",
+        "test:src/themePolish.test.tsx::shows status dots without ambient motion, and a reachable API in ink rather than success green",
+        "file:src/index.css"
+      ],
+      "note": "Disabled controls on the checked surfaces carry their reason; src/index.css turns transitions off for prefers-reduced-motion. Not every disabled control is covered by a test; human review pending."
+    },
+    "FE-05": {
+      "status": "partial",
+      "refs": [
+        "file:src/index.css",
+        "test:src/codingWorkbench.test.tsx::tints diff rows visibly in both themes and anchors each file below the sticky bars",
+        "test:src/route.test.tsx::jumps by scrolling to the station heading and focusing it, never by changing the address"
+      ],
+      "note": "Focusable controls scroll below the sticky top bar (scroll-margin in src/index.css). The browser measurement of 9 December 2026 is recorded in the review packet and was not repeated for the Stage 1 pages; human review pending."
+    },
+    "FE-06": {
+      "status": "partial",
+      "refs": [
+        "test:src/accessibilityGuard.test.tsx::needs no dragging: no component uses drag and drop or pointer capture"
+      ],
+      "note": "No Builder control works only by dragging; text selection and the browser's textarea resizing have keyboard alternatives. Not checked with assistive technology."
+    },
+    "FE-07": {
+      "status": "partial",
+      "refs": [
+        "file:src/components/common/Button.tsx"
+      ],
+      "note": "Button sizes from their classes are about 30 px (sm) and 38 px (md) high; 16 px checkboxes sit inside clickable labels. Not measured in a browser; human review pending."
+    },
+    "FE-08": {
+      "status": "partial",
+      "refs": [
+        "test:src/commands.test.tsx::puts a Commands button in the top bar, before the theme toggle and never inside a link",
+        "test:src/commands.test.tsx::mounts the palette closed in the shell and adds Today after Dashboard"
+      ],
+      "note": "Help (the command palette with /help) is reached from the same top-bar button on every signed-in page. Human review pending."
+    },
+    "FE-09": {
+      "status": "partial",
+      "refs": [
+        "test:src/codingWorkflow.test.tsx::prefills an approved, project-linked task and links only that run to it",
+        "test:src/daily.test.tsx::renders the end-of-day card with Niyantran labels, copy buttons and the right progress link"
+      ],
+      "note": "The coding intake is prefilled from the task and the end-of-day card from Builder's draft. Other multi-step forms were not reviewed."
+    },
+    "FE-10": {
+      "status": "partial",
+      "refs": [
+        "test:src/accessibilityGuard.test.tsx::signs in without a memory or puzzle test: labelled fields a password manager can fill"
+      ],
+      "note": "Sign-in is an email and password form with autocomplete hints, no challenge and no paste blocking. Human review pending."
+    }
+  },
+  "waivers": []
+}

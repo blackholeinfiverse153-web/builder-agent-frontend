@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { ChevronRight, Info, TriangleAlert } from 'lucide-react';
-import type { CodingFailure, CodingResult, CodingRun } from '../../types/coding';
+import type { CodingFailure, CodingHonesty, CodingResult, CodingRun } from '../../types/coding';
 import { codingStatus, describeFailure } from '../../services/coding';
 import { HolderMarker } from '../route';
 import { formatWhen } from '../coding/activity';
@@ -8,6 +8,8 @@ import { parseUnifiedDiff } from '../coding/diff';
 import { DiffCounts } from '../coding/DiffView';
 import { Digest } from '../coding/Digest';
 import { allContainerRuns, durationText, isContainerRun, originsOf, originText, resultTone } from '../coding/evidence';
+import { dataUseText, testCountsText } from '../coding/honesty';
+import { HonestyChecks } from '../coding/HonestyChecks';
 import { codeClass, factLabelClass, paneTitleClass, toneText } from '../coding/ui';
 
 // Terminal chrome is always dark (like .ide-terminal: #D9DEE3 on #15191D), so it uses fixed
@@ -55,12 +57,26 @@ function PlanEmptyState({ status }: { status: string }) {
   return <p className="text-sm text-surface-300">{text[status] || 'No plan was recorded for this run.'}</p>;
 }
 
-/** Plan tab: rationale, steps, risks, file scope, approval digests and model attempts. */
-export function CodingPlanPanel({ run }: { run: CodingRun }) {
+/**
+ * Plan tab: rationale, steps, risks, file scope, approval digests, honesty checks and model
+ * attempts. The page passes the honesty to show (a refused approval may return a newer one), the
+ * ticked flags and whether the viewer can acknowledge them; without them the run's own honesty is
+ * shown read-only.
+ */
+export function CodingPlanPanel({ run, honesty, ticked, onTick, canAcknowledge = false }: {
+  run: CodingRun;
+  honesty?: CodingHonesty | null;
+  ticked?: ReadonlySet<string>;
+  onTick?: (key: string, checked: boolean) => void;
+  canAcknowledge?: boolean;
+}) {
   const data = run.details;
   const attempts = data.planning_attempts || [];
   const counts = new Map(parseUnifiedDiff(data.diff || '').map(file => [file.path, file]));
   const executed = !!data.execution?.commands?.length;
+  const shownHonesty = honesty !== undefined ? honesty : data.honesty;
+  const acknowledged = data.plan_approval?.acknowledged_flags ?? null;
+  const dataUse = dataUseText(data.plan?.data_use);
   return <div className="space-y-5 text-sm">
     {data.plan ? <section aria-label="Implementation plan" className="space-y-3">
       <h3 className="text-base font-semibold text-white">Implementation plan</h3>
@@ -82,11 +98,24 @@ export function CodingPlanPanel({ run }: { run: CodingRun }) {
         <Fact label="Approval digest (exact plan)" wide><Digest value={data.plan_sha256} label="approval digest" /></Fact>
         <Fact label="Prompt instruction digest"><Digest value={data.plan.instruction_sha256} label="prompt instruction digest" /></Fact>
         <Fact label="Response schema digest"><Digest value={data.plan.response_schema_sha256} label="response schema digest" /></Fact>
+        {/* Newer servers: the base rules always come first in the system text, then standards, then the instruction. */}
+        {data.plan.base_layer_sha256 && <Fact label={`Builder base rules digest${data.plan.base_layer_version ? ` (${data.plan.base_layer_version})` : ''}`}>
+          <Digest value={data.plan.base_layer_sha256} label="Builder base rules digest" />
+        </Fact>}
+        {/* The sha256 of the L1 text sent with this call, not of standards/checklist.json ("Checklist sha256"). */}
+        {data.plan.standards_sha256 && <Fact label={`Standards layer (L1) digest${data.plan.standards_version ? ` (${data.plan.standards_version})` : ''}`}>
+          <Digest value={data.plan.standards_sha256} label="standards layer (L1) digest" />
+        </Fact>}
+        {data.plan.composed_system_sha256 && <Fact label="Composed system text digest"><Digest value={data.plan.composed_system_sha256} label="composed system text digest" /></Fact>}
+        {data.plan.task_plan_sha256 && <Fact label="Approved task plan digest (server copy sent to the model)"><Digest value={data.plan.task_plan_sha256} label="approved task plan digest" /></Fact>}
+        {dataUse && <Fact label="Model data use" wide>{dataUse}</Fact>}
       </dl>
       {data.plan_approval && <p className="break-words">
         Plan approved by account <span className="break-all">{data.plan_approval.actor_id}</span> at <time dateTime={data.plan_approval.at}>{formatWhen(data.plan_approval.at)}</time> (authenticated owner action, not independent review).
+        {!!data.plan_approval.acknowledged_flags?.length && <> Flags acknowledged at approval: <span className={codeClass}>{data.plan_approval.acknowledged_flags.join(', ')}</span>.</>}
       </p>}
     </section> : <PlanEmptyState status={run.status} />}
+    {(data.plan || shownHonesty) && <HonestyChecks honesty={shownHonesty} ticked={ticked} onTick={onTick} canAcknowledge={canAcknowledge} acknowledged={acknowledged} />}
     <p className="max-w-prose rounded-lg border border-surface-700 bg-surface-800/50 px-3 py-2 text-surface-200">
       {executed ? 'This approved plan was materialised in an isolated workspace. Exit codes and logs are in Tests & terminal.' : run.status === 'running' ? 'Isolated execution is in progress; no command result is recorded yet.' : NOT_EXECUTED}
     </p>
@@ -109,6 +138,7 @@ function ResultRow({ result }: { result: CodingResult }) {
   const tone = resultTone(result);
   const duration = durationText(result.duration_seconds);
   const container = isContainerRun(result);
+  const counts = testCountsText(result.test_counts);
   return <details open={!passed} className="group border-b border-surface-800 last:border-b-0">
     <summary className="grid cursor-pointer list-none grid-cols-[1rem_minmax(0,1fr)] items-baseline gap-x-2 gap-y-0.5 px-3 py-2 hover:bg-surface-800/40 sm:grid-cols-[1rem_minmax(0,1fr)_4.5rem_4.5rem_minmax(8rem,11rem)] [&::-webkit-details-marker]:hidden">
       <ChevronRight aria-hidden="true" className="h-4 w-4 self-center text-surface-400 transition-transform group-open:rotate-90" />
@@ -131,6 +161,9 @@ function ResultRow({ result }: { result: CodingResult }) {
         <div className="flex gap-1.5"><dt className={factLabelClass}>Container removed</dt><dd>{result.container_removed ? 'yes' : 'not confirmed'}</dd></div>
         <div className="flex gap-1.5"><dt className={factLabelClass}>Output truncated</dt><dd>{result.output_truncated ? 'yes' : 'no'}</dd></div>
         <div className="flex gap-1.5"><dt className={factLabelClass}>Secrets redacted</dt><dd>{result.output_secret_redacted ? 'yes' : 'no'}</dd></div>
+        {counts && <div className="flex gap-1.5"><dt className={factLabelClass}>Test counts</dt><dd>{counts}</dd></div>}
+        {result.workspace === 'baseline' && <div className="flex gap-1.5"><dt className={factLabelClass}>Workspace</dt><dd>baseline (the pinned source before the change)</dd></div>}
+        {result.image && <div className="flex min-w-0 gap-1.5"><dt className={factLabelClass}>Image</dt><dd className={`${codeClass} min-w-0 break-all`}>{result.image}</dd></div>}
       </dl>
     </div>
   </details>;

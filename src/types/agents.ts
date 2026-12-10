@@ -28,7 +28,11 @@ export type AgentVersionStatus = (typeof AGENT_VERSION_STATUSES)[number];
 export const AGENT_OPERATIONS = ['read', 'propose', 'write', 'execute'] as const;
 export type AgentOperation = (typeof AGENT_OPERATIONS)[number];
 
-export type AgentCheckOutcome = 'passed' | 'failed' | 'blocked';
+/**
+ * `flagged` (newer servers, the role-conflict scan) marks lines for the approver to read; it never
+ * changes the overall result, which stays passed, failed or blocked.
+ */
+export type AgentCheckOutcome = 'passed' | 'failed' | 'blocked' | 'flagged';
 
 export interface AgentTestCheck {
   id: string;

@@ -1,5 +1,13 @@
 # Repository working agreement
 
+- Stage 1 (2026-12-10; user said "go ahead and build"):
+  - **Honesty UI:** checks panel with per-flag acknowledgement; completion chip (green ONLY for a real container run); done dialog with the server's grounds; read-only base rules in Studio; model data-use card.
+  - **Commands:** Ctrl+K palette, the Commands button, the task command bar, `/` in the Workspace box.
+  - **Today:** AIM preview and confirm; end-of-day review with the 90% cap; deep link, copy buttons and the fill helper (pinned to Niyantran ae0ed40).
+  - **Task text:** task text is not prefilled into a run unless the server's data-use view allows it (decision 9a).
+  - **Standards:** `standards/` and `scripts/check_standards_evidence.py` are byte-identical copies of the backend's; sync them, never edit them here.
+  - **Git:** commit as blackholeinfiverse114 and never add a co-author trailer. Docs: docs/COMMANDS_AND_TODAY.md, docs/CODING_WORKFLOW.md.
+
 - Coding diagnostics (2026-12-08): the Coding page shows bounded planning-failure details (`failure.details`), the `planning_attempts` history, a per-repository permission summary, the plan-approval actor, prompt-provenance digests and recorded toolchain versions. All are optional fields, so older runs still render. **Generate** respects the two-attempt budget, and retry hints appear only for uncertain (network/5xx) outcomes. Render these values as text only; never display raw model output as a cause. The user explicitly requested this push. Read `review_packets/REVIEW_PACKET.md` (top section).
 
 - Coding mandate (2026-12-05): add the governed Coding Runtime journey against the actual implemented backend contract, preserving existing pages. User requests local commits and push commands. New isolated development execution requires exact-plan approval and distinct final review; old source-only approval still never executes. Display blocked external/SumScript/native-model integrations honestly. Credentials stay server-side. Backend docs/CODING_INTEGRATION_CONTRACT.md is the proposed joint engineering contract, not a human or canonical approval.

@@ -1,0 +1,956 @@
+{
+  "schema": "standards-sources/1",
+  "recheck_days": 180,
+  "sources": [
+    {
+      "id": "aws-wa-framework",
+      "title": "AWS Well-Architected Framework",
+      "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/welcome.html",
+      "publisher": "Amazon Web Services",
+      "licence": "proprietary (AWS); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "R4 #42 and R3: last updated 2026-11-16; recommends architecture decision records; calls a review a constructive conversation, not an audit."
+    },
+    {
+      "id": "aws-wa-pillars",
+      "title": "AWS Well-Architected: pillars and lenses",
+      "url": "https://aws.amazon.com/architecture/well-architected/",
+      "publisher": "Amazon Web Services",
+      "licence": "proprietary (AWS); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "R4 #43: six pillars; lists the Agentic AI Lens (2026-06-10)."
+    },
+    {
+      "id": "aws-genai-lens",
+      "title": "AWS Well-Architected Generative AI Lens",
+      "url": "https://docs.aws.amazon.com/wellarchitected/latest/generative-ai-lens/generative-ai-lens.html",
+      "publisher": "Amazon Web Services",
+      "licence": "proprietary (AWS); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "R4 #44: published 2025-11-19."
+    },
+    {
+      "id": "aws-genai-lens-agentic",
+      "title": "AWS Generative AI Lens: agentic AI",
+      "url": "https://docs.aws.amazon.com/wellarchitected/latest/generative-ai-lens/agentic-ai.html",
+      "publisher": "Amazon Web Services",
+      "licence": "proprietary (AWS); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "R4 #45."
+    },
+    {
+      "id": "aws-agentic-lens",
+      "title": "AWS Well-Architected Agentic AI Lens",
+      "url": "https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/agentic-ai-lens.html",
+      "publisher": "Amazon Web Services",
+      "licence": "proprietary (AWS); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "R4 #46: published 2026-06-10. Whether it is selectable in the WA Tool is unverified (an AWS blog snippet says not yet)."
+    },
+    {
+      "id": "aws-agentic-lens-principles",
+      "title": "AWS Agentic AI Lens: design principles",
+      "url": "https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/design-principles.html",
+      "publisher": "Amazon Web Services",
+      "licence": "proprietary (AWS); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "R4 #47."
+    },
+    {
+      "id": "azure-wa-pillars",
+      "title": "Azure Well-Architected Framework pillars",
+      "url": "https://learn.microsoft.com/en-us/azure/well-architected/pillars",
+      "publisher": "Microsoft",
+      "licence": "licence not recorded; summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "R4 #49: updated 2025-10-30."
+    },
+    {
+      "id": "azure-ai-workloads",
+      "title": "AI workloads on Azure",
+      "url": "https://learn.microsoft.com/en-us/azure/well-architected/ai/get-started",
+      "publisher": "Microsoft",
+      "licence": "licence not recorded; summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "R4 #50: updated 2026-05-07."
+    },
+    {
+      "id": "azure-ai-design-principles",
+      "title": "Azure Well-Architected AI workload design principles",
+      "url": "https://learn.microsoft.com/en-us/azure/well-architected/ai/design-principles",
+      "publisher": "Microsoft",
+      "licence": "licence not recorded; summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "R4 #51: updated 2026-04-16."
+    },
+    {
+      "id": "google-wa-framework",
+      "title": "Google Cloud Well-Architected Framework",
+      "url": "https://docs.cloud.google.com/architecture/framework",
+      "publisher": "Google Cloud",
+      "licence": "licence not recorded; summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "R4 #52: the old cloud.google.com URL redirects here; no page date."
+    },
+    {
+      "id": "google-aiml-perspective",
+      "title": "Google Cloud Well-Architected Framework: AI and ML perspective",
+      "url": "https://docs.cloud.google.com/architecture/framework/perspectives/ai-ml",
+      "publisher": "Google Cloud",
+      "licence": "licence not recorded; summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "R4 #53: five pillar pages, no sustainability page."
+    },
+    {
+      "id": "google-aiml-security",
+      "title": "Google AI and ML perspective: security",
+      "url": "https://docs.cloud.google.com/architecture/framework/perspectives/ai-ml/security",
+      "publisher": "Google Cloud",
+      "licence": "licence not recorded; summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "R4 #54."
+    },
+    {
+      "id": "google-aiml-opex",
+      "title": "Google AI and ML perspective: operational excellence",
+      "url": "https://docs.cloud.google.com/architecture/framework/perspectives/ai-ml/operational-excellence",
+      "publisher": "Google Cloud",
+      "licence": "licence not recorded; summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "R4 #55."
+    },
+    {
+      "id": "google-aiml-reliability",
+      "title": "Google AI and ML perspective: reliability",
+      "url": "https://docs.cloud.google.com/architecture/framework/perspectives/ai-ml/reliability",
+      "publisher": "Google Cloud",
+      "licence": "licence not recorded; summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "R4 #56."
+    },
+    {
+      "id": "ibm-architectures",
+      "title": "IBM Architecture Center",
+      "url": "https://www.ibm.com/architectures",
+      "publisher": "IBM",
+      "licence": "proprietary (IBM); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "R4 #1: moved from ibm.com/cloud/architecture; content now under ibm.com/think/architectures."
+    },
+    {
+      "id": "ibm-well-architected",
+      "title": "IBM Well-Architected Framework",
+      "url": "https://www.ibm.com/think/architectures/well-architected",
+      "publisher": "IBM",
+      "licence": "proprietary (IBM); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "R4 #2: six pillars (Hybrid and Portable; Resiliency; Efficient Operations; Security and Compliance; Performance; Financial Operations and Sustainability)."
+    },
+    {
+      "id": "ibm-patterns",
+      "title": "IBM architecture patterns",
+      "url": "https://www.ibm.com/think/architectures/patterns",
+      "publisher": "IBM",
+      "licence": "proprietary (IBM); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "R4 #3."
+    },
+    {
+      "id": "ibm-agentic-pattern",
+      "title": "IBM Agentic AI architecture pattern",
+      "url": "https://www.ibm.com/think/architectures/patterns/agentic-ai",
+      "publisher": "IBM",
+      "licence": "proprietary (IBM); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "R4 #4: source updated 2025-02-21; writes decisions as Decision and Rationale pairs."
+    },
+    {
+      "id": "ibm-cloud-arch-framework",
+      "title": "IBM Cloud Architecture Design Framework",
+      "url": "https://cloud.ibm.com/docs/architecture-framework",
+      "publisher": "IBM",
+      "licence": "proprietary (IBM); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "R4 #5. Its page 'Documenting your architecture decisions' returned HTTP 500 and was not read."
+    },
+    {
+      "id": "ibm-garage",
+      "title": "IBM Garage",
+      "url": "https://www.ibm.com/garage/method",
+      "publisher": "IBM",
+      "licence": "proprietary (IBM); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "R4 #6: now a consulting overview; it no longer documents the Garage Method practices."
+    },
+    {
+      "id": "ibm-garage-old-tdd-url",
+      "title": "Old IBM Garage Method practice URL (test-driven development)",
+      "url": "https://www.ibm.com/garage/method/practices/code/practice_test_driven_development",
+      "publisher": "IBM",
+      "licence": "proprietary (IBM); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "R4 #7: serves the generic IBM Garage page. Kept only to record the retirement; no checklist item cites it."
+    },
+    {
+      "id": "ibm-garage-old-field-guide-url",
+      "title": "Old IBM Garage field guide URL",
+      "url": "https://ibm.com/cloud/architecture/files/ibm-garage-field-guide.pdf",
+      "publisher": "IBM",
+      "licence": "proprietary (IBM); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "R4 #8: serves the generic IBM Garage page. Kept only to record the retirement; no checklist item cites it."
+    },
+    {
+      "id": "ibm-developer-garage-2019",
+      "title": "IBM Developer: how the IBM Garage Method can help you transform the way you work (2019)",
+      "url": "https://developer.ibm.com/articles/learn-how-the-ibm-garage-method-can-help-you-transform-the-way-you-work/",
+      "publisher": "IBM",
+      "licence": "proprietary (IBM); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "R4 #9: dated 2019-09-25; cited as history only."
+    },
+    {
+      "id": "ibm-edt",
+      "title": "IBM Enterprise Design Thinking framework",
+      "url": "https://www.ibm.com/design/thinking/framework",
+      "publisher": "IBM",
+      "licence": "proprietary (IBM); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "R4 #10: Hills, Playbacks and Sponsor Users."
+    },
+    {
+      "id": "carbon-for-ai",
+      "title": "Carbon Design System: Carbon for AI",
+      "url": "https://carbondesignsystem.com/guidelines/carbon-for-ai/",
+      "publisher": "IBM Carbon Design System",
+      "licence": "Apache-2.0 (Carbon website repository, per R3); summarised here",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "R4 #13: last updated 2026-08-12; AI label, explainability popover, revert to AI."
+    },
+    {
+      "id": "ibm-responsible-tech",
+      "title": "IBM's Approach to Responsible Technology",
+      "url": "https://www.ibm.com/trust/responsible-technology",
+      "publisher": "IBM",
+      "licence": "proprietary (IBM); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "R4 #16: current Principles of Trust wording and the four pillars; names the Responsible Technology Board."
+    },
+    {
+      "id": "ibm-ai-ethics",
+      "title": "IBM AI ethics (same content as the responsible technology page)",
+      "url": "https://www.ibm.com/artificial-intelligence/ai-ethics",
+      "publisher": "IBM",
+      "licence": "proprietary (IBM); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "R4 #17."
+    },
+    {
+      "id": "ibm-trust-principles-2018",
+      "title": "IBM's Principles for Trust and Transparency (2018 wording)",
+      "url": "https://www.ibm.com/policy/blog/trust-principles",
+      "publisher": "IBM",
+      "licence": "proprietary (IBM); summarise and link",
+      "seen": "2026-12-10",
+      "status": "snippet",
+      "notes": "R4 #18: search snippet only; the older wording, not current. No checklist item cites it."
+    },
+    {
+      "id": "ibm-ai-ethics-board",
+      "title": "IBM: reflecting on the AI Ethics Board (renaming)",
+      "url": "https://www.ibm.com/think/insights/Reflecting-on-IBM-AI-Ethics-Board",
+      "publisher": "IBM",
+      "licence": "proprietary (IBM); summarise and link",
+      "seen": "2026-12-10",
+      "status": "snippet",
+      "notes": "R4 #19: search snippet only; the renaming date is unknown. No checklist item cites it."
+    },
+    {
+      "id": "ibm-watsonx-governance",
+      "title": "IBM watsonx.governance",
+      "url": "https://www.ibm.com/products/watsonx-governance",
+      "publisher": "IBM",
+      "licence": "proprietary (IBM); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "R4 #20: a reference for catalogue and monitoring ideas only, not something to adopt. Which OWASP list its agent scan uses is not stated."
+    },
+    {
+      "id": "ibm-adlc",
+      "title": "IBM Think: Agent development lifecycle (ADLC)",
+      "url": "https://www.ibm.com/think/topics/agent-development-lifecycle-adlc",
+      "publisher": "IBM",
+      "licence": "proprietary (IBM); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "R4 #21. The full IBM ADLC guide sits behind a form and was not read."
+    },
+    {
+      "id": "ibm-orchestrate-design",
+      "title": "IBM watsonx Orchestrate: Designing high-performance AI agents",
+      "url": "https://www.ibm.com/docs/en/SSAVQO/agent_builder/overview/arch_considerations.html",
+      "publisher": "IBM",
+      "licence": "proprietary (IBM); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "R4 #22."
+    },
+    {
+      "id": "ibm-agent-governance",
+      "title": "IBM Think: AI agent governance",
+      "url": "https://www.ibm.com/think/insights/ai-agent-governance",
+      "publisher": "IBM",
+      "licence": "proprietary (IBM); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "R4 #23."
+    },
+    {
+      "id": "ibm-agentops",
+      "title": "IBM Think: What is AgentOps?",
+      "url": "https://www.ibm.com/think/topics/agentops",
+      "publisher": "IBM",
+      "licence": "proprietary (IBM); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "R4 #24."
+    },
+    {
+      "id": "beeai-requirement-agent",
+      "title": "BeeAI Framework: RequirementAgent",
+      "url": "https://framework.beeai.dev/modules/agents/requirement-agent",
+      "publisher": "BeeAI Framework (i-am-bee)",
+      "licence": "Apache-2.0 (framework repository, per R4)",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "R4 #28: declarative tool-use rules and AskPermissionRequirement."
+    },
+    {
+      "id": "acp-repo",
+      "title": "Agent Communication Protocol repository (archived)",
+      "url": "https://github.com/i-am-bee/acp",
+      "publisher": "i-am-bee",
+      "licence": "repository licence not recorded",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "R4 #29: archived, last push 2025-08-25; the README says ACP is now part of A2A under the Linux Foundation."
+    },
+    {
+      "id": "ibm-research-acp",
+      "title": "IBM Research: Agent Communication Protocol",
+      "url": "https://research.ibm.com/projects/agent-communication-protocol",
+      "publisher": "IBM",
+      "licence": "proprietary (IBM); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "R4 #30: says ACP is now part of A2A."
+    },
+    {
+      "id": "ibm-bob-modes",
+      "title": "IBM Bob: modes",
+      "url": "https://bob.ibm.com/docs/ide/features/modes",
+      "publisher": "IBM",
+      "licence": "proprietary (IBM); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "R4 #35: mode names differ between releases; cite the release."
+    },
+    {
+      "id": "ibm-bob-auto-approve",
+      "title": "IBM Bob: auto-approving actions",
+      "url": "https://bob.ibm.com/docs/ide/features/auto-approving-actions",
+      "publisher": "IBM",
+      "licence": "proprietary (IBM); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "R4 #36: risk levels per tool group; denied commands are blocked outright."
+    },
+    {
+      "id": "ibm-bob-best-practices",
+      "title": "IBM Bob: best practices",
+      "url": "https://bob.ibm.com/docs/ide/getting-started/best-practices",
+      "publisher": "IBM",
+      "licence": "proprietary (IBM); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "R4 #37: .bobignore keeps sensitive files out of the agent's reach."
+    },
+    {
+      "id": "ag-ui-spec",
+      "title": "AG-UI 1.0 specification: security, trust and safety",
+      "url": "https://docs.ag-ui.com/spec/1.0",
+      "publisher": "AG-UI protocol",
+      "licence": "MIT (repository, per R4)",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "R4 #79."
+    },
+    {
+      "id": "ag-ui-lifecycle",
+      "title": "AG-UI 1.0: run lifecycle events",
+      "url": "https://docs.ag-ui.com/spec/1.0/events/lifecycle",
+      "publisher": "AG-UI protocol",
+      "licence": "MIT (repository, per R4)",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "R4 #80: the usage field on run events."
+    },
+    {
+      "id": "owasp-top10-2025",
+      "title": "OWASP Top 10:2025",
+      "url": "https://top10.owasp.org/2025/",
+      "publisher": "OWASP Top 10 Team",
+      "licence": "CC BY 3.0 Unported (stated on the page); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "Read by B2. The page says it is the OWASP Top 10:2025 Release; https://owasp.org/Top10/ redirects to top10.owasp.org, which redirects to this edition."
+    },
+    {
+      "id": "owasp-top10-project",
+      "title": "OWASP Top 10 project page",
+      "url": "https://owasp.org/www-project-top-ten/",
+      "publisher": "OWASP Foundation",
+      "licence": "no separate licence statement on the page (site footer: OWASP Foundation)",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "Read by B2: the page says the most current released version is the OWASP Top 10 2025."
+    },
+    {
+      "id": "owasp-web-a01-2025",
+      "title": "OWASP Top 10:2025 A01:2025 Broken Access Control",
+      "url": "https://top10.owasp.org/2025/A01_2025-Broken_Access_Control/",
+      "publisher": "OWASP Top 10 Team",
+      "licence": "CC BY 3.0 Unported (stated on the page); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "Read by B2 (the category's description and prevention sections)."
+    },
+    {
+      "id": "owasp-web-a02-2025",
+      "title": "OWASP Top 10:2025 A02:2025 Security Misconfiguration",
+      "url": "https://top10.owasp.org/2025/A02_2025-Security_Misconfiguration/",
+      "publisher": "OWASP Top 10 Team",
+      "licence": "CC BY 3.0 Unported (stated on the page); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "Read by B2 (the category's description and prevention sections)."
+    },
+    {
+      "id": "owasp-web-a03-2025",
+      "title": "OWASP Top 10:2025 A03:2025 Software Supply Chain Failures",
+      "url": "https://top10.owasp.org/2025/A03_2025-Software_Supply_Chain_Failures/",
+      "publisher": "OWASP Top 10 Team",
+      "licence": "CC BY 3.0 Unported (stated on the page); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "Read by B2 (the category's description and prevention sections)."
+    },
+    {
+      "id": "owasp-web-a04-2025",
+      "title": "OWASP Top 10:2025 A04:2025 Cryptographic Failures",
+      "url": "https://top10.owasp.org/2025/A04_2025-Cryptographic_Failures/",
+      "publisher": "OWASP Top 10 Team",
+      "licence": "CC BY 3.0 Unported (stated on the page); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "Read by B2 (the category's description and prevention sections)."
+    },
+    {
+      "id": "owasp-web-a05-2025",
+      "title": "OWASP Top 10:2025 A05:2025 Injection",
+      "url": "https://top10.owasp.org/2025/A05_2025-Injection/",
+      "publisher": "OWASP Top 10 Team",
+      "licence": "CC BY 3.0 Unported (stated on the page); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "Read by B2 (the category's description and prevention sections)."
+    },
+    {
+      "id": "owasp-web-a06-2025",
+      "title": "OWASP Top 10:2025 A06:2025 Insecure Design",
+      "url": "https://top10.owasp.org/2025/A06_2025-Insecure_Design/",
+      "publisher": "OWASP Top 10 Team",
+      "licence": "CC BY 3.0 Unported (stated on the page); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "Read by B2 (the category's description and prevention sections)."
+    },
+    {
+      "id": "owasp-web-a07-2025",
+      "title": "OWASP Top 10:2025 A07:2025 Authentication Failures",
+      "url": "https://top10.owasp.org/2025/A07_2025-Authentication_Failures/",
+      "publisher": "OWASP Top 10 Team",
+      "licence": "CC BY 3.0 Unported (stated on the page); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "Read by B2 (the category's description and prevention sections)."
+    },
+    {
+      "id": "owasp-web-a08-2025",
+      "title": "OWASP Top 10:2025 A08:2025 Software or Data Integrity Failures",
+      "url": "https://top10.owasp.org/2025/A08_2025-Software_or_Data_Integrity_Failures/",
+      "publisher": "OWASP Top 10 Team",
+      "licence": "CC BY 3.0 Unported (stated on the page); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "Read by B2 (the category's description and prevention sections)."
+    },
+    {
+      "id": "owasp-web-a09-2025",
+      "title": "OWASP Top 10:2025 A09:2025 Security Logging and Alerting Failures",
+      "url": "https://top10.owasp.org/2025/A09_2025-Security_Logging_and_Alerting_Failures/",
+      "publisher": "OWASP Top 10 Team",
+      "licence": "CC BY 3.0 Unported (stated on the page); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "Read by B2 (the category's description and prevention sections)."
+    },
+    {
+      "id": "owasp-web-a10-2025",
+      "title": "OWASP Top 10:2025 A10:2025 Mishandling of Exceptional Conditions",
+      "url": "https://top10.owasp.org/2025/A10_2025-Mishandling_of_Exceptional_Conditions/",
+      "publisher": "OWASP Top 10 Team",
+      "licence": "CC BY 3.0 Unported (stated on the page); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "Read by B2 (the category's description and prevention sections)."
+    },
+    {
+      "id": "owasp-api-top10-2023",
+      "title": "OWASP API Security Top 10 2023",
+      "url": "https://api-security.owasp.org/editions/2023/en/0x11-t10/",
+      "publisher": "OWASP API Security Project",
+      "licence": "CC BY-SA 4.0 (project statement in github.com/OWASP/API-Security, read by R3); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "Read by R3 (#76) and re-read by B2 for the one-line descriptions. R3 found no 2025 or 2026 edition."
+    },
+    {
+      "id": "owasp-llm-top10-2025",
+      "title": "OWASP Top 10 for LLM Applications 2025",
+      "url": "https://genai.owasp.org/llm-top-10/",
+      "publisher": "OWASP Gen AI Security Project",
+      "licence": "CC BY-SA 4.0 (site statement: unless otherwise specified); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "Read by B2: the ten 2025 entries. LLM01 and LLM06 were also read by R2."
+    },
+    {
+      "id": "owasp-llm01-2025",
+      "title": "OWASP Top 10 for LLM Applications 2025: LLM01:2025 Prompt Injection",
+      "url": "https://genai.owasp.org/llmrisk/llm01-prompt-injection/",
+      "publisher": "OWASP Gen AI Security Project",
+      "licence": "CC BY-SA 4.0 (site statement: unless otherwise specified); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "Read by B2 (description and prevention sections)."
+    },
+    {
+      "id": "owasp-llm02-2025",
+      "title": "OWASP Top 10 for LLM Applications 2025: LLM02:2025 Sensitive Information Disclosure",
+      "url": "https://genai.owasp.org/llmrisk/llm022025-sensitive-information-disclosure/",
+      "publisher": "OWASP Gen AI Security Project",
+      "licence": "CC BY-SA 4.0 (site statement: unless otherwise specified); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "Read by B2 (description and prevention sections)."
+    },
+    {
+      "id": "owasp-llm03-2025",
+      "title": "OWASP Top 10 for LLM Applications 2025: LLM03:2025 Supply Chain",
+      "url": "https://genai.owasp.org/llmrisk/llm032025-supply-chain/",
+      "publisher": "OWASP Gen AI Security Project",
+      "licence": "CC BY-SA 4.0 (site statement: unless otherwise specified); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "Read by B2 (description and prevention sections)."
+    },
+    {
+      "id": "owasp-llm04-2025",
+      "title": "OWASP Top 10 for LLM Applications 2025: LLM04:2025 Data and Model Poisoning",
+      "url": "https://genai.owasp.org/llmrisk/llm042025-data-and-model-poisoning/",
+      "publisher": "OWASP Gen AI Security Project",
+      "licence": "CC BY-SA 4.0 (site statement: unless otherwise specified); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "Read by B2 (description and prevention sections)."
+    },
+    {
+      "id": "owasp-llm05-2025",
+      "title": "OWASP Top 10 for LLM Applications 2025: LLM05:2025 Improper Output Handling",
+      "url": "https://genai.owasp.org/llmrisk/llm052025-improper-output-handling/",
+      "publisher": "OWASP Gen AI Security Project",
+      "licence": "CC BY-SA 4.0 (site statement: unless otherwise specified); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "Read by B2 (description and prevention sections)."
+    },
+    {
+      "id": "owasp-llm06-2025",
+      "title": "OWASP Top 10 for LLM Applications 2025: LLM06:2025 Excessive Agency",
+      "url": "https://genai.owasp.org/llmrisk/llm062025-excessive-agency/",
+      "publisher": "OWASP Gen AI Security Project",
+      "licence": "CC BY-SA 4.0 (site statement: unless otherwise specified); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "Read by B2 (description and prevention sections)."
+    },
+    {
+      "id": "owasp-llm07-2025",
+      "title": "OWASP Top 10 for LLM Applications 2025: LLM07:2025 System Prompt Leakage",
+      "url": "https://genai.owasp.org/llmrisk/llm072025-system-prompt-leakage/",
+      "publisher": "OWASP Gen AI Security Project",
+      "licence": "CC BY-SA 4.0 (site statement: unless otherwise specified); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "Read by B2 (description and prevention sections)."
+    },
+    {
+      "id": "owasp-llm08-2025",
+      "title": "OWASP Top 10 for LLM Applications 2025: LLM08:2025 Vector and Embedding Weaknesses",
+      "url": "https://genai.owasp.org/llmrisk/llm082025-vector-and-embedding-weaknesses/",
+      "publisher": "OWASP Gen AI Security Project",
+      "licence": "CC BY-SA 4.0 (site statement: unless otherwise specified); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "Read by B2 (description and prevention sections)."
+    },
+    {
+      "id": "owasp-llm09-2025",
+      "title": "OWASP Top 10 for LLM Applications 2025: LLM09:2025 Misinformation",
+      "url": "https://genai.owasp.org/llmrisk/llm092025-misinformation/",
+      "publisher": "OWASP Gen AI Security Project",
+      "licence": "CC BY-SA 4.0 (site statement: unless otherwise specified); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "Read by B2 (description and prevention sections)."
+    },
+    {
+      "id": "owasp-llm10-2025",
+      "title": "OWASP Top 10 for LLM Applications 2025: LLM10:2025 Unbounded Consumption",
+      "url": "https://genai.owasp.org/llmrisk/llm102025-unbounded-consumption/",
+      "publisher": "OWASP Gen AI Security Project",
+      "licence": "CC BY-SA 4.0 (site statement: unless otherwise specified); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "Read by B2 (description and prevention sections)."
+    },
+    {
+      "id": "owasp-llm-top10-2026",
+      "title": "OWASP 2026 Top 10 Critical Security Risks for LLM Applications",
+      "url": "https://genai.owasp.org/top-10-for-llm-applications-2026/",
+      "publisher": "OWASP Gen AI Security Project",
+      "licence": "CC BY-SA 4.0 (site statement: unless otherwise specified); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "Read by B2 (titles only). A newer edition with a different order and one new entry; not adopted in builder-standards/1.0, see standards/corrections.md. No checklist item cites it."
+    },
+    {
+      "id": "owasp-agentic-top10-2026",
+      "title": "OWASP Top 10 for Agentic Applications 2026",
+      "url": "https://genai.owasp.org/top-10-for-agentic-applications-2026/",
+      "publisher": "OWASP Gen AI Security Project",
+      "licence": "CC BY-SA 4.0 (site statement: unless otherwise specified); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "Read by B2: entries ASI01 to ASI10, in this order. This is the agentic list the OWASP-AGENT family follows."
+    },
+    {
+      "id": "owasp-asi01-2026",
+      "title": "OWASP Top 10 for Agentic Applications 2026: ASI01: Agent Goal Hijack",
+      "url": "https://genai.owasp.org/agentic-applications-2026/asi01-agent-goal-hijack/",
+      "publisher": "OWASP Gen AI Security Project",
+      "licence": "CC BY-SA 4.0 (site statement: unless otherwise specified); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "Read by B2 (description and prevention guidelines)."
+    },
+    {
+      "id": "owasp-asi02-2026",
+      "title": "OWASP Top 10 for Agentic Applications 2026: ASI02: Tool Misuse and Exploitation",
+      "url": "https://genai.owasp.org/agentic-applications-2026/asi02-tool-misuse-and-exploitation/",
+      "publisher": "OWASP Gen AI Security Project",
+      "licence": "CC BY-SA 4.0 (site statement: unless otherwise specified); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "Read by B2 (description and prevention guidelines)."
+    },
+    {
+      "id": "owasp-asi03-2026",
+      "title": "OWASP Top 10 for Agentic Applications 2026: ASI03: Identity and Privilege Abuse",
+      "url": "https://genai.owasp.org/agentic-applications-2026/asi03-identity-and-privilege-abuse/",
+      "publisher": "OWASP Gen AI Security Project",
+      "licence": "CC BY-SA 4.0 (site statement: unless otherwise specified); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "Read by B2 (description and prevention guidelines)."
+    },
+    {
+      "id": "owasp-asi04-2026",
+      "title": "OWASP Top 10 for Agentic Applications 2026: ASI04: Agentic Supply Chain Vulnerabilities",
+      "url": "https://genai.owasp.org/agentic-applications-2026/asi04-agentic-supply-chain-vulnerabilities/",
+      "publisher": "OWASP Gen AI Security Project",
+      "licence": "CC BY-SA 4.0 (site statement: unless otherwise specified); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "Read by B2 (description and prevention guidelines)."
+    },
+    {
+      "id": "owasp-asi05-2026",
+      "title": "OWASP Top 10 for Agentic Applications 2026: ASI05: Unexpected Code Execution (RCE)",
+      "url": "https://genai.owasp.org/agentic-applications-2026/asi05-unexpected-code-execution-rce/",
+      "publisher": "OWASP Gen AI Security Project",
+      "licence": "CC BY-SA 4.0 (site statement: unless otherwise specified); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "Read by B2 (description and prevention guidelines)."
+    },
+    {
+      "id": "owasp-asi06-2026",
+      "title": "OWASP Top 10 for Agentic Applications 2026: ASI06: Memory & Context Poisoning",
+      "url": "https://genai.owasp.org/agentic-applications-2026/asi06-memory-context-poisoning/",
+      "publisher": "OWASP Gen AI Security Project",
+      "licence": "CC BY-SA 4.0 (site statement: unless otherwise specified); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "Read by B2 (description and prevention guidelines)."
+    },
+    {
+      "id": "owasp-asi07-2026",
+      "title": "OWASP Top 10 for Agentic Applications 2026: ASI07: Insecure Inter-Agent Communication",
+      "url": "https://genai.owasp.org/agentic-applications-2026/asi07-insecure-inter-agent-communication/",
+      "publisher": "OWASP Gen AI Security Project",
+      "licence": "CC BY-SA 4.0 (site statement: unless otherwise specified); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "Read by B2 (description and prevention guidelines)."
+    },
+    {
+      "id": "owasp-asi08-2026",
+      "title": "OWASP Top 10 for Agentic Applications 2026: ASI08: Cascading Failures",
+      "url": "https://genai.owasp.org/agentic-applications-2026/asi08-cascading-failures/",
+      "publisher": "OWASP Gen AI Security Project",
+      "licence": "CC BY-SA 4.0 (site statement: unless otherwise specified); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "Read by B2 (description and prevention guidelines)."
+    },
+    {
+      "id": "owasp-asi09-2026",
+      "title": "OWASP Top 10 for Agentic Applications 2026: ASI09: Human-Agent Trust Exploitation",
+      "url": "https://genai.owasp.org/agentic-applications-2026/asi09-human-agent-trust-exploitation/",
+      "publisher": "OWASP Gen AI Security Project",
+      "licence": "CC BY-SA 4.0 (site statement: unless otherwise specified); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "Read by B2 (description and prevention guidelines)."
+    },
+    {
+      "id": "owasp-asi10-2026",
+      "title": "OWASP Top 10 for Agentic Applications 2026: ASI10: Rogue Agents",
+      "url": "https://genai.owasp.org/agentic-applications-2026/asi10-rogue-agents/",
+      "publisher": "OWASP Gen AI Security Project",
+      "licence": "CC BY-SA 4.0 (site statement: unless otherwise specified); summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "Read by B2 (description and prevention guidelines)."
+    },
+    {
+      "id": "mcp-security-best-practices",
+      "title": "Model Context Protocol 2026-07-28: security best practices",
+      "url": "https://modelcontextprotocol.io/specification/2026-07-28/basic/security_best_practices",
+      "publisher": "Model Context Protocol",
+      "licence": "CC BY 4.0 (MCP documentation, which this page now is) or Apache-2.0 (specification); contributions from before the licensing transition may remain MIT; quoted with attribution",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "Read by R2 (#66); re-read by B2, who checked the quoted token-passthrough sentence word for word. The URL now redirects to modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices. Licence corrected on 10 Dec 2026 from the repository LICENSE (https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/LICENSE), read that day: the project is moving from MIT to Apache-2.0; documentation other than the specification is CC BY 4.0."
+    },
+    {
+      "id": "mcp-tools",
+      "title": "Model Context Protocol 2026-07-28: tools",
+      "url": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "publisher": "Model Context Protocol",
+      "licence": "Apache-2.0 (specification); contributions from before the licensing transition may remain MIT; quoted with attribution",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "Read by R2 (#67); re-read by B2, who checked the quoted human-in-the-loop sentence word for word. Licence corrected on 10 Dec 2026 from the repository LICENSE (https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/LICENSE), read that day: new specification contributions are Apache-2.0."
+    },
+    {
+      "id": "mcp-spec-repo",
+      "title": "Model Context Protocol specification repository (licence)",
+      "url": "https://github.com/modelcontextprotocol/modelcontextprotocol",
+      "publisher": "Model Context Protocol",
+      "licence": "Apache-2.0 (code and specification) and CC BY 4.0 (documentation other than the specification); earlier MIT contributions stay MIT until relicensed",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "R2 #72 recorded MIT; corrected on 10 Dec 2026 after reading the LICENSE (https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/LICENSE): the project is moving from the MIT License to Apache-2.0."
+    },
+    {
+      "id": "invariant-tool-poisoning",
+      "title": "Invariant Labs: MCP security notification, tool poisoning attacks",
+      "url": "https://invariantlabs.ai/blog/mcp-security-notification-tool-poisoning-attacks",
+      "publisher": "Invariant Labs",
+      "licence": "licence not recorded; summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "R2 #74: post dated 2025-04-01; tool poisoning, rug pulls and shadowing."
+    },
+    {
+      "id": "wcag22",
+      "title": "Web Content Accessibility Guidelines (WCAG) 2.2",
+      "url": "https://www.w3.org/TR/WCAG22/",
+      "publisher": "W3C",
+      "licence": "W3C Document License: verbatim with notice or summary, never edited",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "R3 #49: W3C Recommendation of 12 Dec 2024."
+    },
+    {
+      "id": "wcag22-new",
+      "title": "What's New in WCAG 2.2",
+      "url": "https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/",
+      "publisher": "W3C Web Accessibility Initiative",
+      "licence": "W3C; see Permission to Use WAI Material; summarised here",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "R3 #50; re-read by B2 for the six new A and AA criteria. Page updated 5 October 2023."
+    },
+    {
+      "id": "w3c-document-license",
+      "title": "W3C Document License (2023)",
+      "url": "https://www.w3.org/copyright/document-license-2023/",
+      "publisher": "W3C",
+      "licence": "W3C Document License",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "R3 (plan WS12 S24)."
+    },
+    {
+      "id": "rfc9457",
+      "title": "RFC 9457: Problem Details for HTTP APIs",
+      "url": "https://www.rfc-editor.org/rfc/rfc9457.html",
+      "publisher": "IETF",
+      "licence": "IETF Trust rules (licence text not read)",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "R3 #75: July 2023, obsoletes RFC 7807."
+    },
+    {
+      "id": "openapi-spec",
+      "title": "OpenAPI Specification (latest)",
+      "url": "https://spec.openapis.org/oas/latest.html",
+      "publisher": "OpenAPI Initiative",
+      "licence": "Apache-2.0 (stated on the page)",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "R3 #72: latest is 3.2.1, dated 2026-09-10."
+    },
+    {
+      "id": "fastapi-openapi-default",
+      "title": "FastAPI source: the openapi_version default",
+      "url": "https://raw.githubusercontent.com/fastapi/fastapi/master/fastapi/applications.py",
+      "publisher": "FastAPI",
+      "licence": "MIT",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "R3 #59: FastAPI emits OpenAPI 3.1.0 unless overridden."
+    },
+    {
+      "id": "twelve-factor-config",
+      "title": "The Twelve-Factor App: III. Config",
+      "url": "https://12factor.net/config",
+      "publisher": "The Twelve-Factor App",
+      "licence": "page footer: Salesforce, all rights reserved; the source repository is MIT",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "Read by B2: config, including credentials, lives in the environment, not in code."
+    },
+    {
+      "id": "twelve-factor-repo",
+      "title": "heroku/12factor repository (licence)",
+      "url": "https://github.com/heroku/12factor",
+      "publisher": "Heroku",
+      "licence": "MIT",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "R3 #77."
+    },
+    {
+      "id": "zalando-guidelines",
+      "title": "Zalando RESTful API Guidelines",
+      "url": "https://opensource.zalando.com/restful-api-guidelines/",
+      "publisher": "Zalando",
+      "licence": "CC BY 4.0",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "R3 #71: snake_case properties; conflicts with Azure's camelCase."
+    },
+    {
+      "id": "microsoft-api-guidelines",
+      "title": "Microsoft REST API Guidelines",
+      "url": "https://github.com/microsoft/api-guidelines",
+      "publisher": "Microsoft",
+      "licence": "CC BY 4.0",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "R3 #66-67: camelCase JSON in the Azure guidelines."
+    },
+    {
+      "id": "google-aip",
+      "title": "Google API Improvement Proposals",
+      "url": "https://google.aip.dev/general",
+      "publisher": "Google",
+      "licence": "CC BY 4.0 (content), Apache-2.0 (code samples)",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "R3."
+    },
+    {
+      "id": "adaptive-attacks",
+      "title": "The Attacker Moves Second: adaptive attacks against prompt-injection defences",
+      "url": "https://arxiv.org/abs/2510.09023",
+      "publisher": "arXiv",
+      "licence": "licence not recorded; summarise and link",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "R2 #84, abstract only: twelve published defences bypassed at over 90% attack success."
+    },
+    {
+      "id": "builder-frontend-design-rules",
+      "title": "Builder frontend README: Design rules",
+      "url": "repo:builder-agent-frontend/README.md",
+      "publisher": "BHIV Builder (this project)",
+      "licence": "project file",
+      "seen": "2026-12-10",
+      "status": "read",
+      "notes": "Read by B2 on 10 Dec 2026 in the working tree (the Design rules paragraph)."
+    }
+  ]
+}

@@ -66,7 +66,7 @@ async function repeatable(actor: string, operation: string, endpoint: string, bo
     if (!['planning', 'running'].includes(result.status)) clear(savedKey);
     return result;
   } catch (error) {
-    if (error instanceof ApiError && error.status >= 400 && error.status < 500) clear(savedKey);
+    if (definiteRefusal(error)) clear(savedKey);
     throw error;
   }
 }
@@ -86,7 +86,14 @@ export const codingApi = {
     repeatable(actor, run.id + ':plan', path(run.id) + '/plan', revision(run), 'operation', options),
   execute: (actor: string, run: CodingRun, options?: RepeatOptions) =>
     repeatable(actor, run.id + ':execute', path(run.id) + '/execute', revision(run), 'operation', options),
-  approve: (run: CodingRun) => post(run, 'approve-plan', { ...revision(run), plan_sha256: run.details.plan_sha256 }),
+  /**
+   * Approves the exact plan digest. `acknowledgedFlags` are the honesty FLAG codes the owner read
+   * (the server compares them as a set with the current flags); sent only when there are some.
+   */
+  approve: (run: CodingRun, acknowledgedFlags: string[] = []) => post(run, 'approve-plan', {
+    ...revision(run), plan_sha256: run.details.plan_sha256,
+    ...(acknowledgedFlags.length ? { acknowledged_flags: acknowledgedFlags } : {}),
+  }),
   cancel: (run: CodingRun) => post(run, 'cancel', revision(run)),
   review: (run: CodingRun, decision: string, comment: string) => post(run, 'review', { ...revision(run), decision, comment }),
   revise: (actor: string, run: CodingRun, goal: string, options?: RepeatOptions) =>
@@ -110,8 +117,23 @@ export function errorText(error: unknown) {
 /** Codes meaning a run's pinned Builder Studio version can no longer do work (capabilities may be stale). */
 export const AGENT_STOP_CODES = ['agent_suspended', 'agent_not_active', 'agent_version_not_found'];
 
-/** A 4xx is a definitive server answer; only lost or 5xx outcomes may still be pending. */
-export const outcomeUncertain = (error: unknown) => !(error instanceof ApiError && error.status >= 400 && error.status < 500);
+/**
+ * Builder's own codes on a 5xx answer given before anything was recorded or sent: the provider
+ * data-use gate (paid_tier_required, data_use_unclassified; their messages end "Nothing was sent.")
+ * and the instruction layers (base_layer_over_cap, standards_layer_invalid). Definite answers.
+ */
+export const NOTHING_SENT_CODES: readonly string[] = ['paid_tier_required', 'data_use_unclassified', 'base_layer_over_cap', 'standards_layer_invalid'];
+
+/**
+ * A definite server answer: a 4xx, or a 5xx carrying one of NOTHING_SENT_CODES. The saved request
+ * key is then done (the next attempt is a new request) and no "outcome unknown" advice applies.
+ */
+export const definiteRefusal = (error: unknown) =>
+  error instanceof ApiError &&
+  ((error.status >= 400 && error.status < 500) || (error.status >= 500 && NOTHING_SENT_CODES.includes(errorCode(error) ?? '')));
+
+/** Only a lost answer or another 5xx may still be pending; a definite refusal is not. */
+export const outcomeUncertain = (error: unknown) => !definiteRefusal(error);
 
 const reasons: Record<string, string> = {
   schema_validation: 'Model output failed the strict plan schema',

@@ -1,7 +1,8 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { StaticRouter } from 'react-router-dom/server';
-import { codingApi, codingStatus, describeFailure, errorText, outcomeUncertain } from './services/coding';
+import { codingApi, codingStatus, definiteRefusal, describeFailure, errorText, NOTHING_SENT_CODES, outcomeUncertain } from './services/coding';
+import { tasksApi } from './services/tasks';
 import { ApiError, setApiBaseUrl } from './services/api';
 import { CodingEvidence, CodingFailureNotice, CodingPlanPanel, CodingTestsPanel } from './components/editor/CodingEvidence';
 import { DiffView } from './components/coding/DiffView';
@@ -187,6 +188,42 @@ it('marks only lost or 5xx outcomes as uncertain and shows the server error code
   expect(outcomeUncertain(new ApiError(503, 'Unavailable'))).toBe(true);
   expect(outcomeUncertain(new ApiError(0, 'Network failure'))).toBe(true);
   expect(errorText('not an error')).toContain('Reload to check its outcome');
+});
+
+it('Stage 1 F-05: a data-use refusal (503 paid_tier_required) is definite: no retry advice, and the saved key is cleared', async () => {
+  const PAID = 'The operator has not confirmed a paid Gemini key, so Builder does not send real code, task text, documents or Niyantran text to Gemini. Nothing was sent.';
+  const refusal = (code = 'paid_tier_required', status = 503) =>
+    new Response(JSON.stringify({detail: PAID, code}), {status, headers: {'Content-Type': 'application/json'}});
+  for (const code of NOTHING_SENT_CODES) {
+    const error = new ApiError(code === 'paid_tier_required' ? 503 : 500, PAID, {detail: PAID, code});
+    expect(definiteRefusal(error)).toBe(true);
+    expect(outcomeUncertain(error)).toBe(false);
+  }
+  // A 5xx with another code, or none, may still be pending.
+  expect(outcomeUncertain(new ApiError(503, 'x', {code: 'provider_unavailable'}))).toBe(true);
+  expect(definiteRefusal(new ApiError(502, 'Bad Gateway'))).toBe(false);
+
+  // Generate implementation plan: the refused request is not kept for a retry.
+  const run = {id: 'run-paid', revision: 3} as CodingRun;
+  const fetcher = vi.fn().mockResolvedValueOnce(refusal()).mockResolvedValue(reply('awaiting_approval'));
+  vi.stubGlobal('fetch', fetcher);
+  const onReplay = vi.fn();
+  await expect(codingApi.plan('paid-test', run, {onReplay})).rejects.toMatchObject({status: 503});
+  await codingApi.plan('paid-test', {...run, revision: 4}, {onReplay});
+  const keyOf = (index: number) => fetcher.mock.calls[index][1].headers.get('Idempotency-Key');
+  expect(keyOf(1)).not.toBe(keyOf(0));
+  expect(onReplay).not.toHaveBeenCalled();
+  expect(JSON.parse(fetcher.mock.calls[1][1].body)).toEqual({expected_revision: 4});
+
+  // Task guidance: the same refusal drops the saved key and its old expected_revision.
+  const guidance = vi.fn().mockResolvedValueOnce(refusal())
+    .mockResolvedValue(new Response(JSON.stringify({id: 'attempt-1', status: 'succeeded'}), {headers: {'Content-Type': 'application/json'}}));
+  vi.stubGlobal('fetch', guidance);
+  await expect(tasksApi.generate('task-paid', 6)).rejects.toMatchObject({status: 503});
+  await tasksApi.generate('task-paid', 7);
+  const guidanceKey = (index: number) => new Headers(guidance.mock.calls[index][1].headers).get('Idempotency-Key');
+  expect(guidanceKey(1)).not.toBe(guidanceKey(0));
+  expect(JSON.parse(guidance.mock.calls[1][1].body)).toEqual({expected_revision: 7});
 });
 
 it('maps every actual run status to the stepper and shows stops as errors', () => {
