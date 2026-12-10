@@ -1,16 +1,18 @@
 // Regression tests for the final review of the Niyantran UI (9 December 2026, findings F1–F7).
 // Each test states the fixed behaviour; on the code before the fixes each one fails.
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { StaticRouter } from 'react-router-dom/server';
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { ApiError, clearAuthToken, setApiBaseUrl } from './services/api';
 import {
+  IN_FLIGHT_LIMIT_MS,
   LASTING_NOT_LIVE_REASONS,
   NiyantranNotLive,
   STAND_IN_LABEL,
   definiteAnswer,
   niyantranApi,
+  progressKeyEnds,
   normalizeMyTasks,
   normalizePreview,
   normalizeTaskStatus,
@@ -202,6 +204,59 @@ describe('F1: a failed write tells the truth about the request key', () => {
       'Progress note not posted: The Niyantran task is Completed; Builder does not post progress now.',
     );
     expect(writeRetryAdvice(refused.error)).toBe('');
+  });
+
+  it('Stage 1 F-02: any answer flagged outcome_unknown is uncertain, whatever its code', () => {
+    // A Niyantran 5xx on a progress note: the server answers niyantran_error with the flag.
+    const unconfirmed = new ApiError(502, 'x', { detail: 'Niyantran did not confirm the progress note, so its outcome is unknown.', code: 'niyantran_error', outcome_unknown: true });
+    expect(writeOutcomeUncertain(unconfirmed)).toBe(true);
+    expect(failureText(unconfirmed).startsWith('Progress note not confirmed: ')).toBe(true);
+    // The server answered deliberately, so this key is done; the advice says the retry is new.
+    expect(definiteAnswer(unconfirmed)).toBe(true);
+    expect(writeRetryAdvice(unconfirmed)).toContain('a retry from here is sent as a new request');
+    // Without the flag the same code stays a plain failure.
+    expect(writeOutcomeUncertain(new ApiError(502, 'x', { detail: 'x', code: 'niyantran_error' }))).toBe(false);
+    expect(writeOutcomeUncertain(new ApiError(409, 'x', { detail: 'x', code: 'progress_reconcile_failed', outcome_unknown: true }))).toBe(true);
+  });
+
+  it('Stage 1 F-04: a progress note held as outcome-unknown gets a new key once its last send is two minutes old', async () => {
+    const inProgress = () => json(409, { detail: 'A request with this Idempotency-Key is still in progress.', code: 'request_in_progress' });
+    expect(IN_FLIGHT_LIMIT_MS).toBe(120000);
+    expect(progressKeyEnds(new ApiError(409, 'x', { code: 'request_in_progress' }), 1000, 1000 + IN_FLIGHT_LIMIT_MS + 1)).toBe(true);
+    expect(progressKeyEnds(new ApiError(409, 'x', { code: 'request_in_progress' }), 1000, 1000 + IN_FLIGHT_LIMIT_MS)).toBe(false);
+    expect(progressKeyEnds(new ApiError(409, 'x', { code: 'request_in_progress' }), undefined, 10 ** 12)).toBe(false);
+    expect(progressKeyEnds(new ApiError(409, 'x', { code: 'request_key_conflict' }), 1000, 10 ** 12)).toBe(false);
+
+    let now = Date.parse('2026-12-10T09:00:00Z');
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    onTestFinished(() => clock.mockRestore());
+    const keys: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init: RequestInit) => {
+        keys.push(new Headers(init.headers).get('Idempotency-Key') ?? '');
+        return keys.length < 4 ? inProgress() : json(200, { action: { action: 'progress_note', status: 'sent' }, replayed: false });
+      }),
+    );
+    const who = `review-f04-${(actor += 1)}`;
+    // 1: the server holds this key without an outcome (the attempt may still be in flight): kept.
+    await niyantranApi.postProgress(who, 'task-1', progress).catch(() => undefined);
+    // 2: a quick retry reuses the key and is answered from the record again: still kept, because
+    // its previous send was moments ago.
+    now += 30000;
+    await niyantranApi.postProgress(who, 'task-1', progress).catch(() => undefined);
+    expect(keys[1]).toBe(keys[0]);
+    // 3: more than two minutes after the last send, the attempt cannot be in flight any more: this
+    // answer ends the key.
+    now += IN_FLIGHT_LIMIT_MS + 1000;
+    await niyantranApi.postProgress(who, 'task-1', progress).catch(() => undefined);
+    expect(keys[2]).toBe(keys[0]);
+    // 4: the same note now goes under a new key, which the server reconciles against Niyantran.
+    now += 1000;
+    await niyantranApi.postProgress(who, 'task-1', progress);
+    expect(keys[3]).not.toBe(keys[0]);
+    // Submissions keep their key on request_in_progress whatever its age (no reconcile there).
+    expect(definiteAnswer(new ApiError(409, 'x', { code: 'request_in_progress' }))).toBe(false);
   });
 
   it('every uncertain answer either keeps the key or says that a retry is new', () => {

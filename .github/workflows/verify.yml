@@ -14,6 +14,9 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      # Builder's own standards evidence for this repository (WS12 v1). The script and standards/
+      # are byte-identical copies of the backend's (Stage 1 contract 2.15.7); python3 is on the runner.
+      - run: python3 scripts/check_standards_evidence.py --phase P1
       - uses: actions/upload-artifact@v7
         with:
           name: frontend-static-build

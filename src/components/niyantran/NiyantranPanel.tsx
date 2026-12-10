@@ -134,6 +134,26 @@ export function writeFailureText(prefix: string, error: unknown, uncertainPrefix
   return `${writeOutcomeUncertain(error) ? uncertainPrefix : prefix}: ${niyantranErrorText(error)}${writeRetryAdvice(error)}`;
 }
 
+/** A progress note whose outcome is unknown (a Niyantran 5xx or timeout, a lost answer): never "not posted". */
+export const PROGRESS_OUTCOME_UNKNOWN = 'outcome unknown — it may have been stored; check Niyantran before re-sending.';
+/** 409 progress_already_recorded: the answer to a re-send that Niyantran already had (nothing new was sent). */
+export const PROGRESS_ALREADY_RECORDED =
+  'Niyantran already has this note: an earlier send that Builder could not confirm reached it. Nothing new was sent, and Builder recorded the note as sent.';
+
+/** The server found this exact note among your Niyantran progress entries and sent nothing (a success). */
+export const progressAlreadyRecorded = (error: unknown) => niyantranErrorCode(error) === 'progress_already_recorded';
+
+/**
+ * Why a progress note did not post, in words. "Not posted" only for a definite refusal; an unknown
+ * outcome (the server's `outcome_unknown: true`, request_in_progress, a lost answer) is "not
+ * confirmed": the note may be stored, so the person checks Niyantran before sending it again. The
+ * server's own words follow.
+ */
+export function progressFailureText(error: unknown): string {
+  if (writeOutcomeUncertain(error)) return `Progress note not confirmed: ${PROGRESS_OUTCOME_UNKNOWN} ${niyantranErrorText(error)}`;
+  return `Progress note not posted: ${niyantranErrorText(error)}`;
+}
+
 /** Why the shown values are the last stored observation, not a live read (null when live). */
 export function staleText(value: NiyantranTaskStatus, readOnly: boolean): string | null {
   if (value.live !== false) return null;
@@ -178,17 +198,44 @@ function Reasons({ id, reasons }: { id: string; reasons: string[] }) {
   );
 }
 
+/** The three text fields' labels: the panel's own by default; the Today page uses Niyantran's. */
+export interface ProgressFieldLabels {
+  notes: string;
+  achievements: string;
+  blockers: string;
+}
+export const PANEL_PROGRESS_LABELS: ProgressFieldLabels = {
+  notes: 'Notes',
+  achievements: 'Achievements',
+  blockers: 'Blockers (“None” when there are none)',
+};
+
 export interface ProgressNoteFormProps {
   draft: NiyantranProgressDraft;
   problems: string[];
   busy: boolean;
   onDraft: (draft: NiyantranProgressDraft) => void;
   onPreview: () => void;
-  onCancel: () => void;
+  /** Without it the form has no Cancel button (the Today page's end-of-day cards stay open). */
+  onCancel?: () => void;
+  /** Field labels; defaults to the panel's labels, which the browser checks wait for. */
+  labels?: ProgressFieldLabels;
+  /** Gives the fields and the preview button ids (`${idPrefix}-notes` …), for several forms on a page. */
+  idPrefix?: string;
 }
 
 /** The progress note form; nothing is sent until its preview is confirmed. */
-export function ProgressNoteForm({ draft, problems, busy, onDraft, onPreview, onCancel }: ProgressNoteFormProps) {
+export function ProgressNoteForm({
+  draft,
+  problems,
+  busy,
+  onDraft,
+  onPreview,
+  onCancel,
+  labels = PANEL_PROGRESS_LABELS,
+  idPrefix,
+}: ProgressNoteFormProps) {
+  const id = (name: string) => (idPrefix ? `${idPrefix}-${name}` : undefined);
   return (
     <form
       aria-label="Progress note for Niyantran"
@@ -205,6 +252,7 @@ export function ProgressNoteForm({ draft, problems, busy, onDraft, onPreview, on
       <label className={labelClass}>
         {`Progress (${PROGRESS_MIN}–${PROGRESS_MAX}%)`}
         <input
+          id={id('percentage')}
           type="number"
           min={PROGRESS_MIN}
           max={PROGRESS_MAX}
@@ -222,8 +270,9 @@ export function ProgressNoteForm({ draft, problems, busy, onDraft, onPreview, on
         />
       </label>
       <label className={labelClass}>
-        Notes
+        {labels.notes}
         <textarea
+          id={id('notes')}
           rows={3}
           required
           maxLength={PROGRESS_TEXT_MAX}
@@ -234,8 +283,9 @@ export function ProgressNoteForm({ draft, problems, busy, onDraft, onPreview, on
         />
       </label>
       <label className={labelClass}>
-        Achievements
+        {labels.achievements}
         <textarea
+          id={id('achievements')}
           rows={2}
           required
           maxLength={PROGRESS_TEXT_MAX}
@@ -246,8 +296,9 @@ export function ProgressNoteForm({ draft, problems, busy, onDraft, onPreview, on
         />
       </label>
       <label className={labelClass}>
-        Blockers (“None” when there are none)
+        {labels.blockers}
         <textarea
+          id={id('blockers')}
           rows={2}
           maxLength={PROGRESS_TEXT_MAX}
           className={inputClass}
@@ -264,12 +315,14 @@ export function ProgressNoteForm({ draft, problems, busy, onDraft, onPreview, on
         </ul>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" variant="secondary" disabled={busy}>
+        <Button id={id('preview')} type="submit" variant="secondary" disabled={busy}>
           Preview progress note
         </Button>
-        <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>
-          Cancel
-        </Button>
+        {onCancel && (
+          <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>
+            Cancel
+          </Button>
+        )}
       </div>
     </form>
   );
@@ -286,6 +339,8 @@ export function ProgressPreviewDialog({
   onConfirm,
   onClose,
   returnFocus,
+  warnings = [],
+  labels,
 }: {
   request: NiyantranProgressRequest;
   displayId: string | null;
@@ -294,13 +349,17 @@ export function ProgressPreviewDialog({
   onClose: () => void;
   /** Where focus goes on close if the form that opened the dialog is gone. */
   returnFocus?: () => (HTMLElement | null)[];
+  /** What Niyantran will do besides storing the note (for example create today's aim), read before confirming. */
+  warnings?: string[];
+  /** The field labels the form used (the Today page uses Niyantran's own). */
+  labels?: ProgressFieldLabels;
 }) {
   const rows: [string, string][] = [
     ['Niyantran task', displayId ?? 'not recorded'],
     ['Progress', `${request.progress_percentage}%`],
-    ['Notes', request.notes],
-    ['Achievements', request.achievements],
-    ['Blockers', request.blockers],
+    [labels?.notes ?? 'Notes', request.notes],
+    [labels?.achievements ?? 'Achievements', request.achievements],
+    [labels?.blockers ?? 'Blockers', request.blockers],
   ];
   return (
     <Modal
@@ -323,6 +382,13 @@ export function ProgressPreviewDialog({
         Niyantran sets the task&apos;s progress to this value; a Pending or Approved task moves to
         In Progress. Builder never sends 100%, which would mark the task Completed.
       </p>
+      {warnings.length > 0 && (
+        <ul data-testid="progress-preview-warnings" className="list-disc space-y-1 rounded-lg border border-amber-700/60 bg-amber-950/30 py-3 pl-8 pr-3 text-sm text-amber-200">
+          {warnings.map((warning) => (
+            <li key={warning}>{warning}</li>
+          ))}
+        </ul>
+      )}
       <div className="flex flex-wrap gap-2">
         <Button loading={busy} onClick={onConfirm} onKeyDown={preventRepeatedEnter} icon={<Send className="h-4 w-4" />}>
           Confirm and post
@@ -960,12 +1026,17 @@ export function NiyantranPanel({ taskId, externalRef, archived, viewerId, canAct
       void loadStatus();
     } catch (error) {
       if (!live.current) return;
-      // The draft stays in the form, so nothing typed is lost.
       setDialog(null);
-      setMessage({
-        kind: 'error',
-        text: writeFailureText('Progress note not posted', error, 'Progress note not confirmed'),
-      });
+      if (progressAlreadyRecorded(error)) {
+        // Niyantran already has this exact note: a success, nothing new was sent.
+        setProgressOpen(false);
+        setDraft(emptyProgressDraft());
+        setMessage({ kind: 'notice', text: PROGRESS_ALREADY_RECORDED });
+        void loadStatus();
+        return;
+      }
+      // The draft stays in the form, so nothing typed is lost.
+      setMessage({ kind: 'error', text: progressFailureText(error) });
     } finally {
       if (live.current) setBusy('');
     }

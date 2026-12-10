@@ -11,7 +11,10 @@ import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer-core';
 import { runFoundationWorkflow } from './foundation_workflow.mjs';
 import { runCodingWorkflow } from './coding_workflow.mjs';
+import { runHonestyWorkflow } from './honesty_workflow.mjs';
 import { runPlatformWorkflow } from './platform_workflow.mjs';
+import { runCommandsWorkflow } from './commands_workflow.mjs';
+import { runDailyWorkflow } from './daily_workflow.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const backend = path.resolve(
@@ -24,6 +27,10 @@ const temporary = await fs.mkdtemp(path.join(cacheRoot, 'browser-'));
 // this folder, and on Windows its directory handles block the atomic workspace rename.
 const codingTemporary = await fs.mkdtemp(path.join(os.tmpdir(), 'bhiv-coding-browser-'));
 const schemaRecovery = process.argv.includes('--schema-recovery');
+// --daily runs only the Today workflow (tests/daily_workflow.mjs) against the backend's in-process
+// FakeNiyantran test double (BHIV_BROWSER_FAKE_NIYANTRAN=1); nothing reaches a network.
+const daily = process.argv.includes('--daily');
+if (daily && schemaRecovery) throw new Error('Run --daily and --schema-recovery separately.');
 const evidenceDir = process.env.BHIV_EVIDENCE_DIR
   ? path.resolve(process.env.BHIV_EVIDENCE_DIR)
   : path.join(root, 'review_packets/evidence');
@@ -106,6 +113,7 @@ try {
     PROMPT_RATE_LIMIT_SECONDS: '0',
     REQUIRE_HUMAN_APPROVAL: 'true',
     BHIV_BROWSER_CODING_BASE: codingTemporary,
+    ...(daily ? { BHIV_BROWSER_FAKE_NIYANTRAN: '1' } : {}),
     GROQ_API_KEY: '',
     OPENROUTER_API_KEY: '',
   };
@@ -238,291 +246,300 @@ try {
   token = await page.evaluate(() => sessionStorage.getItem('bhiv_auth_token'));
   assert.ok(token);
   results.push('browser registration and authenticated session');
-  await page.goto(uiBase + '/#/settings');
-  await waitText('Database ready');
-  results.push('settings confirms readiness against the migrated database');
-  await page.setRequestInterception(true);
-  const unavailableDatabase = (request) => {
-    if (request.url() === apiBase + '/ready') {
-      request.respond({
-        status: 503,
-        contentType: 'application/json',
-        headers: { 'Access-Control-Allow-Origin': uiBase },
-        body: JSON.stringify({
-          status: 'not_ready',
-          database: false,
-          code: 'database_upgrade_required',
-        }),
+  if (daily) {
+    await runDailyWorkflow({ page, api, click, waitText, textVisible, until, uiBase, token, evidenceDir, results });
+  } else {
+    await page.goto(uiBase + '/#/settings');
+    await waitText('Database ready');
+    results.push('settings confirms readiness against the migrated database');
+    await page.setRequestInterception(true);
+    const unavailableDatabase = (request) => {
+      if (request.url() === apiBase + '/ready') {
+        request.respond({
+          status: 503,
+          contentType: 'application/json',
+          headers: { 'Access-Control-Allow-Origin': uiBase },
+          body: JSON.stringify({
+            status: 'not_ready',
+            database: false,
+            code: 'database_upgrade_required',
+          }),
+        });
+      } else request.continue();
+    };
+    page.on('request', unavailableDatabase);
+    await click('Save & Test');
+    await waitText('Database upgrade required. Contact the service administrator.');
+    await waitText('The API is reachable, but the database is not ready.');
+    results.push(
+      'settings reports an upgrade-required readiness fixture despite healthy API liveness',
+    );
+    page.off('request', unavailableDatabase);
+    await page.setRequestInterception(false);
+    await click('Save & Test');
+    await waitText('Database ready');
+    await waitText('Connected successfully');
+    results.push('settings rechecks the real database after the readiness fixture is removed');
+    await page.goto(uiBase + '/#/projects');
+    await waitText('New Project');
+    if (schemaRecovery) {
+      await page.screenshot({
+        path: path.join(evidenceDir, 'registration-recovered.png'),
+        fullPage: true,
       });
-    } else request.continue();
-  };
-  page.on('request', unavailableDatabase);
-  await click('Save & Test');
-  await waitText('Database upgrade required. Contact the service administrator.');
-  await waitText('The API is reachable, but the database is not ready.');
-  results.push(
-    'settings reports an upgrade-required readiness fixture despite healthy API liveness',
-  );
-  page.off('request', unavailableDatabase);
-  await page.setRequestInterception(false);
-  await click('Save & Test');
-  await waitText('Database ready');
-  await waitText('Connected successfully');
-  results.push('settings rechecks the real database after the readiness fixture is removed');
-  await page.goto(uiBase + '/#/projects');
-  await waitText('New Project');
-  if (schemaRecovery) {
-    await page.screenshot({
-      path: path.join(evidenceDir, 'registration-recovered.png'),
-      fullPage: true,
+    }
+
+    const project = await api('/projects', {
+      method: 'POST',
+      body: JSON.stringify({ name: 'Review evidence fixture' }),
     });
+    const other = await api('/projects', {
+      method: 'POST',
+      body: JSON.stringify({ name: 'Separate project fixture' }),
+    });
+    const files = () => api(`/projects/${project.id}/files`);
+    await page.evaluate((id) => sessionStorage.setItem('bhiv_active_project_id', id), project.id);
+    await page.goto(uiBase + '/#/workspace');
+    await page.waitForSelector('textarea[aria-label="Build instruction"]');
+    await until(
+      async () =>
+        (await page.$eval('select[aria-label="Active project"]', (s) => s.value).catch(() => '')) ===
+        project.id,
+      'project selected',
+    );
+    const submit = async (instruction) => {
+      const input = await page.$('textarea[aria-label="Build instruction"]');
+      await input.click();
+      await input.evaluate((element) => element.select());
+      await input.press('Backspace');
+      await input.type(instruction);
+      await click('Submit');
+    };
+    await submit('scaffold a bounded service');
+    await waitText('AI Proposed Code Changes');
+    assert.equal(
+      (await files()).some((f) => f.path === '/service.py'),
+      false,
+    );
+    assert.equal(await textVisible('Code has not been executed'), true);
+    results.push('generated proposal and source checks without file mutation');
+    const downloadDir = path.join(temporary, 'downloads');
+    await fs.mkdir(downloadDir);
+    const cdp = await page.createCDPSession();
+    await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: downloadDir });
+    await click('Download review packet');
+    await until(
+      async () => (await fs.readdir(downloadDir)).some((f) => f.endsWith('.json')),
+      'evidence download',
+    );
+    const downloaded = (await fs.readdir(downloadDir)).find((f) => f.endsWith('.json'));
+    const evidence = JSON.parse(await fs.readFile(path.join(downloadDir, downloaded), 'utf8'));
+    assert.equal(evidence.code_executed, false);
+    assert.equal(evidence.independent_acceptance, 'not_recorded');
+    assert.equal(evidence.model, 'offline-browser-test-double');
+    await fs.writeFile(
+      path.join(evidenceDir, 'review_packet.sample.json'),
+      JSON.stringify(evidence, null, 2) + '\n',
+    );
+    results.push('browser download of owned source and review evidence');
+    await page.reload();
+    await waitText('AI Proposed Code Changes');
+    results.push('pending review restored after reload');
+    await page.screenshot({ path: path.join(evidenceDir, 'workspace.png'), fullPage: true });
+    await click('Approve & Apply Changes');
+    await waitText('Approved and applied');
+    assert.equal((await files()).filter((f) => f.path === '/service.py').length, 1);
+    results.push('explicit approval persisted source');
+
+    await submit('update the README');
+    await waitText('AI Proposed Code Changes');
+    const before = await files();
+    await click('Reject Proposal');
+    await waitText('Original project files were preserved');
+    assert.deepEqual(await files(), before);
+    results.push('explicit rejection preserved source');
+
+    await submit('update the README again');
+    await waitText('AI Proposed Code Changes');
+    const readme = (await files()).find((f) => f.path === '/README.md');
+    await api(`/projects/${project.id}/files/${readme.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ content: '# Human edit after generation\n' }),
+    });
+    await click('Approve & Apply Changes');
+    await waitText('Project changed since this operation began');
+    assert.equal(
+      (await files()).find((f) => f.id === readme.id).content,
+      '# Human edit after generation\n',
+    );
+    await click('Reject Proposal');
+    await until(
+      async () => !(await textVisible('AI Proposed Code Changes')),
+      'stale proposal dismissed',
+    );
+    results.push('stale proposal conflict surfaced and human edit preserved');
+
+    await submit('fail provider');
+    await waitText('Generation Failed');
+    assert.equal(
+      await page.$eval('textarea[aria-label="Build instruction"]', (input) => input.value),
+      'fail provider',
+    );
+    results.push('provider failure preserves instruction for manual retry');
+
+    const slowResponse = page.waitForResponse(
+      (response) => response.url().endsWith('/prompts') && response.request().method() === 'POST',
+    );
+    await submit('slow scaffold');
+    await page.select('select[aria-label="Active project"]', other.id);
+    await slowResponse;
+    assert.equal(await textVisible('AI Proposed Code Changes'), false);
+    assert.equal(await page.$eval('select[aria-label="Active project"]', (s) => s.value), other.id);
+    await page.select('select[aria-label="Active project"]', project.id);
+    await waitText('AI Proposed Code Changes');
+    results.push('late response cannot populate a different project');
+
+    await page.setRequestInterception(true);
+    let blockRefresh = true;
+    const intercept = (request) => {
+      if (
+        blockRefresh &&
+        request.url().endsWith(`/projects/${project.id}/files`) &&
+        request.method() === 'GET'
+      ) {
+        blockRefresh = false;
+        void request.abort('failed');
+      } else void request.continue();
+    };
+    page.on('request', intercept);
+    await click('Approve & Apply Changes');
+    await waitText('Changes were approved and saved, but files could not be refreshed');
+    assert.equal(
+      (await files()).some((f) => f.path === '/delayed.py'),
+      true,
+    );
+    page.off('request', intercept);
+    await page.setRequestInterception(false);
+    results.push('approval success survives a failed file refresh');
+
+    await submit('literal html');
+    await waitText('AI Proposed Code Changes');
+    assert.equal(await page.evaluate(() => window.generatedCodeExecuted), undefined);
+    assert.equal(await textVisible('<script>window.generatedCodeExecuted'), true);
+    results.push('proposed HTML rendered as inert text');
+
+    // Short laptop screen with a pending proposal: the page itself does not scroll, the
+    // conversation keeps most of its column, the review strip is one line, and the approval
+    // card sits above its source preview with every control unclipped.
+    await page.setViewport({ width: 1280, height: 720 });
+    await delay(400);
+    const laptop = await page.evaluate(() => {
+      const q = (selector) => document.querySelector(selector);
+      const card = q('[data-testid="pending-proposal"]');
+      const unclipped = (el) => {
+        if (!el) return 'missing';
+        const r = el.getBoundingClientRect();
+        if (r.height <= 0 || r.top < 0 || r.bottom > innerHeight + 0.5 || r.right > innerWidth + 0.5)
+          return `outside the viewport (${Math.round(r.top)}..${Math.round(r.bottom)})`;
+        for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+          const style = getComputedStyle(a);
+          if (style.overflowX === 'visible' && style.overflowY === 'visible') continue;
+          const b = a.getBoundingClientRect();
+          if (r.top < b.top - 0.5 || r.bottom > b.bottom + 0.5) return `clipped by ${a.getAttribute('data-testid') || a.tagName}`;
+        }
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return hit === el || el.contains(hit) ? 'ok' : 'covered';
+      };
+      const button = (text) => [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === text);
+      const list = q('[data-testid="workspace-messages"]');
+      return {
+        pageHeight: document.documentElement.scrollHeight,
+        pageWidth: document.documentElement.scrollWidth,
+        messages: list?.clientHeight ?? 0,
+        // The list was following the newest message before the resize; it still shows it.
+        fromEnd: list ? Math.round(list.scrollHeight - list.scrollTop - list.clientHeight) : -1,
+        placement: card?.getAttribute('data-placement'),
+        inPreview: !!card?.closest('[data-testid="workspace-preview-column"]'),
+        reviewStrip: q('[aria-label="Review evidence"]')?.getBoundingClientRect().height ?? Infinity,
+        output: q('[aria-controls="workspace-output-body"]')?.getAttribute('aria-expanded'),
+        controls: {
+          instruction: unclipped(q('textarea[aria-label="Build instruction"]')),
+          submit: unclipped(button('Submit')),
+          approve: unclipped(button('Approve & Apply Changes')),
+          reject: unclipped(button('Reject Proposal')),
+          download: unclipped(button('Download review packet')),
+          firstFile: unclipped(card?.querySelector('button[aria-pressed]')),
+        },
+      };
+    });
+    assert.ok(laptop.pageHeight <= 721, `1280x720 workspace page scrolls (${laptop.pageHeight}px)`);
+    assert.ok(laptop.pageWidth <= 1281, `1280x720 workspace page is ${laptop.pageWidth}px wide`);
+    assert.ok(laptop.messages >= 200, `conversation list is only ${laptop.messages}px tall at 1280x720`);
+    assert.ok(
+      laptop.fromEnd >= 0 && laptop.fromEnd <= 2,
+      `the newest message left view after the resize (${laptop.fromEnd}px from the end)`,
+    );
+    assert.equal(laptop.placement, 'review');
+    assert.ok(laptop.inPreview, 'the pending card sits in the preview column');
+    assert.ok(laptop.reviewStrip <= 60, `review strip is ${laptop.reviewStrip}px tall`);
+    assert.equal(laptop.output, 'false', 'the output panel starts collapsed');
+    for (const [name, state] of Object.entries(laptop.controls)) assert.equal(state, 'ok', `${name}: ${state}`);
+    await page.screenshot({ path: path.join(evidenceDir, 'workspace-1280x720.png') });
+    results.push(
+      '1280x720 workspace with a pending proposal: no page scroll, conversation keeps its column, one-line review strip, approval card above its preview with files, Approve/Reject and Submit unclipped',
+    );
+
+    await page.setViewport({ width: 390, height: 844 });
+    await delay(400); // Let the sidebar's responsive transition finish before measuring.
+    await page.screenshot({ path: path.join(evidenceDir, 'workspace-mobile.png'), fullPage: true });
+    assert.ok(
+      await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+      'Mobile layout overflows horizontally',
+    );
+    assert.equal(
+      await page.$eval('[data-testid="pending-proposal"]', (card) =>
+        card.closest('[data-testid="workspace-chat-column"]') ? card.getAttribute('data-placement') : 'elsewhere',
+      ),
+      'chat',
+      'on a phone the pending card stays in the conversation column',
+    );
+    results.push('390px workspace fits the viewport');
+    await page.goto(uiBase + '/#/sandbox');
+    await waitText('Code execution is unavailable');
+    assert.equal(await textVisible('Approve & Execute'), false);
+    results.push('no simulated execution approvals');
+    await runFoundationWorkflow({
+      page,
+      api,
+      click,
+      waitText,
+      textVisible,
+      until,
+      uiBase,
+      apiBase,
+      token,
+      temporary,
+      evidenceDir,
+      results,
+    });
+    await runCodingWorkflow({page, click, waitText, textVisible, until, uiBase, apiBase, evidenceDir, results});
+    await runPlatformWorkflow({page, click, waitText, textVisible, until, uiBase, apiBase, evidenceDir, results});
+    // Runs after the platform flow: it reuses its task-linked accepted run and its Studio agents.
+    await runHonestyWorkflow({page, click, waitText, textVisible, until, uiBase, apiBase, evidenceDir, results});
+    // Runs last: it switches back to the registered fixture user and adds its own synthetic records.
+    await runCommandsWorkflow({ page, api, click, waitText, textVisible, until, uiBase, token, evidenceDir, results });
   }
-
-  const project = await api('/projects', {
-    method: 'POST',
-    body: JSON.stringify({ name: 'Review evidence fixture' }),
-  });
-  const other = await api('/projects', {
-    method: 'POST',
-    body: JSON.stringify({ name: 'Separate project fixture' }),
-  });
-  const files = () => api(`/projects/${project.id}/files`);
-  await page.evaluate((id) => sessionStorage.setItem('bhiv_active_project_id', id), project.id);
-  await page.goto(uiBase + '/#/workspace');
-  await page.waitForSelector('textarea[aria-label="Build instruction"]');
-  await until(
-    async () =>
-      (await page.$eval('select[aria-label="Active project"]', (s) => s.value).catch(() => '')) ===
-      project.id,
-    'project selected',
-  );
-  const submit = async (instruction) => {
-    const input = await page.$('textarea[aria-label="Build instruction"]');
-    await input.click();
-    await input.evaluate((element) => element.select());
-    await input.press('Backspace');
-    await input.type(instruction);
-    await click('Submit');
-  };
-  await submit('scaffold a bounded service');
-  await waitText('AI Proposed Code Changes');
-  assert.equal(
-    (await files()).some((f) => f.path === '/service.py'),
-    false,
-  );
-  assert.equal(await textVisible('Code has not been executed'), true);
-  results.push('generated proposal and source checks without file mutation');
-  const downloadDir = path.join(temporary, 'downloads');
-  await fs.mkdir(downloadDir);
-  const cdp = await page.createCDPSession();
-  await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: downloadDir });
-  await click('Download review packet');
-  await until(
-    async () => (await fs.readdir(downloadDir)).some((f) => f.endsWith('.json')),
-    'evidence download',
-  );
-  const downloaded = (await fs.readdir(downloadDir)).find((f) => f.endsWith('.json'));
-  const evidence = JSON.parse(await fs.readFile(path.join(downloadDir, downloaded), 'utf8'));
-  assert.equal(evidence.code_executed, false);
-  assert.equal(evidence.independent_acceptance, 'not_recorded');
-  assert.equal(evidence.model, 'offline-browser-test-double');
-  await fs.writeFile(
-    path.join(evidenceDir, 'review_packet.sample.json'),
-    JSON.stringify(evidence, null, 2) + '\n',
-  );
-  results.push('browser download of owned source and review evidence');
-  await page.reload();
-  await waitText('AI Proposed Code Changes');
-  results.push('pending review restored after reload');
-  await page.screenshot({ path: path.join(evidenceDir, 'workspace.png'), fullPage: true });
-  await click('Approve & Apply Changes');
-  await waitText('Approved and applied');
-  assert.equal((await files()).filter((f) => f.path === '/service.py').length, 1);
-  results.push('explicit approval persisted source');
-
-  await submit('update the README');
-  await waitText('AI Proposed Code Changes');
-  const before = await files();
-  await click('Reject Proposal');
-  await waitText('Original project files were preserved');
-  assert.deepEqual(await files(), before);
-  results.push('explicit rejection preserved source');
-
-  await submit('update the README again');
-  await waitText('AI Proposed Code Changes');
-  const readme = (await files()).find((f) => f.path === '/README.md');
-  await api(`/projects/${project.id}/files/${readme.id}`, {
-    method: 'PATCH',
-    body: JSON.stringify({ content: '# Human edit after generation\n' }),
-  });
-  await click('Approve & Apply Changes');
-  await waitText('Project changed since this operation began');
-  assert.equal(
-    (await files()).find((f) => f.id === readme.id).content,
-    '# Human edit after generation\n',
-  );
-  await click('Reject Proposal');
-  await until(
-    async () => !(await textVisible('AI Proposed Code Changes')),
-    'stale proposal dismissed',
-  );
-  results.push('stale proposal conflict surfaced and human edit preserved');
-
-  await submit('fail provider');
-  await waitText('Generation Failed');
-  assert.equal(
-    await page.$eval('textarea[aria-label="Build instruction"]', (input) => input.value),
-    'fail provider',
-  );
-  results.push('provider failure preserves instruction for manual retry');
-
-  const slowResponse = page.waitForResponse(
-    (response) => response.url().endsWith('/prompts') && response.request().method() === 'POST',
-  );
-  await submit('slow scaffold');
-  await page.select('select[aria-label="Active project"]', other.id);
-  await slowResponse;
-  assert.equal(await textVisible('AI Proposed Code Changes'), false);
-  assert.equal(await page.$eval('select[aria-label="Active project"]', (s) => s.value), other.id);
-  await page.select('select[aria-label="Active project"]', project.id);
-  await waitText('AI Proposed Code Changes');
-  results.push('late response cannot populate a different project');
-
-  await page.setRequestInterception(true);
-  let blockRefresh = true;
-  const intercept = (request) => {
-    if (
-      blockRefresh &&
-      request.url().endsWith(`/projects/${project.id}/files`) &&
-      request.method() === 'GET'
-    ) {
-      blockRefresh = false;
-      void request.abort('failed');
-    } else void request.continue();
-  };
-  page.on('request', intercept);
-  await click('Approve & Apply Changes');
-  await waitText('Changes were approved and saved, but files could not be refreshed');
-  assert.equal(
-    (await files()).some((f) => f.path === '/delayed.py'),
-    true,
-  );
-  page.off('request', intercept);
-  await page.setRequestInterception(false);
-  results.push('approval success survives a failed file refresh');
-
-  await submit('literal html');
-  await waitText('AI Proposed Code Changes');
-  assert.equal(await page.evaluate(() => window.generatedCodeExecuted), undefined);
-  assert.equal(await textVisible('<script>window.generatedCodeExecuted'), true);
-  results.push('proposed HTML rendered as inert text');
-
-  // Short laptop screen with a pending proposal: the page itself does not scroll, the
-  // conversation keeps most of its column, the review strip is one line, and the approval
-  // card sits above its source preview with every control unclipped.
-  await page.setViewport({ width: 1280, height: 720 });
-  await delay(400);
-  const laptop = await page.evaluate(() => {
-    const q = (selector) => document.querySelector(selector);
-    const card = q('[data-testid="pending-proposal"]');
-    const unclipped = (el) => {
-      if (!el) return 'missing';
-      const r = el.getBoundingClientRect();
-      if (r.height <= 0 || r.top < 0 || r.bottom > innerHeight + 0.5 || r.right > innerWidth + 0.5)
-        return `outside the viewport (${Math.round(r.top)}..${Math.round(r.bottom)})`;
-      for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
-        const style = getComputedStyle(a);
-        if (style.overflowX === 'visible' && style.overflowY === 'visible') continue;
-        const b = a.getBoundingClientRect();
-        if (r.top < b.top - 0.5 || r.bottom > b.bottom + 0.5) return `clipped by ${a.getAttribute('data-testid') || a.tagName}`;
-      }
-      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-      return hit === el || el.contains(hit) ? 'ok' : 'covered';
-    };
-    const button = (text) => [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === text);
-    const list = q('[data-testid="workspace-messages"]');
-    return {
-      pageHeight: document.documentElement.scrollHeight,
-      pageWidth: document.documentElement.scrollWidth,
-      messages: list?.clientHeight ?? 0,
-      // The list was following the newest message before the resize; it still shows it.
-      fromEnd: list ? Math.round(list.scrollHeight - list.scrollTop - list.clientHeight) : -1,
-      placement: card?.getAttribute('data-placement'),
-      inPreview: !!card?.closest('[data-testid="workspace-preview-column"]'),
-      reviewStrip: q('[aria-label="Review evidence"]')?.getBoundingClientRect().height ?? Infinity,
-      output: q('[aria-controls="workspace-output-body"]')?.getAttribute('aria-expanded'),
-      controls: {
-        instruction: unclipped(q('textarea[aria-label="Build instruction"]')),
-        submit: unclipped(button('Submit')),
-        approve: unclipped(button('Approve & Apply Changes')),
-        reject: unclipped(button('Reject Proposal')),
-        download: unclipped(button('Download review packet')),
-        firstFile: unclipped(card?.querySelector('button[aria-pressed]')),
-      },
-    };
-  });
-  assert.ok(laptop.pageHeight <= 721, `1280x720 workspace page scrolls (${laptop.pageHeight}px)`);
-  assert.ok(laptop.pageWidth <= 1281, `1280x720 workspace page is ${laptop.pageWidth}px wide`);
-  assert.ok(laptop.messages >= 200, `conversation list is only ${laptop.messages}px tall at 1280x720`);
-  assert.ok(
-    laptop.fromEnd >= 0 && laptop.fromEnd <= 2,
-    `the newest message left view after the resize (${laptop.fromEnd}px from the end)`,
-  );
-  assert.equal(laptop.placement, 'review');
-  assert.ok(laptop.inPreview, 'the pending card sits in the preview column');
-  assert.ok(laptop.reviewStrip <= 60, `review strip is ${laptop.reviewStrip}px tall`);
-  assert.equal(laptop.output, 'false', 'the output panel starts collapsed');
-  for (const [name, state] of Object.entries(laptop.controls)) assert.equal(state, 'ok', `${name}: ${state}`);
-  await page.screenshot({ path: path.join(evidenceDir, 'workspace-1280x720.png') });
-  results.push(
-    '1280x720 workspace with a pending proposal: no page scroll, conversation keeps its column, one-line review strip, approval card above its preview with files, Approve/Reject and Submit unclipped',
-  );
-
-  await page.setViewport({ width: 390, height: 844 });
-  await delay(400); // Let the sidebar's responsive transition finish before measuring.
-  await page.screenshot({ path: path.join(evidenceDir, 'workspace-mobile.png'), fullPage: true });
-  assert.ok(
-    await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
-    'Mobile layout overflows horizontally',
-  );
-  assert.equal(
-    await page.$eval('[data-testid="pending-proposal"]', (card) =>
-      card.closest('[data-testid="workspace-chat-column"]') ? card.getAttribute('data-placement') : 'elsewhere',
-    ),
-    'chat',
-    'on a phone the pending card stays in the conversation column',
-  );
-  results.push('390px workspace fits the viewport');
-  await page.goto(uiBase + '/#/sandbox');
-  await waitText('Code execution is unavailable');
-  assert.equal(await textVisible('Approve & Execute'), false);
-  results.push('no simulated execution approvals');
-  await runFoundationWorkflow({
-    page,
-    api,
-    click,
-    waitText,
-    textVisible,
-    until,
-    uiBase,
-    apiBase,
-    token,
-    temporary,
-    evidenceDir,
-    results,
-  });
-  await runCodingWorkflow({page, click, waitText, textVisible, until, uiBase, apiBase, evidenceDir, results});
-  await runPlatformWorkflow({page, click, waitText, textVisible, until, uiBase, apiBase, evidenceDir, results});
   assert.deepEqual(errors, []);
   results.push('no browser page errors');
   await fs.writeFile(
-    path.join(evidenceDir, 'browser-results.json'),
+    path.join(evidenceDir, daily ? 'browser-results-daily.json' : 'browser-results.json'),
     JSON.stringify(
       {
         run_at: new Date().toISOString(),
         result: 'passed',
         checks: results,
         provider: 'deterministic offline test double',
+        niyantran: daily ? 'in-process FakeNiyantran test double (synthetic accounts and tasks, no network)' : 'off',
         coding_runner: 'explicit offline test double; no real container execution',
         transport: 'real HTTP',
         database: schemaRecovery

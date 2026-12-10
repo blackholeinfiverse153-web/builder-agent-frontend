@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { useInRouterContext, useSearchParams } from 'react-router-dom';
+import { useInRouterContext, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Terminal,
   FolderTree,
@@ -33,6 +33,12 @@ import {
 } from '../types';
 import { Button } from '../components/common/Button';
 import { Badge } from '../components/common/Badge';
+import { PlacementButtons } from '../components/commands/CommandButton';
+import { CommandHints } from '../components/commands/CommandInput';
+import { openCommandPalette } from '../components/commands/paletteEvents';
+import { planInput, submitInput } from '../components/commands/parse';
+import { useCommandList } from '../components/commands/useCommandList';
+import { useCommandRunner } from '../components/commands/useCommandRunner';
 import { CodeMirrorEditor } from '../components/editor/CodeMirrorEditor';
 import { ReviewEvidence } from '../components/editor/ReviewEvidence';
 import { AI_TONE, APPROVAL_TONE } from '../components/layout/TopNav';
@@ -308,6 +314,13 @@ export function PendingProposalCard({
   );
 }
 
+/** Hands the router's navigate to a page that is also rendered outside a router (static tests). */
+function NavigateBridge({ target }: { target: React.MutableRefObject<((to: string, options?: { state?: unknown }) => void) | null> }) {
+  const navigate = useNavigate();
+  target.current = navigate;
+  return null;
+}
+
 export const WorkspacePage: React.FC = () => {
   const {
     activeProject,
@@ -323,6 +336,17 @@ export const WorkspacePage: React.FC = () => {
     fetchProjectFiles,
   } = useProjects();
   const inRouter = useInRouterContext();
+  // Slash commands at the very start of the instruction (WS3): never sent to the model.
+  const navigateRef = useRef<((to: string, options?: { state?: unknown }) => void) | null>(null);
+  const commandContext = activeProject ? { kind: 'project' as const, id: activeProject.id } : null;
+  const commandList = useCommandList(commandContext);
+  const commandRunner = useCommandRunner({
+    actorId: activeProject?.user_id ?? 'me',
+    navigate: (to, options) => {
+      if (navigateRef.current) navigateRef.current(to, options);
+      else if (typeof window !== 'undefined') window.location.hash = `#${to}`;
+    },
+  });
   const { health, loading: healthLoading, error: healthError } = useHealth();
   const aiStatus = getAiProviderStatus(health, healthLoading, healthError);
   const approvalStatus = getApprovalPolicyStatus(health, healthLoading, healthError);
@@ -630,8 +654,25 @@ export const WorkspacePage: React.FC = () => {
     e.preventDefault();
     void sendPrompt();
   };
+  /**
+   * A message that starts with "/" (the RAW text, before any trim) is a command: it is never sent to
+   * the model. Unknown commands are refused here; known ones go to the command API, whose answer
+   * decides; /help opens the palette. " /x" (leading space) and any other text post as before.
+   */
   const sendPrompt = async () => {
     if (isSubmittingPrompt || trackingJobId || !promptInput.trim() || !activeProject) return;
+    const commands = commandList.status === 'ready' ? commandList.list.commands : null;
+    commandRunner.setMessage(null);
+    if (planInput(promptInput, commands).kind !== 'text') {
+      if (commandRunner.busy) return;
+      const clear = await submitInput(promptInput, commands, {
+        run: (name, prompt) => commandRunner.run(name, prompt, commandContext ?? { kind: 'global', id: null }),
+        refuse: (text) => commandRunner.setMessage({ kind: 'error', text }),
+        help: (query) => openCommandPalette({ query, help: true }),
+      });
+      if (clear) setPromptInput('');
+      return;
+    }
     const operationScope = viewScope.current;
     // The sender expects to see their instruction and the reply.
     chatFollow.follow();
@@ -1048,9 +1089,12 @@ export const WorkspacePage: React.FC = () => {
               onSelect={setActiveProjectId}
             />
           )}
+          {inRouter && <NavigateBridge target={navigateRef} />}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {/* Modes (WS5) from the command registry: disabled with their reason until packs ship. */}
+          <PlacementButtons placement="workspace.toolbar" context={commandContext} label="Agent modes" />
           {/* Settings as the API reports them, in the top bar's tones: a configured setting is
               not a verified outcome, so it is never green; amber when it is off, rose when the
               request failed. */}
@@ -1290,6 +1334,32 @@ export const WorkspacePage: React.FC = () => {
             data-testid="workspace-prompt-form"
             className="shrink-0 p-2 border-t border-surface-800"
           >
+            {/* A command's answer (or its refusal) stays next to the box; nothing reached the model. */}
+            {commandRunner.message && (
+              <div
+                role={commandRunner.message.kind === 'error' ? 'alert' : 'status'}
+                data-testid="workspace-command-result"
+                className={`mb-2 space-y-1 rounded-md border px-3 py-2 text-sm ${
+                  commandRunner.message.kind === 'error'
+                    ? 'border-rose-800 bg-rose-950/30 text-rose-200'
+                    : 'border-surface-700 bg-surface-950 text-surface-100'
+                }`}
+              >
+                <p>{commandRunner.message.text}</p>
+                {commandRunner.message.link && (
+                  <a href={`#${commandRunner.message.link.to}`} className="font-medium text-brand-300 hover:underline">
+                    {commandRunner.message.link.label}
+                  </a>
+                )}
+              </div>
+            )}
+            <div className="mb-2 empty:hidden">
+              <CommandHints
+                commands={commandList.status === 'ready' ? commandList.list.commands : null}
+                raw={promptInput}
+                onComplete={setPromptInput}
+              />
+            </div>
             <div className="flex items-stretch gap-2">
               <textarea
                 aria-label="Build instruction"

@@ -1,13 +1,16 @@
-import { apiRequest, apiBlobRequest, ApiError } from './api';
+import { apiRequest, apiBlobRequest } from './api';
+import { definiteRefusal } from './coding';
 import type { Project } from '../types';
 import { normalizeExternalRef } from '../types/tasks';
 import type {
   BuilderTask,
+  DoneOptions,
   GuidanceAttempt,
   Plan,
   RecordData,
   Registry,
   TaskCodingRun,
+  TaskDoneRequest,
   TaskEvent,
   TaskInput,
   TaskProjectDraft,
@@ -64,8 +67,10 @@ async function generate(id: string, revision: number): Promise<GuidanceAttempt> 
     if (result.status !== 'running') clear();
     return result;
   } catch (error) {
-    // Unknown/5xx outcomes retain the same key and original revision across retries/reloads.
-    if (error instanceof ApiError && error.status >= 400 && error.status < 500) clear();
+    // Unknown/5xx outcomes retain the same key and original revision across retries/reloads. A
+    // definite refusal (a 4xx, or a data-use refusal such as 503 paid_tier_required, given before
+    // anything was recorded) ends the key, so a later request uses the task's current revision.
+    if (definiteRefusal(error)) clear();
     throw error;
   }
 }
@@ -80,14 +85,26 @@ export const tasksApi = {
     ),
   create: (data: TaskInput) => apiRequest<BuilderTask>('/tasks', json('POST', brief(data))),
   get: (id: string) => apiRequest<BuilderTask>(path(id)),
+  /**
+   * Saves the brief and status. `done` (why the task is done) is sent only when given: the
+   * server requires it on the transition to done and refuses it on any other save.
+   */
   update: (
     task: BuilderTask,
-    data: TaskInput & { status: BuilderTask['status']; archived: boolean },
-  ) =>
-    apiRequest<BuilderTask>(
+    data: TaskInput & { status: BuilderTask['status']; archived: boolean; done?: TaskDoneRequest },
+  ) => {
+    const { done, ...rest } = data;
+    return apiRequest<BuilderTask>(
       path(task.id),
-      json('PATCH', { ...brief(data), expected_revision: task.revision }),
-    ),
+      json('PATCH', {
+        ...brief(rest),
+        expected_revision: task.revision,
+        ...(done ? { done: { ground: done.ground, reason: done.reason?.trim() || null } } : {}),
+      }),
+    );
+  },
+  /** The grounds the server allows for marking this task done now (task participants). */
+  doneOptions: (taskId: string) => apiRequest<DoneOptions>(path(taskId) + '/done-options'),
   assign: (task: BuilderTask, assignee: string, mentor: string) =>
     apiRequest<BuilderTask>(
       path(task.id) + '/assign',

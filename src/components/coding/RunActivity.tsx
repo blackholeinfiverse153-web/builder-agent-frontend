@@ -1,8 +1,9 @@
-import { Bot, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { Bot, ShieldAlert, ShieldCheck, ShieldX } from 'lucide-react';
 import type { CodingRun } from '../../types/coding';
 import { formatWhen, gateLabel, integrityView, registryTag, timelineItems } from './activity';
 import { Digest } from './Digest';
 import { allContainerRuns, originsOf } from './evidence';
+import { blocksOf, findingFacts } from './honesty';
 import { codeClass, paneTitleClass, toneText } from './ui';
 
 /**
@@ -46,9 +47,33 @@ export function RunTimeline({ run }: { run: CodingRun }) {
   </section>;
 }
 
-/** details.integrity from the backend's test-integrity assessment; absent on older servers. */
+/**
+ * details.integrity from the backend's test-integrity assessment; absent on older servers. Above
+ * it, the honesty checks' blocks (details.honesty.block): findings for which Builder refuses the
+ * plan, kept apart from the flags a person reads. The integrity texts are unchanged.
+ */
 export function IntegrityFlags({ run }: { run: CodingRun }) {
   const view = integrityView(run.details.integrity);
+  const blocks = blocksOf(run.details.honesty);
+  return <>
+    {blocks.length > 0 && <section aria-label="Honesty blocks" className="space-y-2">
+      <h3 className={`${paneTitleClass} flex items-center gap-2`}><ShieldX aria-hidden="true" className="h-4 w-4 text-rose-300" />Blocks</h3>
+      <p className="text-sm text-surface-300">Builder refuses this plan because of these honesty checks. The Plan tab lists every check.</p>
+      <ul className="space-y-1.5">
+        {blocks.map((item) => {
+          const where = findingFacts(item.finding).join(' · ');
+          return <li key={item.key} className="rounded-md border border-rose-800 bg-rose-950/30 px-2.5 py-1.5 text-sm text-rose-200">
+            <span className="font-medium">{item.label}</span> <span className={codeClass}>({item.finding.code})</span>
+            {where && <span className={`${codeClass} block break-all`}>{where}</span>}
+          </li>;
+        })}
+      </ul>
+    </section>}
+    <IntegrityAssessment view={view} />
+  </>;
+}
+
+function IntegrityAssessment({ view }: { view: ReturnType<typeof integrityView> }) {
   return <section aria-label="Integrity assessment" className="space-y-2">
     <h3 className={`${paneTitleClass} flex items-center gap-2`}>
       {view.flags.length ? <ShieldAlert aria-hidden="true" className="h-4 w-4 text-amber-300" /> : <ShieldCheck aria-hidden="true" className="h-4 w-4 text-surface-400" />}

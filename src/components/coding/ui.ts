@@ -27,3 +27,15 @@ export const toneBox = {
   warning: 'border-amber-800 bg-amber-950/30 text-amber-200',
   error: 'border-rose-800 bg-rose-950/30 text-rose-200',
 } as const;
+/**
+ * A status chip (completion of a run, the ground of a done task): the Badge tints at 14px.
+ * Green only for an actual container run; amber when a person must act or the work is not
+ * verified; rose when a container run failed.
+ */
+export const statusChipClass = 'inline-flex max-w-full items-center rounded border px-2 py-0.5 text-sm font-semibold';
+export const chipTone = {
+  neutral: 'border-surface-700 bg-surface-800 text-surface-200',
+  success: 'border-emerald-500/30 bg-emerald-500/15 text-emerald-300',
+  warning: 'border-amber-500/30 bg-amber-500/15 text-amber-300',
+  error: 'border-rose-500/30 bg-rose-500/15 text-rose-300',
+} as const;

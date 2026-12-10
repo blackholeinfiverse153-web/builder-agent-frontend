@@ -19,9 +19,67 @@ export type CodingRunStatus = (typeof CODING_RUN_STATUSES)[number];
 export interface CodingCommand {
   id: string;
   language: string;
-  kind: 'syntax' | 'test';
+  /** `collect` lists tests with a fixed argv (for example `python -m pytest --collect-only -q`). */
+  kind: 'syntax' | 'test' | 'collect';
   argv: string[];
   timeout_seconds: number;
+}
+
+/**
+ * One honesty finding (coding-honesty/0.1). `detail` is Builder's own text; it never holds model
+ * text beyond the matched marker.
+ */
+export interface CodingHonestyFinding { code: string; paths: string[]; marker?: string | null; detail?: string | null }
+/**
+ * Static honesty checks over the proposed files and the plan text (backend app/coding/honesty.py).
+ * BLOCK findings stop the plan; every FLAG must be acknowledged by the run owner before approval.
+ * Stored at proposal validation; absent on older servers and on plans stored before the rule.
+ */
+export interface CodingHonesty {
+  schema_version: string;
+  detector_policy: 'block_placeholders' | 'strict' | 'flag_placeholders';
+  method: string;
+  block: CodingHonestyFinding[];
+  flag: CodingHonestyFinding[];
+  not_checked: { code: string; reason: string }[];
+  allowed_placeholders_applied: { path: string; marker: string }[];
+  computed_at: string;
+}
+export type CompletionStatus = 'verified' | 'failed' | 'blocked' | 'not_run';
+/** Counts parsed from a known summary line; null fields were not reported by that format. */
+export interface CodingTestCounts { format: string; total: number | null; passed: number | null; failed: number | null; skipped: number | null }
+/**
+ * Completion computed by Builder from runner evidence, never from model text
+ * (coding-completion/0.1). Only `verified` with `actual_container_execution` is a real run.
+ */
+export interface CodingCompletion {
+  schema_version: string;
+  status: CompletionStatus;
+  origin: 'actual_container_execution' | 'offline_test_double' | null;
+  expected_commands: string[];
+  evidence_ids: string[];
+  reasons: { code: string; detail?: string | null }[];
+  test_counts: Record<string, CodingTestCounts>;
+  repository_verification_ready: boolean | null;
+  computed_at: string;
+}
+/** A placeholder a person allows in one file (entered on the intake form; at most 10). */
+export interface AllowedPlaceholder { path: string; marker: string; reason: string }
+/** The provider data-use gate's record for a model call (model-data-use/1). */
+export interface ModelDataUse {
+  schema: string;
+  provider: string;
+  /** Exactly the data classes the request carried. */
+  classes: string[];
+  basis: 'synthetic_repository' | 'synthetic_data' | 'synthetic_test_harness' | 'paid_tier_attested' | 'provider_not_gated';
+  synthetic_repository: string | null;
+  paid_tier_attested: boolean;
+  consented_classes: string[];
+  /** Newer servers: classes sent because the operator stated they are synthetic on this server (MODEL_SYNTHETIC_DATA_CLASSES). */
+  synthetic_data_classes?: string[];
+  /** Newer servers: classes the gate left out of this request (for example the task block), and why (a refusal code). */
+  withheld_classes?: string[];
+  withheld_reason?: string | null;
 }
 /** An enrolled reviewer as the server describes it (newer servers; `reviewer_ids` stays the source of truth). */
 export interface CodingReviewer {
@@ -47,6 +105,10 @@ export interface CodingRepository {
   allow_external_context: boolean;
   owner_operations?: string[];
   commands: CodingCommand[];
+  /** The operator marked this repository's content as synthetic test material. Absent on older servers. */
+  synthetic?: boolean;
+  /** The operator marked this repository's toolchain image as able to run its tests. Absent on older servers. */
+  verification_ready?: boolean;
 }
 export interface CodingModelProfile {
   id: string;
@@ -116,10 +178,13 @@ export interface CodingAssignment {
   project_id?: string;
   /** Sent only when a Builder Studio agent version is chosen. */
   agent_version_id?: string;
+  /** Placeholders a person allows; the key is omitted when there are none (earlier request digests stay the same). */
+  allowed_placeholders?: AllowedPlaceholder[];
 }
 export interface CodingResult {
   id: string;
-  kind: 'version' | 'syntax' | 'test';
+  /** `collect_baseline` lists the tests of the pinned source before the change (workspace `baseline`). */
+  kind: 'version' | 'syntax' | 'test' | 'collect' | 'collect_baseline';
   language: string;
   argv: string[];
   exit_code: number | null;
@@ -134,6 +199,14 @@ export interface CodingResult {
   container_removed: boolean;
   output_truncated?: boolean;
   output_secret_redacted?: boolean;
+  /** The toolchain image the command ran in (a pinned digest for real container runs). */
+  image?: string;
+  stdout_sha256?: string;
+  stderr_sha256?: string;
+  /** Counts parsed from a known test summary line; null when the format is unknown. */
+  test_counts?: CodingTestCounts | null;
+  /** `baseline`: run on the pinned source before the change (collect_baseline records). */
+  workspace?: 'baseline';
 }
 /** Bounded, allow-listed cause metadata; never raw model output or provider text. */
 export interface CodingFailureDetails {
@@ -224,9 +297,19 @@ export interface CodingRun extends Omit<CodingRunSummary, 'task_ref' | 'reposito
     snapshot: { commit: string; sha256: string; files: Record<string, string>; detected_languages?: Record<string, string>; unclassified_paths?: string[] };
     commands: CodingCommand[];
     runtime_class?: string;
-    plan?: { summary: string; steps: string[]; risks: string[]; changes: { path: string; content: string; action: string }[]; instruction_sha256?: string; response_schema_sha256?: string };
+    plan?: {
+      summary: string; steps: string[]; risks: string[]; changes: { path: string; content: string; action: string }[];
+      instruction_sha256?: string; response_schema_sha256?: string;
+      /** Prompt provenance of newer servers: the Builder base rules (L0), the standards layer (L1) and the composed system text. */
+      base_layer_sha256?: string; base_layer_version?: string;
+      standards_sha256?: string | null; standards_version?: string | null;
+      composed_system_sha256?: string;
+      /** Task-linked runs: the approved task plan and the task block actually sent to the model. */
+      task_plan_sha256?: string; task_block_sha256?: string;
+      data_use?: ModelDataUse;
+    };
     plan_sha256?: string;
-    plan_approval?: { actor_id: string; at: string; plan_sha256: string; kind?: string };
+    plan_approval?: { actor_id: string; at: string; plan_sha256: string; kind?: string; acknowledged_flags?: string[]; honesty_sha256?: string };
     planning_attempts?: CodingPlanningAttempt[];
     diff?: string;
     execution?: { started_at: string; finished_at?: string; commands: CodingResult[]; source_modified: boolean; toolchain_versions: Record<string, string> };
@@ -234,6 +317,10 @@ export interface CodingRun extends Omit<CodingRunSummary, 'task_ref' | 'reposito
     failure?: CodingFailure;
     cancellation?: { actor_id: string; at: string };
     integrity?: CodingIntegrity | null;
+    /** Honesty checks (stored at proposal validation); absent on older servers. */
+    honesty?: CodingHonesty | null;
+    /** Completion from runner evidence (stored at execution finish, else computed on read); absent on older servers. */
+    completion?: CodingCompletion | null;
     events: CodingRunEvent[];
     independent_validation: { authority: string; status: string };
     canonical_evidence: { authority: string; status: string };

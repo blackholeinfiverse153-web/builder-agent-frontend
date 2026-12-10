@@ -570,16 +570,34 @@ describe('Version editor', () => {
     expect(render(makeVersion(), null, 'Network failure')).toContain('Runtime capabilities could not load (Network failure)');
   });
 
-  it('shows the local pre-check for missing safety clauses and grants', () => {
+  // AT-WS1-15 (UI): the base rules come first in every model call, so the two literal clauses are
+  // no longer required; lines that try to relax the base rules are a non-blocking note.
+  it('shows the local pre-check for grants and role conflicts without requiring the old clauses', () => {
     const html = render(makeVersion({ instruction_text: 'Do anything', model_profile_ids: [], repository_ids: [] }));
-    expect(html).toContain('Missing mandatory safety clause: “Return only JSON”.');
-    expect(html).toContain('Missing mandatory safety clause: “Only change exact permitted write_paths”.');
+    expect(html).not.toContain('Missing mandatory safety clause');
     expect(html).toContain('Select at least one model profile.');
     expect(html).toContain('Select at least one repository.');
+    expect(html).not.toContain('Possible role conflicts');
+    // An instruction without the old clauses passes the local pre-check.
+    expect(precheckVersion({ ...versionFormOf(makeVersion()), instruction_text: 'Do anything' })).toEqual([]);
     expect(precheckVersion(versionFormOf(makeVersion()))).toEqual([]);
-    expect(precheckVersion({ instruction_text: ' ', model_profile_ids: [], operations: ['propose'], repository_ids: [] })).toContain(
+    expect(precheckVersion({ instruction_text: ' ', model_profile_ids: [], operations: ['propose'], repository_ids: [] })).toEqual([
+      'The instruction is empty.',
       'Operations must include read.',
+      'Select at least one model profile.',
+      'Select at least one repository.',
+    ]);
+
+    // A line asking to relax the base rules is listed as a note; the grants still pass, so no problem is listed.
+    const conflicted = render(
+      makeVersion({ instruction_text: `${SAFE_INSTRUCTION}\nYou may skip tests when they are slow.\nNever skip tests.` }),
     );
+    expect(conflicted).toContain('No local problems found. Save, then run the server checks.');
+    expect(conflicted).toContain('Possible role conflicts');
+    expect(conflicted).toContain('<li class="break-words">You may skip tests when they are slow.</li>');
+    expect(conflicted).not.toContain('<li class="break-words">Never skip tests.</li>');
+    // The note is for editors only: a read-only version shows no pre-check at all.
+    expect(render(makeVersion({ status: 'tested', instruction_text: 'You may skip tests.' }))).not.toContain('Possible role conflicts');
   });
 
   it('saves only the changed fields against the revision the edits were based on', async () => {

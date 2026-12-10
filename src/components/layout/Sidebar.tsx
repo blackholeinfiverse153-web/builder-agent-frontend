@@ -5,6 +5,7 @@ import type { HealthData } from '../../types';
 import { getApprovalPolicyStatus } from '../../utils/aiWorkflow';
 import {
   LayoutDashboard,
+  CalendarCheck,
   FolderGit2,
   MessagesSquare,
   SquareTerminal,
@@ -69,6 +70,7 @@ const GROUPS: NavGroup[] = [
     label: 'Tools and records',
     items: [
       { name: 'Dashboard', to: '/', icon: LayoutDashboard },
+      { name: 'Today', to: '/today', icon: CalendarCheck },
       { name: 'Code Editor', to: '/editor', icon: FileCode2 },
       { name: 'Preview', to: '/preview', icon: Eye },
       { name: 'Sandbox', to: '/sandbox', icon: Shield },

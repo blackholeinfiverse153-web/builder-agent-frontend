@@ -12,6 +12,7 @@ import { PageEmpty } from '../components/dashboard/PageEmpty';
 import { TaskRow } from '../components/dashboard/TaskRow';
 import { useRouteContext } from '../components/dashboard/useWork';
 import { LANE_NOTES, LANE_ORDER, LANE_TITLES, groupByLane, laneOf } from '../components/dashboard/work';
+import { notVerifiedCount } from '../components/tasks/doneGround';
 import { tasksApi } from '../services/tasks';
 import type { BuilderTask, Registry, TaskInput } from '../types/tasks';
 
@@ -67,11 +68,21 @@ function RouteLegend() {
   );
 }
 
+/**
+ * The Done lane's separate count: tasks recorded as "Done — not verified by Builder" (amber, never
+ * counted as verified work). Null when there are none.
+ */
+export function doneCountNote(tasks: BuilderTask[]): string | null {
+  const count = notVerifiedCount(tasks);
+  return count ? `${count} not verified by Builder` : null;
+}
+
 /** A titled group of task rows in one sheet; rows are separated by a rule. */
-function TaskList({
+export function TaskList({
   id,
   title,
   note,
+  countNote,
   tasks,
   routes,
   emptyText,
@@ -79,6 +90,8 @@ function TaskList({
   id: string;
   title: string;
   note?: string | null;
+  /** Counted apart in the heading (the Done lane's "not verified by Builder" tasks). */
+  countNote?: string | null;
   tasks: BuilderTask[];
   routes: Map<string, TaskRoute>;
   emptyText?: string;
@@ -88,6 +101,14 @@ function TaskList({
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h3 id={`${id}-title`} className="text-base font-semibold text-white">
           {title} <span className="font-normal tabular-nums text-surface-400">({tasks.length})</span>
+          {countNote && (
+            <>
+              <span className="sr-only">,</span>{' '}
+              <span data-testid="done-not-verified-count" className="font-normal tabular-nums text-amber-300">
+                {countNote}
+              </span>
+            </>
+          )}
         </h3>
         {note && <p className="text-sm text-surface-400">{note}</p>}
       </div>
@@ -305,6 +326,7 @@ export function TasksPage() {
               id={`lane-${lane}`}
               title={LANE_TITLES[lane]}
               note={LANE_NOTES[lane]}
+              countNote={lane === 'done' ? doneCountNote(lanes[lane]) : null}
               tasks={lanes[lane]}
               routes={routes}
               emptyText="Nothing is waiting on you in the tasks shown here."

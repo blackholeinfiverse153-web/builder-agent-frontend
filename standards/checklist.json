@@ -1,0 +1,3016 @@
+{
+  "schema": "standards-checklist/1",
+  "version": "builder-standards/1.0",
+  "items": [
+    {
+      "id": "WA-01",
+      "family": "WA",
+      "title": "Architecture decisions recorded as ADRs",
+      "check_question": "Are significant architecture decisions recorded in a short, consistent ADR format (decision, context, consequences) and updated as the system changes?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "review"
+      ],
+      "level": "should",
+      "method": "human",
+      "evidence_types": [
+        "adr_id",
+        "decision_record_id"
+      ],
+      "builder_controls": [
+        "ADR files in docs/adr"
+      ],
+      "sources": [
+        "aws-wa-framework",
+        "ibm-agentic-pattern"
+      ],
+      "source_ref": null,
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "WA-02",
+      "family": "WA",
+      "title": "Reviews are constructive conversations",
+      "check_question": "Are reviews held at milestones as constructive conversations rather than audits, with improvements tracked between reviews?",
+      "applies_to": "both",
+      "stages": [
+        "review"
+      ],
+      "level": "should",
+      "method": "human",
+      "evidence_types": [
+        "decision_record_id",
+        "file_ref"
+      ],
+      "builder_controls": [
+        "review packets in review_packets/",
+        "the Standards evidence section of the PR template"
+      ],
+      "sources": [
+        "aws-wa-framework"
+      ],
+      "source_ref": null,
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "WA-03",
+      "family": "WA",
+      "title": "Reversible, incremental change",
+      "check_question": "Are decisions reversible where possible, validated with data, and rolled out in small increments such as feature flags or staged rollout?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "release"
+      ],
+      "level": "should",
+      "method": "human",
+      "evidence_types": [
+        "adr_id",
+        "file_ref"
+      ],
+      "builder_controls": [
+        "off-by-default settings for integrations and the coding runtime (app/core/config.py)",
+        "Builder Studio activation and suspension"
+      ],
+      "sources": [
+        "aws-wa-framework"
+      ],
+      "source_ref": null,
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "WA-04",
+      "family": "WA",
+      "title": "Minimum agency",
+      "check_question": "Is deterministic code or a fixed workflow used first, with an agent only where judgement is needed, and is the reason recorded?",
+      "applies_to": "both",
+      "stages": [
+        "plan",
+        "design"
+      ],
+      "level": "must",
+      "method": "human",
+      "evidence_types": [
+        "adr_id",
+        "decision_record_id"
+      ],
+      "builder_controls": [
+        "one bounded planning call with no tools (app/coding/gateway.py)",
+        "deterministic checks before and after each model call"
+      ],
+      "sources": [
+        "aws-genai-lens-agentic",
+        "ibm-adlc"
+      ],
+      "source_ref": null,
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "WA-05",
+      "family": "WA",
+      "title": "Specialised, bounded agents",
+      "check_question": "Does each agent have a declared scope, explicit limits and clear authority?",
+      "applies_to": "both",
+      "stages": [
+        "design"
+      ],
+      "level": "should",
+      "method": "human",
+      "evidence_types": [
+        "file_ref",
+        "artifact_id"
+      ],
+      "builder_controls": [
+        "Builder Studio versions declare model profiles, repositories and operations"
+      ],
+      "sources": [
+        "aws-agentic-lens-principles",
+        "ibm-orchestrate-design"
+      ],
+      "source_ref": null,
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "WA-06",
+      "family": "WA",
+      "title": "Explicit contracts",
+      "check_question": "Do agent inputs and outputs rest on explicit contracts: schemas, registries, structured success criteria and confidence signals?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "build"
+      ],
+      "level": "should",
+      "method": "automated",
+      "evidence_types": [
+        "test_id",
+        "file_ref"
+      ],
+      "builder_controls": [
+        "strict schemas for coding plans and task guidance (app/coding/contracts.py, app/schemas/)"
+      ],
+      "sources": [
+        "aws-agentic-lens-principles"
+      ],
+      "source_ref": null,
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "WA-07",
+      "family": "WA",
+      "title": "Agent behaviour is versioned code",
+      "check_question": "Are prompts, tool lists, roles, model choices and policies versioned, reviewed, tested, rolled out in stages and reversible?",
+      "applies_to": "both",
+      "stages": [
+        "build",
+        "release"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "test_id",
+        "file_ref"
+      ],
+      "builder_controls": [
+        "base rules text and version in code (app/core/instruction_stack.py)",
+        "standards checklist version and digest (app/core/standards.py)",
+        "Builder Studio versioned agent definitions"
+      ],
+      "sources": [
+        "aws-agentic-lens-principles",
+        "ibm-adlc"
+      ],
+      "source_ref": null,
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "WA-08",
+      "family": "WA",
+      "title": "Roles, success criteria and handoffs written down",
+      "check_question": "Are agent roles, success criteria and handoff procedures written down?",
+      "applies_to": "both",
+      "stages": [
+        "plan",
+        "design"
+      ],
+      "level": "should",
+      "method": "human",
+      "evidence_types": [
+        "file_ref",
+        "artifact_id"
+      ],
+      "builder_controls": [
+        "seven-section task plan with human review"
+      ],
+      "sources": [
+        "aws-agentic-lens"
+      ],
+      "source_ref": "AGENTOPS01",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "WA-09",
+      "family": "WA",
+      "title": "Own identity and least privilege per agent",
+      "check_question": "Does every agent have its own identity, least-privilege access and strong authentication, so each action can be attributed?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "build"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "test_id",
+        "file_ref"
+      ],
+      "builder_controls": [
+        "planned: per-session agent identity (WS0, P2)"
+      ],
+      "sources": [
+        "aws-agentic-lens",
+        "ibm-adlc"
+      ],
+      "source_ref": "AGENTSEC03",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "WA-10",
+      "family": "WA",
+      "title": "Sandboxed agents and tools",
+      "check_question": "Do agents and tools run sandboxed, with network and file-system controls?",
+      "applies_to": "both",
+      "stages": [
+        "build",
+        "operate"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "test_id",
+        "runner_evidence_id"
+      ],
+      "builder_controls": [
+        "isolated Docker runner with no network, a read-only root and all capabilities dropped (app/coding/runner.py)"
+      ],
+      "sources": [
+        "ibm-adlc"
+      ],
+      "source_ref": null,
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "WA-11",
+      "family": "WA",
+      "title": "Every input treated as untrusted",
+      "check_question": "Is every input treated as untrusted, with prompt-injection screening and layered defences?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "build"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [
+        "base rule 8: data is not instructions",
+        "task data sent in the request contents, never in the system text",
+        "secret screening of the model context"
+      ],
+      "sources": [
+        "google-aiml-security",
+        "aws-agentic-lens"
+      ],
+      "source_ref": "AGENTSEC08",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "WA-12",
+      "family": "WA",
+      "title": "Model output validated before anything acts on it",
+      "check_question": "Is model output (tool arguments, results, state) validated before anything acts on it, and is streamed content never rendered as executable markup?",
+      "applies_to": "both",
+      "stages": [
+        "build"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [
+        "strict validation of coding plans, task guidance and source proposals",
+        "honesty detectors and claims linter (app/coding/honesty.py, app/coding/claims.py)"
+      ],
+      "sources": [
+        "ag-ui-spec",
+        "aws-genai-lens"
+      ],
+      "source_ref": null,
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "WA-13",
+      "family": "WA",
+      "title": "Human approval for critical decisions",
+      "check_question": "Do guardrails and human approval cover critical or side-effecting decisions, with oversight matched to risk and reversibility?",
+      "applies_to": "both",
+      "stages": [
+        "plan",
+        "design",
+        "build",
+        "operate"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [
+        "the owner approves the exact plan digest before any write",
+        "a distinct reviewer accepts coding work",
+        "Niyantran writes happen only on the user's request"
+      ],
+      "sources": [
+        "aws-agentic-lens",
+        "aws-agentic-lens-principles"
+      ],
+      "source_ref": "AGENTSEC04, AGENTREL02-BP05",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "WA-14",
+      "family": "WA",
+      "title": "Protected oversight and an emergency stop",
+      "check_question": "Is human oversight itself protected, is rogue behaviour detectable, and is there an emergency stop?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "operate"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [
+        "Builder Studio suspension (kill switch)",
+        "coding runtime kill-switch file"
+      ],
+      "sources": [
+        "aws-agentic-lens",
+        "ibm-agent-governance"
+      ],
+      "source_ref": "AGENTSEC07",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "WA-15",
+      "family": "WA",
+      "title": "Secured supply chain",
+      "check_question": "Are code, dependencies and model artefacts secured, with lineage, pinned versions and verified containers?",
+      "applies_to": "both",
+      "stages": [
+        "build",
+        "release"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "file_ref",
+        "test_id"
+      ],
+      "builder_controls": [
+        "exact pins in requirements.txt and constraints-tested.txt",
+        "toolchain images pinned by sha256 digest in the runtime manifest",
+        "pip check in CI"
+      ],
+      "sources": [
+        "google-aiml-security"
+      ],
+      "source_ref": null,
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "WA-16",
+      "family": "WA",
+      "title": "Data minimisation",
+      "check_question": "Is unneeded personal or confidential data kept out of stores, indexes, caches and prompts, and is exfiltration guarded against?",
+      "applies_to": "both",
+      "stages": [
+        "plan",
+        "design",
+        "build"
+      ],
+      "level": "must",
+      "method": "human",
+      "evidence_types": [
+        "file_ref",
+        "test_id"
+      ],
+      "builder_controls": [
+        "provider data-use gate (app/core/data_use.py)",
+        "secret redaction of stored output"
+      ],
+      "sources": [
+        "azure-ai-design-principles",
+        "google-aiml-security"
+      ],
+      "source_ref": null,
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "WA-17",
+      "family": "WA",
+      "title": "No anonymous inference endpoints",
+      "check_question": "Does every inference endpoint, including system-to-system ones, require authentication and expose only a constrained API?",
+      "applies_to": "both",
+      "stages": [
+        "build"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [
+        "model-calling routes require a signed-in builder"
+      ],
+      "sources": [
+        "azure-ai-design-principles"
+      ],
+      "source_ref": null,
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "WA-18",
+      "family": "WA",
+      "title": "Security testing with red teaming",
+      "check_question": "Does security testing include red teaming and prompt-injection and jailbreak tests, repeated when the system changes?",
+      "applies_to": "both",
+      "stages": [
+        "review",
+        "release"
+      ],
+      "level": "should",
+      "method": "human",
+      "evidence_types": [
+        "artifact_id",
+        "test_id"
+      ],
+      "builder_controls": [
+        "planned: impossible-task and injection probes (WS1, P2)"
+      ],
+      "sources": [
+        "azure-ai-design-principles",
+        "ibm-adlc",
+        "adaptive-attacks"
+      ],
+      "source_ref": null,
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "WA-19",
+      "family": "WA",
+      "title": "Monitored, audited events",
+      "check_question": "Are events monitored and audited, so the logs can reconstruct what an agent did on a user's behalf?",
+      "applies_to": "both",
+      "stages": [
+        "build",
+        "operate"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "test_id",
+        "file_ref"
+      ],
+      "builder_controls": [
+        "append-only task events (app/models/task.py)",
+        "coding run planning attempts and events",
+        "Builder Studio version events (app/models/agent.py)"
+      ],
+      "sources": [
+        "aws-genai-lens",
+        "aws-agentic-lens",
+        "ag-ui-spec"
+      ],
+      "source_ref": "AGENTOPS05",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "WA-20",
+      "family": "WA",
+      "title": "Failure modes, retries and circuit breakers",
+      "check_question": "Are failure modes analysed, with retries, circuit breakers and bulkheads for throttling and transient errors?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "build"
+      ],
+      "level": "should",
+      "method": "human",
+      "evidence_types": [
+        "test_id",
+        "file_ref"
+      ],
+      "builder_controls": [
+        "one bounded provider attempt, with retries left to an explicit user request",
+        "database recovery checks at start-up"
+      ],
+      "sources": [
+        "azure-ai-design-principles"
+      ],
+      "source_ref": null,
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "WA-21",
+      "family": "WA",
+      "title": "Bounded reasoning loops",
+      "check_question": "Are reasoning loops bounded by steps, time and cost, do failures degrade gracefully, and is completion of distributed work verified?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "build"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [
+        "one planning call with token and time limits per model profile",
+        "attempt and global model budgets",
+        "planned: session budgets (WS0, P2)"
+      ],
+      "sources": [
+        "aws-genai-lens",
+        "aws-agentic-lens"
+      ],
+      "source_ref": "AGENTCOST01",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "WA-22",
+      "family": "WA",
+      "title": "Idempotent external calls",
+      "check_question": "Are calls into external or legacy systems idempotent, with a fallback when they fail?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "build"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [
+        "Idempotency-Key on coding and Niyantran writes",
+        "Niyantran writes recorded as pending before they are sent; an unknown outcome is never re-sent blindly"
+      ],
+      "sources": [
+        "aws-agentic-lens"
+      ],
+      "source_ref": "AGENTREL06",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "WA-23",
+      "family": "WA",
+      "title": "Modular, loosely coupled components",
+      "check_question": "Are components modular and loosely coupled, with clear interfaces?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "build"
+      ],
+      "level": "should",
+      "method": "human",
+      "evidence_types": [
+        "file_ref"
+      ],
+      "builder_controls": [
+        "routers, services and adapters kept apart (app/api, app/coding, app/integrations)"
+      ],
+      "sources": [
+        "google-aiml-reliability"
+      ],
+      "source_ref": null,
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "WA-24",
+      "family": "WA",
+      "title": "Versioned, reproducible artefacts",
+      "check_question": "Are prompts, models, data and plans versioned and reproducible, with digests recorded?",
+      "applies_to": "both",
+      "stages": [
+        "build",
+        "release"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "test_id",
+        "file_ref"
+      ],
+      "builder_controls": [
+        "plan, policy and snapshot digests on coding runs",
+        "base rules and standards digests in plan provenance",
+        "Alembic migration history"
+      ],
+      "sources": [
+        "aws-genai-lens",
+        "google-aiml-reliability"
+      ],
+      "source_ref": null,
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "WA-25",
+      "family": "WA",
+      "title": "Reliable experience under latency",
+      "check_question": "Does the interface show wait states and use asynchronous patterns when work is slow?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "build"
+      ],
+      "level": "should",
+      "method": "human",
+      "evidence_types": [
+        "file_ref",
+        "test_id"
+      ],
+      "builder_controls": [
+        "run states polled and shown in the frontend"
+      ],
+      "sources": [
+        "azure-ai-design-principles"
+      ],
+      "source_ref": null,
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "WA-26",
+      "family": "WA",
+      "title": "End-to-end tracing",
+      "check_question": "Are reasoning steps, tool calls, memory access and handoffs traced end to end through one trace fabric such as OpenTelemetry?",
+      "applies_to": "both",
+      "stages": [
+        "build",
+        "operate"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "test_id",
+        "artifact_id"
+      ],
+      "builder_controls": [
+        "planned: OpenTelemetry-shaped span fields on agent events (WS0, P2); no tracing exists today"
+      ],
+      "sources": [
+        "aws-agentic-lens-principles",
+        "ibm-agentops"
+      ],
+      "source_ref": null,
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "WA-27",
+      "family": "WA",
+      "title": "Evaluation and regression tests on every change",
+      "check_question": "Is there an evaluation framework (offline and in the loop, judge scoring plus human review), and do regression tests run on every model or prompt change?",
+      "applies_to": "both",
+      "stages": [
+        "build",
+        "review",
+        "release"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "test_id",
+        "metric"
+      ],
+      "builder_controls": [
+        "offline coding feedback records (app/coding/evaluation.py)",
+        "prompt-layer regression tests in CI"
+      ],
+      "sources": [
+        "aws-agentic-lens",
+        "ibm-adlc",
+        "azure-ai-design-principles"
+      ],
+      "source_ref": "AGENTOPS06",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "WA-28",
+      "family": "WA",
+      "title": "Drift and decay detected",
+      "check_question": "Are drift and decay detected automatically, and do they raise alerts?",
+      "applies_to": "both",
+      "stages": [
+        "operate"
+      ],
+      "level": "should",
+      "method": "automated",
+      "evidence_types": [
+        "metric"
+      ],
+      "builder_controls": [
+        "planned: drift detection (WS11, P4)"
+      ],
+      "sources": [
+        "azure-ai-design-principles",
+        "google-aiml-opex"
+      ],
+      "source_ref": null,
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "WA-29",
+      "family": "WA",
+      "title": "Safe deployments",
+      "check_question": "Are deployments safe: draft or sandbox testing, staged rollout, rollback and an emergency plan?",
+      "applies_to": "both",
+      "stages": [
+        "release",
+        "operate"
+      ],
+      "level": "should",
+      "method": "human",
+      "evidence_types": [
+        "file_ref",
+        "decision_record_id"
+      ],
+      "builder_controls": [
+        "the coding runtime is development-only",
+        "the local launcher backs up the database before migrating"
+      ],
+      "sources": [
+        "azure-ai-design-principles",
+        "ibm-orchestrate-design"
+      ],
+      "source_ref": null,
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "WA-30",
+      "family": "WA",
+      "title": "Feedback collected with consent",
+      "check_question": "Is production feedback collected only with consent, keeping only what is compliant and useful?",
+      "applies_to": "both",
+      "stages": [
+        "operate"
+      ],
+      "level": "should",
+      "method": "human",
+      "evidence_types": [
+        "file_ref"
+      ],
+      "builder_controls": [
+        "offline feedback records of reviewed runs (offline capture, not reinforcement learning)"
+      ],
+      "sources": [
+        "azure-ai-design-principles"
+      ],
+      "source_ref": null,
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "WA-31",
+      "family": "WA",
+      "title": "Performance baselines",
+      "check_question": "Do performance baselines exist, and are they re-evaluated continuously?",
+      "applies_to": "both",
+      "stages": [
+        "build",
+        "operate"
+      ],
+      "level": "should",
+      "method": "automated",
+      "evidence_types": [
+        "metric"
+      ],
+      "builder_controls": [
+        "scripts/benchmark.py"
+      ],
+      "sources": [
+        "azure-ai-design-principles"
+      ],
+      "source_ref": null,
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "WA-32",
+      "family": "WA",
+      "title": "Models routed by task",
+      "check_question": "Are models routed by task, with small models for simple, high-volume work, and is the pipeline optimised?",
+      "applies_to": "both",
+      "stages": [
+        "design"
+      ],
+      "level": "should",
+      "method": "human",
+      "evidence_types": [
+        "adr_id",
+        "file_ref"
+      ],
+      "builder_controls": [
+        "operator model profiles in the runtime manifest"
+      ],
+      "sources": [
+        "ibm-adlc",
+        "aws-agentic-lens"
+      ],
+      "source_ref": "AGENTPERF02",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "WA-33",
+      "family": "WA",
+      "title": "Cost recorded per interaction",
+      "check_question": "Is cost modelled per interaction and attributed across agents and tools, with token usage recorded per run?",
+      "applies_to": "both",
+      "stages": [
+        "build",
+        "operate"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "metric",
+        "test_id"
+      ],
+      "builder_controls": [
+        "token usage recorded per planning call",
+        "planned: price table and per-run cost (WS0, P2); cost is never computed today"
+      ],
+      "sources": [
+        "aws-agentic-lens",
+        "ibm-agentops",
+        "ag-ui-lifecycle"
+      ],
+      "source_ref": "AGENTCOST02, AGENTCOST05",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "WA-34",
+      "family": "WA",
+      "title": "Cost-aware context and mocked inference in tests",
+      "check_question": "Are prompts and context engineered for cost (token budgets, caching), and do tests use simulated or mocked inference endpoints?",
+      "applies_to": "both",
+      "stages": [
+        "build"
+      ],
+      "level": "should",
+      "method": "automated",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [
+        "labelled offline model doubles in the test suite",
+        "context size limits in the coding gateway"
+      ],
+      "sources": [
+        "aws-genai-lens",
+        "azure-ai-design-principles"
+      ],
+      "source_ref": null,
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "WA-35",
+      "family": "WA",
+      "title": "Minimised compute",
+      "check_question": "Is compute minimised: right-sized models, reusable components and no unnecessary inference?",
+      "applies_to": "both",
+      "stages": [
+        "design"
+      ],
+      "level": "should",
+      "method": "human",
+      "evidence_types": [
+        "adr_id"
+      ],
+      "builder_controls": [
+        "one planning call per run attempt"
+      ],
+      "sources": [
+        "aws-genai-lens",
+        "aws-agentic-lens"
+      ],
+      "source_ref": null,
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "WA-36",
+      "family": "WA",
+      "title": "AI involvement disclosed",
+      "check_question": "Is AI-generated content labelled as such and explained on request?",
+      "applies_to": "both",
+      "stages": [
+        "build",
+        "review"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [
+        "the provider or test double is recorded on each guidance attempt and plan",
+        "test doubles labelled offline_test_double"
+      ],
+      "sources": [
+        "ibm-responsible-tech",
+        "carbon-for-ai"
+      ],
+      "source_ref": null,
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "WA-37",
+      "family": "WA",
+      "title": "No action shown as approved without a person's approval",
+      "check_question": "Is every action shown as approved backed by a person's recorded approval, and do side-effecting actions need that person's consent?",
+      "applies_to": "both",
+      "stages": [
+        "plan",
+        "build",
+        "review"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [
+        "approvals record the approving person; self-approval is labelled",
+        "a distinct reviewer accepts coding work"
+      ],
+      "sources": [
+        "ag-ui-spec",
+        "ibm-agent-governance"
+      ],
+      "source_ref": null,
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "WA-38",
+      "family": "WA",
+      "title": "Catalogue of agents, tools, skills and MCP servers",
+      "check_question": "Does a catalogue list every agent, tool, skill and MCP server with owner, version and risk posture?",
+      "applies_to": "both",
+      "stages": [
+        "operate"
+      ],
+      "level": "should",
+      "method": "human",
+      "evidence_types": [
+        "artifact_id",
+        "file_ref"
+      ],
+      "builder_controls": [
+        "Builder Studio agent list (versions, creators, supervisors)",
+        "planned: tool and MCP catalogue (P4)"
+      ],
+      "sources": [
+        "ibm-adlc",
+        "ibm-watsonx-governance"
+      ],
+      "source_ref": null,
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "IBM-I01",
+      "family": "IBM-I",
+      "title": "Record why an agent is needed",
+      "check_question": "Before an agent is built, is it recorded why plain code or a fixed workflow is not enough?",
+      "applies_to": "both",
+      "stages": [
+        "plan",
+        "design"
+      ],
+      "level": "should",
+      "method": "human",
+      "evidence_types": [
+        "adr_id",
+        "decision_record_id"
+      ],
+      "builder_controls": [],
+      "sources": [
+        "ibm-adlc"
+      ],
+      "source_ref": null,
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "IBM-I02",
+      "family": "IBM-I",
+      "title": "Distinct identity per agent",
+      "check_question": "Does every agent and sub-agent have a distinct identity, with every tool call attributed to it?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "build"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [
+        "planned: agent:<persona>@<session_id> identities (WS0, P2)"
+      ],
+      "sources": [
+        "ibm-adlc"
+      ],
+      "source_ref": null,
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "IBM-I03",
+      "family": "IBM-I",
+      "title": "Least privilege and sandboxed execution",
+      "check_question": "Does each agent, tool and sub-agent get the least privilege it needs, with execution sandboxed by network and file-system controls?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "build"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "test_id",
+        "runner_evidence_id"
+      ],
+      "builder_controls": [
+        "isolated runner without network (app/coding/runner.py)",
+        "a Builder Studio pin can only narrow the operator's grant"
+      ],
+      "sources": [
+        "ibm-adlc"
+      ],
+      "source_ref": null,
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "IBM-I04",
+      "family": "IBM-I",
+      "title": "One agent per focused use case",
+      "check_question": "Is each agent focused on one use case, and split when it would need more than about ten tools?",
+      "applies_to": "both",
+      "stages": [
+        "design"
+      ],
+      "level": "should",
+      "method": "human",
+      "evidence_types": [
+        "adr_id"
+      ],
+      "builder_controls": [],
+      "sources": [
+        "ibm-orchestrate-design",
+        "ibm-agentic-pattern"
+      ],
+      "source_ref": null,
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "IBM-I05",
+      "family": "IBM-I",
+      "title": "Described tools and agents with owners",
+      "check_question": "Does every tool and agent have a written description, an input schema and an owner?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "build"
+      ],
+      "level": "should",
+      "method": "human",
+      "evidence_types": [
+        "file_ref"
+      ],
+      "builder_controls": [
+        "Builder Studio version records (instruction, creator, supervisor)"
+      ],
+      "sources": [
+        "ibm-orchestrate-design",
+        "ibm-adlc"
+      ],
+      "source_ref": null,
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "IBM-I06",
+      "family": "IBM-I",
+      "title": "Declarative tool rules and ask-permission",
+      "check_question": "Are there declarative rules for tool use (ordering, minimum and maximum calls, a forbidden tool overriding a forced one) plus ask-permission for side-effecting tools?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "build"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [
+        "planned: permission engine and declarative tool rules (WS0, P2)"
+      ],
+      "sources": [
+        "beeai-requirement-agent"
+      ],
+      "source_ref": null,
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "IBM-I07",
+      "family": "IBM-I",
+      "title": "Approval, escalation thresholds and an emergency stop",
+      "check_question": "Do defined actions need human approval, with escalation thresholds and an emergency stop?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "operate"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [
+        "exact plan-digest approval",
+        "Builder Studio kill switch"
+      ],
+      "sources": [
+        "ibm-orchestrate-design",
+        "ibm-agent-governance"
+      ],
+      "source_ref": null,
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "IBM-I08",
+      "family": "IBM-I",
+      "title": "Risk-tiered approvals where deny wins",
+      "check_question": "Are approvals tiered by risk (reads lower, edits and execution higher) with allow and deny command lists in which deny always wins?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "build"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [
+        "planned: risk tiers and deny over ask over allow (WS0, P2)"
+      ],
+      "sources": [
+        "ibm-bob-auto-approve"
+      ],
+      "source_ref": null,
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "IBM-I09",
+      "family": "IBM-I",
+      "title": "Mode-scoped tool groups",
+      "check_question": "Are tool groups scoped by mode: read-only ask, plan-only plan, and a gated agent mode?",
+      "applies_to": "both",
+      "stages": [
+        "design"
+      ],
+      "level": "should",
+      "method": "automated",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [
+        "planned: modes (WS5, P3)"
+      ],
+      "sources": [
+        "ibm-bob-modes"
+      ],
+      "source_ref": null,
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "IBM-I10",
+      "family": "IBM-I",
+      "title": "OpenTelemetry traces",
+      "check_question": "Are reasoning steps, tool calls, outputs, latency and cost captured as OpenTelemetry traces?",
+      "applies_to": "both",
+      "stages": [
+        "build",
+        "operate"
+      ],
+      "level": "should",
+      "method": "automated",
+      "evidence_types": [
+        "artifact_id"
+      ],
+      "builder_controls": [
+        "planned: OpenTelemetry-shaped span fields (WS0, P2); no tracing exists today"
+      ],
+      "sources": [
+        "ibm-adlc",
+        "ibm-agentops"
+      ],
+      "source_ref": null,
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "IBM-I11",
+      "family": "IBM-I",
+      "title": "Evaluation in four groups",
+      "check_question": "Is the agent evaluated for quality, safety, operations and business outcomes, offline and in the loop, with judge scoring plus human review?",
+      "applies_to": "both",
+      "stages": [
+        "review",
+        "release"
+      ],
+      "level": "should",
+      "method": "human",
+      "evidence_types": [
+        "metric"
+      ],
+      "builder_controls": [
+        "offline coding feedback records (app/coding/evaluation.py)"
+      ],
+      "sources": [
+        "ibm-adlc"
+      ],
+      "source_ref": null,
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "IBM-I12",
+      "family": "IBM-I",
+      "title": "Red teaming before release",
+      "check_question": "Are prompt injection and jailbreaks red-teamed before release?",
+      "applies_to": "both",
+      "stages": [
+        "review",
+        "release"
+      ],
+      "level": "should",
+      "method": "human",
+      "evidence_types": [
+        "artifact_id"
+      ],
+      "builder_controls": [],
+      "sources": [
+        "ibm-adlc",
+        "ibm-agent-governance"
+      ],
+      "source_ref": null,
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "IBM-I13",
+      "family": "IBM-I",
+      "title": "Versioning and regression CI",
+      "check_question": "Are prompts, tools and orchestration versioned, with regression CI whenever a model or prompt changes?",
+      "applies_to": "both",
+      "stages": [
+        "build",
+        "release"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "test_id",
+        "file_ref"
+      ],
+      "builder_controls": [
+        "base rules and standards versions in code",
+        "the full regression suite runs in CI on every push"
+      ],
+      "sources": [
+        "ibm-adlc"
+      ],
+      "source_ref": null,
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "IBM-I14",
+      "family": "IBM-I",
+      "title": "Draft environment, then progressive rollout",
+      "check_question": "Is the agent tested in a draft environment first, then rolled out progressively with a way back?",
+      "applies_to": "both",
+      "stages": [
+        "release",
+        "operate"
+      ],
+      "level": "must",
+      "method": "human",
+      "evidence_types": [
+        "file_ref",
+        "decision_record_id"
+      ],
+      "builder_controls": [
+        "Builder Studio draft, approval, activation and suspension",
+        "the coding runtime is development-only"
+      ],
+      "sources": [
+        "ibm-adlc",
+        "ibm-orchestrate-design"
+      ],
+      "source_ref": null,
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "IBM-I15",
+      "family": "IBM-I",
+      "title": "Catalogue with owner, version and risk posture",
+      "check_question": "Is there a catalogue of agents, tools, skills and MCP servers with owner, version and risk posture?",
+      "applies_to": "both",
+      "stages": [
+        "operate"
+      ],
+      "level": "should",
+      "method": "human",
+      "evidence_types": [
+        "artifact_id"
+      ],
+      "builder_controls": [],
+      "sources": [
+        "ibm-adlc",
+        "ibm-watsonx-governance"
+      ],
+      "source_ref": null,
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "IBM-I16",
+      "family": "IBM-I",
+      "title": "Open standards: MCP, A2A, OpenTelemetry",
+      "check_question": "Are open standards used: MCP for tools, A2A between agents (ACP is retired and now part of A2A) and OpenTelemetry for traces?",
+      "applies_to": "both",
+      "stages": [
+        "design"
+      ],
+      "level": "should",
+      "method": "human",
+      "evidence_types": [
+        "adr_id"
+      ],
+      "builder_controls": [],
+      "sources": [
+        "ibm-adlc",
+        "acp-repo",
+        "ibm-research-acp"
+      ],
+      "source_ref": null,
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "IBM-I17",
+      "family": "IBM-I",
+      "title": "Static, auditable workflows where compliance applies",
+      "check_question": "Where compliance applies, are static, auditable workflows the default, with dynamic planning kept to low-risk work?",
+      "applies_to": "both",
+      "stages": [
+        "design"
+      ],
+      "level": "should",
+      "method": "human",
+      "evidence_types": [
+        "adr_id"
+      ],
+      "builder_controls": [
+        "a fixed coding workflow: plan, approve, execute, review"
+      ],
+      "sources": [
+        "ibm-agentic-pattern"
+      ],
+      "source_ref": null,
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "IBM-I18",
+      "family": "IBM-I",
+      "title": "An ignore file keeps secrets out of reach",
+      "check_question": "Is there an ignore file that keeps secrets and artefacts out of the agent's reach?",
+      "applies_to": "both",
+      "stages": [
+        "build"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "file_ref",
+        "test_id"
+      ],
+      "builder_controls": [
+        ".gitignore excludes .env files and local databases",
+        "secret screening of the model context",
+        "planned: an agent ignore file (WS2)"
+      ],
+      "sources": [
+        "ibm-bob-best-practices"
+      ],
+      "source_ref": null,
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "IBM-EDT-01",
+      "family": "IBM-EDT",
+      "title": "A Hill and a Playback in every plan",
+      "check_question": "Does the plan state a Hill (who, what, wow) and hold a Playback before implementation?",
+      "applies_to": "both",
+      "stages": [
+        "plan"
+      ],
+      "level": "should",
+      "method": "human",
+      "evidence_types": [
+        "artifact_id",
+        "decision_record_id"
+      ],
+      "builder_controls": [],
+      "sources": [
+        "ibm-edt"
+      ],
+      "source_ref": null,
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "IBM-AI-01",
+      "family": "IBM-AI",
+      "title": "AI label, explanation and revert",
+      "check_question": "Is AI content marked with an AI label, explained on request, and can a person revert to the AI version after editing it?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "build"
+      ],
+      "level": "should",
+      "method": "human",
+      "evidence_types": [
+        "file_ref",
+        "test_id"
+      ],
+      "builder_controls": [
+        "the frontend labels model output and test doubles"
+      ],
+      "sources": [
+        "carbon-for-ai"
+      ],
+      "source_ref": null,
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "OWASP-WEB-A01",
+      "family": "OWASP-WEB",
+      "title": "Users cannot act outside their permissions",
+      "check_question": "Is access denied by default and checked on the server for every object and function, so no caller can read or change another user's data or act beyond their role?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "build",
+        "review"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [
+        "require_builder, task_for, visible_runs and owner checks on routes",
+        "a BOLA test for each new router"
+      ],
+      "sources": [
+        "owasp-web-a01-2025"
+      ],
+      "source_ref": "A01:2025",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "OWASP-WEB-A02",
+      "family": "OWASP-WEB",
+      "title": "Secure, minimal configuration",
+      "check_question": "Is every layer hardened, with no unneeded features, default accounts, verbose error pages or missing security headers?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "build",
+        "release"
+      ],
+      "level": "must",
+      "method": "human",
+      "evidence_types": [
+        "file_ref",
+        "test_id"
+      ],
+      "builder_controls": [
+        "explicit CORS origins and methods, and safe error handlers (app/main.py)",
+        "integrations off by default"
+      ],
+      "sources": [
+        "owasp-web-a02-2025"
+      ],
+      "source_ref": "A02:2025",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "OWASP-WEB-A03",
+      "family": "OWASP-WEB",
+      "title": "Trusted, tracked dependencies and build chain",
+      "check_question": "Are all components, transitive ones included, tracked, current and scanned, and are build, update and repository channels protected against tampering?",
+      "applies_to": "both",
+      "stages": [
+        "build",
+        "release"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "file_ref"
+      ],
+      "builder_controls": [
+        "exact dependency pins and pip check in CI",
+        "base rule 9: no new dependency unless the approved plan allows it"
+      ],
+      "sources": [
+        "owasp-web-a03-2025"
+      ],
+      "source_ref": "A03:2025",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "OWASP-WEB-A04",
+      "family": "OWASP-WEB",
+      "title": "Sound cryptography for sensitive data",
+      "check_question": "Is sensitive data identified and encrypted in transit and at rest with current algorithms, with no weak or home-made cryptography and no keys in code?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "build"
+      ],
+      "level": "must",
+      "method": "human",
+      "evidence_types": [
+        "file_ref"
+      ],
+      "builder_controls": [
+        "bcrypt password hashing (app/core/security.py)",
+        "stored Niyantran tokens encrypted with a Fernet key from the environment"
+      ],
+      "sources": [
+        "owasp-web-a04-2025"
+      ],
+      "source_ref": "A04:2025",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "OWASP-WEB-A05",
+      "family": "OWASP-WEB",
+      "title": "Untrusted input never runs as code or a query",
+      "check_question": "Is untrusted input kept out of interpreters (SQL, shell, templates, browsers) through parameterised queries, safe APIs and context-aware encoding?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "build",
+        "review"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [
+        "SQLAlchemy ORM queries",
+        "the runner executes fixed manifest commands, never a model-written shell line"
+      ],
+      "sources": [
+        "owasp-web-a05-2025"
+      ],
+      "source_ref": "A05:2025",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "OWASP-WEB-A06",
+      "family": "OWASP-WEB",
+      "title": "Security designed in from the start",
+      "check_question": "Were threats modelled and security requirements set before building, so that the controls the design needs exist?",
+      "applies_to": "both",
+      "stages": [
+        "plan",
+        "design",
+        "review"
+      ],
+      "level": "must",
+      "method": "human",
+      "evidence_types": [
+        "adr_id",
+        "decision_record_id"
+      ],
+      "builder_controls": [
+        "contracts and plans reviewed before implementation",
+        "planned: a STRIDE view for HLD packets (WS6, P3)"
+      ],
+      "sources": [
+        "owasp-web-a06-2025"
+      ],
+      "source_ref": "A06:2025",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "OWASP-WEB-A07",
+      "family": "OWASP-WEB",
+      "title": "Identity confirmed robustly",
+      "check_question": "Does authentication resist credential stuffing and brute force, refuse weak or known-breached passwords, offer safe recovery and protect sessions and tokens?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "build"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [
+        "bcrypt password hashing (app/core/security.py)",
+        "bearer tokens checked on every protected route"
+      ],
+      "sources": [
+        "owasp-web-a07-2025"
+      ],
+      "source_ref": "A07:2025",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "OWASP-WEB-A08",
+      "family": "OWASP-WEB",
+      "title": "Code and data integrity verified",
+      "check_question": "Are code, updates, pipeline artefacts and serialised data verified by signature or digest before they are trusted?",
+      "applies_to": "both",
+      "stages": [
+        "build",
+        "release"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "test_id",
+        "file_ref"
+      ],
+      "builder_controls": [
+        "plan, candidate and snapshot digests checked before execution",
+        "toolchain images pinned by digest"
+      ],
+      "sources": [
+        "owasp-web-a08-2025"
+      ],
+      "source_ref": "A08:2025",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "OWASP-WEB-A09",
+      "family": "OWASP-WEB",
+      "title": "Security events logged and acted on",
+      "check_question": "Are security-relevant events (sign-ins, failures, high-value actions) logged with integrity protection and monitored, and do alerts reach someone who responds?",
+      "applies_to": "both",
+      "stages": [
+        "build",
+        "operate"
+      ],
+      "level": "must",
+      "method": "human",
+      "evidence_types": [
+        "file_ref",
+        "test_id"
+      ],
+      "builder_controls": [
+        "append-only audit events for task, run and Studio actions"
+      ],
+      "sources": [
+        "owasp-web-a09-2025"
+      ],
+      "source_ref": "A09:2025",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "OWASP-WEB-A10",
+      "family": "OWASP-WEB",
+      "title": "Unusual conditions handled safely",
+      "check_question": "Does the code anticipate, detect and handle unusual conditions close to where they occur, failing closed without leaking details or leaving an unknown state?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "build",
+        "review"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [
+        "coded errors with allow-listed fields (app/core/errors.py)",
+        "outcome-unknown states instead of guessed results"
+      ],
+      "sources": [
+        "owasp-web-a10-2025"
+      ],
+      "source_ref": "A10:2025",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "OWASP-LLM01",
+      "family": "OWASP-LLM",
+      "title": "Prompt injection contained",
+      "check_question": "Is model input from users, files, tools or the web treated as untrusted, with behaviour constrained, output validated in code, privileges limited and high-risk actions approved by a person, and tested adversarially because no defence is complete?",
+      "applies_to": "both",
+      "stages": [
+        "plan",
+        "design",
+        "build",
+        "review"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [
+        "the instruction stack: base rules first, task data in the request contents",
+        "strict output validation and honesty detectors",
+        "approval before any write"
+      ],
+      "sources": [
+        "owasp-llm01-2025",
+        "adaptive-attacks"
+      ],
+      "source_ref": "LLM01:2025",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "OWASP-LLM02",
+      "family": "OWASP-LLM",
+      "title": "Sensitive data kept out of model input and output",
+      "check_question": "Is personal, confidential or secret data kept out of prompts and model output through minimisation, sanitising and access control, rather than system-prompt wording alone?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "build"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [
+        "secret screening of the model context",
+        "provider data-use gate (app/core/data_use.py)",
+        "redaction of stored output"
+      ],
+      "sources": [
+        "owasp-llm02-2025"
+      ],
+      "source_ref": "LLM02:2025",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "OWASP-LLM03",
+      "family": "OWASP-LLM",
+      "title": "Trusted models, data and AI components",
+      "check_question": "Are third-party models, adapters, datasets and AI services vetted, pinned and tracked, for example in an AI bill of materials, before use?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "build",
+        "release"
+      ],
+      "level": "must",
+      "method": "human",
+      "evidence_types": [
+        "file_ref"
+      ],
+      "builder_controls": [
+        "operator-chosen model profiles; Builder downloads no models"
+      ],
+      "sources": [
+        "owasp-llm03-2025"
+      ],
+      "source_ref": "LLM03:2025",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "OWASP-LLM04",
+      "family": "OWASP-LLM",
+      "title": "Training and retrieval data protected from poisoning",
+      "check_question": "Are the origins of fine-tuning, embedding and retrieval data tracked and validated, so tampered data cannot plant backdoors or bias?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "build"
+      ],
+      "level": "should",
+      "method": "human",
+      "evidence_types": [
+        "file_ref"
+      ],
+      "builder_controls": [],
+      "sources": [
+        "owasp-llm04-2025"
+      ],
+      "source_ref": "LLM04:2025",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "OWASP-LLM05",
+      "family": "OWASP-LLM",
+      "title": "Model output treated as untrusted input",
+      "check_question": "Is model output validated and encoded for where it goes (HTML, SQL, shell, file paths) before any downstream component uses it?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "build",
+        "review"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [
+        "schema and path validation of model output",
+        "generated code runs only in the isolated runner",
+        "model text is rendered as inert text in the UI"
+      ],
+      "sources": [
+        "owasp-llm05-2025"
+      ],
+      "source_ref": "LLM05:2025",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "OWASP-LLM06",
+      "family": "OWASP-LLM",
+      "title": "Least agency for model-driven actions",
+      "check_question": "Does the model get only the tools, permissions and autonomy the task needs, with granular tools, authorisation enforced downstream and approval for high-impact actions?",
+      "applies_to": "both",
+      "stages": [
+        "plan",
+        "design",
+        "build",
+        "review"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [
+        "no tools offered and automatic function calling off",
+        "separate grants for proposal, write and execute",
+        "approval before execution"
+      ],
+      "sources": [
+        "owasp-llm06-2025"
+      ],
+      "source_ref": "LLM06:2025",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "OWASP-LLM07",
+      "family": "OWASP-LLM",
+      "title": "No secrets or security controls in system prompts",
+      "check_question": "Are credentials, permission rules and other sensitive facts kept out of system prompts, with security enforced outside the model rather than by prompt text?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "build"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [
+        "system text built only by the composer from reviewed code files",
+        "permissions enforced in code, not in prompts"
+      ],
+      "sources": [
+        "owasp-llm07-2025"
+      ],
+      "source_ref": "LLM07:2025",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "OWASP-LLM08",
+      "family": "OWASP-LLM",
+      "title": "Retrieval stores access-controlled and validated",
+      "check_question": "Are vector and embedding stores partitioned by permission, fed only from validated sources and checked for hidden instructions?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "build"
+      ],
+      "level": "should",
+      "method": "human",
+      "evidence_types": [
+        "file_ref"
+      ],
+      "builder_controls": [],
+      "sources": [
+        "owasp-llm08-2025"
+      ],
+      "source_ref": "LLM08:2025",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "OWASP-LLM09",
+      "family": "OWASP-LLM",
+      "title": "Unsupported model output caught",
+      "check_question": "Is model output that people rely on grounded, cross-checked and labelled, with human review where errors matter?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "review"
+      ],
+      "level": "must",
+      "method": "human",
+      "evidence_types": [
+        "test_id",
+        "file_ref"
+      ],
+      "builder_controls": [
+        "claims linter flags uncited execution claims",
+        "plans and guidance need human review"
+      ],
+      "sources": [
+        "owasp-llm09-2025"
+      ],
+      "source_ref": "LLM09:2025",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "OWASP-LLM10",
+      "family": "OWASP-LLM",
+      "title": "Model use bounded",
+      "check_question": "Are model calls limited by input size, rate, quotas, timeouts and budgets, so abuse cannot exhaust the service or the money?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "build"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [
+        "context size limit and output token cap per call",
+        "attempt and global model budgets",
+        "generation rate limit"
+      ],
+      "sources": [
+        "owasp-llm10-2025"
+      ],
+      "source_ref": "LLM10:2025",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "OWASP-AGENT-01",
+      "family": "OWASP-AGENT",
+      "title": "Agent goals cannot be hijacked",
+      "check_question": "Are the agent's goals and permitted actions fixed and auditable, so content it reads (documents, tool output, messages) cannot change them, with goal-changing actions approved by a person?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "build",
+        "review"
+      ],
+      "level": "must",
+      "method": "human",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [
+        "base rules first in every call; the approved task plan sent as the server's copy",
+        "goal_diverges_from_plan honesty flag"
+      ],
+      "sources": [
+        "owasp-asi01-2026"
+      ],
+      "source_ref": "ASI01",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "OWASP-AGENT-02",
+      "family": "OWASP-AGENT",
+      "title": "Tools used only as intended",
+      "check_question": "Does each tool have a least-privilege profile (scope, rate, network egress), and is high-risk tool use checked against policy before it runs?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "build"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [
+        "planned: tool registry with risk tiers (WS0, P2)"
+      ],
+      "sources": [
+        "owasp-asi02-2026"
+      ],
+      "source_ref": "ASI02",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "OWASP-AGENT-03",
+      "family": "OWASP-AGENT",
+      "title": "No inherited or escalated privileges",
+      "check_question": "Does each agent act with its own short-lived, task-scoped credentials, with no privilege passed along delegation chains or kept between tasks?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "build"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [
+        "planned: per-session identities and grants (WS0, P2)"
+      ],
+      "sources": [
+        "owasp-asi03-2026"
+      ],
+      "source_ref": "ASI03",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "OWASP-AGENT-04",
+      "family": "OWASP-AGENT",
+      "title": "Runtime components verified before loading",
+      "check_question": "Are tools, plug-ins, MCP servers, other agents and their definitions allow-listed, pinned and hash-checked before they load at runtime?",
+      "applies_to": "both",
+      "stages": [
+        "build",
+        "release"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "file_ref"
+      ],
+      "builder_controls": [
+        "planned: hash-pinned MCP tool definitions (WS10, P4)"
+      ],
+      "sources": [
+        "owasp-asi04-2026"
+      ],
+      "source_ref": "ASI04",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "OWASP-AGENT-05",
+      "family": "OWASP-AGENT",
+      "title": "Generated code never runs unchecked",
+      "check_question": "Does generated or untrusted code run only in an isolated sandbox after checks, never through eval or directly in production?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "build",
+        "review"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "test_id",
+        "runner_evidence_id"
+      ],
+      "builder_controls": [
+        "generated code runs only in the isolated runner after plan approval",
+        "detectors read code as text; it is never imported or executed on the host"
+      ],
+      "sources": [
+        "owasp-asi05-2026"
+      ],
+      "source_ref": "ASI05",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "OWASP-AGENT-06",
+      "family": "OWASP-AGENT",
+      "title": "Memory and context protected from poisoning",
+      "check_question": "Are memory writes and retrieved context validated, attributed to their source, separated per user or task and kept no longer than needed?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "build"
+      ],
+      "level": "must",
+      "method": "human",
+      "evidence_types": [
+        "file_ref"
+      ],
+      "builder_controls": [
+        "planned: lessons and summaries kept as labelled data (WS9, WS11)"
+      ],
+      "sources": [
+        "owasp-asi06-2026"
+      ],
+      "source_ref": "ASI06",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "OWASP-AGENT-07",
+      "family": "OWASP-AGENT",
+      "title": "Authenticated messages between agents",
+      "check_question": "Are messages between agents authenticated, integrity-protected and checked for tampered instructions and replay?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "build"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [],
+      "sources": [
+        "owasp-asi07-2026"
+      ],
+      "source_ref": "ASI07",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "OWASP-AGENT-08",
+      "family": "OWASP-AGENT",
+      "title": "Faults contained between agents",
+      "check_question": "Do isolation, trust boundaries and policy checks stop one agent's fault or bad output from spreading through other agents and tools?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "build"
+      ],
+      "level": "must",
+      "method": "human",
+      "evidence_types": [
+        "adr_id",
+        "test_id"
+      ],
+      "builder_controls": [
+        "planned: sub-agent depth and budget limits (WS0, P2)"
+      ],
+      "sources": [
+        "owasp-asi08-2026"
+      ],
+      "source_ref": "ASI08",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "OWASP-AGENT-09",
+      "family": "OWASP-AGENT",
+      "title": "People not misled into approving",
+      "check_question": "Do risky actions need explicit confirmation backed by a plain risk summary rather than the model's own rationale, with tamper-proof logs of what was asked and done?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "build",
+        "review"
+      ],
+      "level": "must",
+      "method": "human",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [
+        "honesty flags must be acknowledged one by one before approval",
+        "approval binds the exact plan digest"
+      ],
+      "sources": [
+        "owasp-asi09-2026"
+      ],
+      "source_ref": "ASI09",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "OWASP-AGENT-10",
+      "family": "OWASP-AGENT",
+      "title": "Rogue behaviour detected and contained",
+      "check_question": "Are agent actions logged immutably and monitored, with trust zones and a way to isolate or stop an agent that drifts from its role?",
+      "applies_to": "both",
+      "stages": [
+        "operate"
+      ],
+      "level": "must",
+      "method": "human",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [
+        "Builder Studio kill switch",
+        "append-only audit events"
+      ],
+      "sources": [
+        "owasp-asi10-2026"
+      ],
+      "source_ref": "ASI10",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "MCP-01",
+      "family": "MCP",
+      "title": "No confused deputy",
+      "check_question": "Does an MCP proxy server get each client's user consent before forwarding to a third-party authorisation server, with exact redirect URI matching and single-use state?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "build"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [
+        "planned: MCP client (WS10, P4)"
+      ],
+      "sources": [
+        "mcp-security-best-practices"
+      ],
+      "source_ref": "Confused Deputy Problem",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "MCP-02",
+      "family": "MCP",
+      "title": "No token passthrough",
+      "check_question": "Does each MCP server accept only tokens issued for itself, and does Builder never forward its users' tokens to an MCP server?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "build"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [
+        "planned: MCP client (WS10, P4)"
+      ],
+      "sources": [
+        "mcp-security-best-practices",
+        "mcp-spec-repo"
+      ],
+      "source_ref": "Token Passthrough",
+      "licence_note": "quote ≤25 words: MCP servers MUST NOT accept any tokens that were not explicitly issued for the MCP server."
+    },
+    {
+      "id": "MCP-03",
+      "family": "MCP",
+      "title": "SSRF blocked during authorisation discovery",
+      "check_question": "Are URLs fetched during authorisation discovery limited to HTTPS (loopback only in local development), with private, loopback and link-local ranges blocked and every redirect checked?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "build"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [
+        "planned: MCP client (WS10, P4)"
+      ],
+      "sources": [
+        "mcp-security-best-practices"
+      ],
+      "source_ref": "Server-Side Request Forgery (SSRF)",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "MCP-04",
+      "family": "MCP",
+      "title": "State handles are not authentication",
+      "check_question": "Are state handles random, bound to the verified user and never accepted as proof of identity?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "build"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [
+        "planned: MCP client (WS10, P4)"
+      ],
+      "sources": [
+        "mcp-security-best-practices"
+      ],
+      "source_ref": "State Handle Hijacking",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "MCP-05",
+      "family": "MCP",
+      "title": "Consent and a sandbox for local servers",
+      "check_question": "Before a local MCP server starts, does the user see the exact command and consent, and does it run sandboxed with minimal privileges?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "operate"
+      ],
+      "level": "must",
+      "method": "human",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [
+        "planned: MCP client (WS10, P4)"
+      ],
+      "sources": [
+        "mcp-security-best-practices"
+      ],
+      "source_ref": "Local MCP Server Compromise",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "MCP-06",
+      "family": "MCP",
+      "title": "Minimal scopes",
+      "check_question": "Do MCP clients request the narrowest scopes first and step up only when needed?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "build"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [
+        "planned: MCP client (WS10, P4)"
+      ],
+      "sources": [
+        "mcp-security-best-practices"
+      ],
+      "source_ref": "Scope Minimization",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "MCP-07",
+      "family": "MCP",
+      "title": "Tool poisoning and rug pulls blocked",
+      "check_question": "Are tool descriptions shown in full, hash-pinned when approved and re-approved when they change, with servers isolated from each other?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "build",
+        "operate"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [
+        "planned: hash-pinned tool definitions (WS10, P4)"
+      ],
+      "sources": [
+        "invariant-tool-poisoning"
+      ],
+      "source_ref": null,
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "MCP-08",
+      "family": "MCP",
+      "title": "A person can deny tool calls",
+      "check_question": "Can a person see each tool call and deny it before it runs?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "build"
+      ],
+      "level": "must",
+      "method": "human",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [
+        "planned: ask-permission tool calls (WS0, P2)"
+      ],
+      "sources": [
+        "mcp-tools",
+        "mcp-spec-repo"
+      ],
+      "source_ref": null,
+      "licence_note": "quote ≤25 words: there SHOULD always be a human in the loop with the ability to deny tool invocations."
+    },
+    {
+      "id": "FE-01",
+      "family": "FE",
+      "title": "Colours come from the palette tokens",
+      "check_question": "Do components take colours from the shared palette tokens for each theme, without per-component theme variants or hard-coded colours?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "build"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [
+        "frontend: palette tokens and the theme guard test"
+      ],
+      "sources": [
+        "builder-frontend-design-rules"
+      ],
+      "source_ref": null,
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "FE-02",
+      "family": "FE",
+      "title": "Green and red only for real outcomes",
+      "check_question": "Are green and red kept for outcomes backed by a real container run or a named person's decision, with configured states, stand-ins and test doubles shown neutral?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "build",
+        "review"
+      ],
+      "level": "must",
+      "method": "human",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [
+        "frontend: only a real container run is shown green"
+      ],
+      "sources": [
+        "builder-frontend-design-rules"
+      ],
+      "source_ref": null,
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "FE-03",
+      "family": "FE",
+      "title": "One h1, one focus ring, clear field edges",
+      "check_question": "Does each page have one h1, the same visible focus ring, and form-field edges with at least 3:1 contrast?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "build"
+      ],
+      "level": "must",
+      "method": "human",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [
+        "frontend: one top-bar h1 and a shared 2px focus ring"
+      ],
+      "sources": [
+        "builder-frontend-design-rules"
+      ],
+      "source_ref": null,
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "FE-04",
+      "family": "FE",
+      "title": "Disabled controls explain themselves; calm motion",
+      "check_question": "Does every disabled control show its reason next to it, does nothing animate on its own, and does prefers-reduced-motion turn transitions off?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "build"
+      ],
+      "level": "must",
+      "method": "human",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [
+        "frontend: a reason next to each disabled button; reduced-motion styles"
+      ],
+      "sources": [
+        "builder-frontend-design-rules"
+      ],
+      "source_ref": null,
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "FE-05",
+      "family": "FE",
+      "title": "Focused controls stay visible",
+      "check_question": "When a control receives keyboard focus, is it never completely hidden by content the page itself adds, such as sticky bars or overlays?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "build",
+        "review"
+      ],
+      "level": "must",
+      "method": "human",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [
+        "frontend: focusable controls scroll clear of the sticky top bar"
+      ],
+      "sources": [
+        "wcag22",
+        "wcag22-new"
+      ],
+      "source_ref": "WCAG 2.2 SC 2.4.11 (AA)",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "FE-06",
+      "family": "FE",
+      "title": "Dragging has a single-pointer alternative",
+      "check_question": "Can everything done by dragging also be done with a single pointer, unless dragging is essential?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "build"
+      ],
+      "level": "must",
+      "method": "human",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [],
+      "sources": [
+        "wcag22",
+        "wcag22-new"
+      ],
+      "source_ref": "WCAG 2.2 SC 2.5.7 (AA)",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "FE-07",
+      "family": "FE",
+      "title": "Pointer targets large enough",
+      "check_question": "Are pointer targets at least 24 by 24 CSS pixels, or spaced so that smaller targets do not overlap, apart from the listed exceptions?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "build"
+      ],
+      "level": "must",
+      "method": "human",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [],
+      "sources": [
+        "wcag22",
+        "wcag22-new"
+      ],
+      "source_ref": "WCAG 2.2 SC 2.5.8 (AA)",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "FE-08",
+      "family": "FE",
+      "title": "Help in a consistent place",
+      "check_question": "Where help is offered on several pages, does it keep the same order relative to the other page content?",
+      "applies_to": "both",
+      "stages": [
+        "design"
+      ],
+      "level": "must",
+      "method": "human",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [],
+      "sources": [
+        "wcag22",
+        "wcag22-new"
+      ],
+      "source_ref": "WCAG 2.2 SC 3.2.6 (A)",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "FE-09",
+      "family": "FE",
+      "title": "No asking for the same information twice",
+      "check_question": "In a multi-step process, is information the user already entered filled in or offered for selection instead of being asked for again, apart from the allowed exceptions?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "build"
+      ],
+      "level": "must",
+      "method": "human",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [],
+      "sources": [
+        "wcag22",
+        "wcag22-new"
+      ],
+      "source_ref": "WCAG 2.2 SC 3.3.7 (A)",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "FE-10",
+      "family": "FE",
+      "title": "Sign-in without a memory or puzzle test",
+      "check_question": "Can people sign in without a memory, puzzle or transcription test, or is an alternative or assisting mechanism provided?",
+      "applies_to": "both",
+      "stages": [
+        "design",
+        "build"
+      ],
+      "level": "must",
+      "method": "human",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [],
+      "sources": [
+        "wcag22",
+        "wcag22-new"
+      ],
+      "source_ref": "WCAG 2.2 SC 3.3.8 (AA)",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "API-01",
+      "family": "API",
+      "title": "Object-level authorisation on every ID",
+      "check_question": "Does every function that takes an object ID from the caller check that this caller may access that object, with a test showing another user's ID gets 404 or 403?",
+      "applies_to": "both",
+      "stages": [
+        "plan",
+        "design",
+        "build",
+        "review"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [
+        "task_for, visible_runs and owner checks",
+        "a BOLA test for each new router"
+      ],
+      "sources": [
+        "owasp-api-top10-2023"
+      ],
+      "source_ref": "API1:2023",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "API-02",
+      "family": "API",
+      "title": "Sound API authentication",
+      "check_question": "Are authentication flows and tokens built on standard, tested mechanisms, so attackers cannot take over another identity?",
+      "applies_to": "built_systems",
+      "stages": [
+        "design",
+        "build"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [
+        "bearer tokens checked on every protected route"
+      ],
+      "sources": [
+        "owasp-api-top10-2023"
+      ],
+      "source_ref": "API2:2023",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "API-03",
+      "family": "API",
+      "title": "Property-level authorisation",
+      "check_question": "Does the API return and accept only the properties this caller may read or change, preventing over-exposure and mass assignment?",
+      "applies_to": "built_systems",
+      "stages": [
+        "design",
+        "build",
+        "review"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [
+        "response models define the returned fields; strict request schemas refuse unknown fields"
+      ],
+      "sources": [
+        "owasp-api-top10-2023"
+      ],
+      "source_ref": "API3:2023",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "API-04",
+      "family": "API",
+      "title": "Resource use bounded per caller",
+      "check_question": "Are request sizes, rates, timeouts, page sizes and paid third-party calls limited per caller?",
+      "applies_to": "built_systems",
+      "stages": [
+        "design",
+        "build"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [
+        "request body limits on coding routes",
+        "generation rate limit and model budgets"
+      ],
+      "sources": [
+        "owasp-api-top10-2023"
+      ],
+      "source_ref": "API4:2023",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "API-05",
+      "family": "API",
+      "title": "Function-level authorisation",
+      "check_question": "Are administrative and other privileged functions refused, on the server, to callers without that role?",
+      "applies_to": "built_systems",
+      "stages": [
+        "design",
+        "build",
+        "review"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [
+        "require_builder: candidates get 403 on builder routes"
+      ],
+      "sources": [
+        "owasp-api-top10-2023"
+      ],
+      "source_ref": "API5:2023",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "API-06",
+      "family": "API",
+      "title": "Sensitive business flows protected from automated abuse",
+      "check_question": "Are business flows that would cause harm if automated at scale (purchases, posts, sign-ups) protected against excessive automated use?",
+      "applies_to": "built_systems",
+      "stages": [
+        "design"
+      ],
+      "level": "should",
+      "method": "human",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [],
+      "sources": [
+        "owasp-api-top10-2023"
+      ],
+      "source_ref": "API6:2023",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "API-07",
+      "family": "API",
+      "title": "No server-side request forgery",
+      "check_question": "When the API fetches a URL a caller supplied, is the destination validated against an allow-list, with private networks blocked?",
+      "applies_to": "built_systems",
+      "stages": [
+        "design",
+        "build"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [
+        "fixed provider hosts, with redirects and environment proxies off for model calls",
+        "loopback-only Niyantran adapter"
+      ],
+      "sources": [
+        "owasp-api-top10-2023"
+      ],
+      "source_ref": "API7:2023",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "API-08",
+      "family": "API",
+      "title": "Hardened API configuration",
+      "check_question": "Are the API and its supporting systems set to secure defaults: CORS, security headers, error detail, TLS and unused HTTP methods?",
+      "applies_to": "built_systems",
+      "stages": [
+        "build",
+        "release"
+      ],
+      "level": "must",
+      "method": "human",
+      "evidence_types": [
+        "file_ref"
+      ],
+      "builder_controls": [
+        "explicit CORS origins and methods (app/main.py)",
+        "safe 422 and coded error handlers"
+      ],
+      "sources": [
+        "owasp-api-top10-2023"
+      ],
+      "source_ref": "API8:2023",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "API-09",
+      "family": "API",
+      "title": "Inventory of hosts, versions and endpoints",
+      "check_question": "Is there a current inventory and documentation of hosts, API versions and endpoints, with old versions and debug endpoints retired?",
+      "applies_to": "built_systems",
+      "stages": [
+        "release",
+        "operate"
+      ],
+      "level": "should",
+      "method": "human",
+      "evidence_types": [
+        "file_ref"
+      ],
+      "builder_controls": [
+        "the OpenAPI document at /docs and the versioned /api/v1 prefix"
+      ],
+      "sources": [
+        "owasp-api-top10-2023"
+      ],
+      "source_ref": "API9:2023",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "API-10",
+      "family": "API",
+      "title": "Third-party API data treated as untrusted",
+      "check_question": "Is data from third-party APIs validated and bounded like user input, with redirects and timeouts controlled?",
+      "applies_to": "built_systems",
+      "stages": [
+        "design",
+        "build"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "test_id"
+      ],
+      "builder_controls": [
+        "Niyantran replies parsed into bounded, validated fields",
+        "model replies validated before use"
+      ],
+      "sources": [
+        "owasp-api-top10-2023"
+      ],
+      "source_ref": "API10:2023",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "API-11",
+      "family": "API",
+      "title": "Problem-details error responses",
+      "check_question": "Do new error responses use a consistent problem-details shape (RFC 9457), or a recorded ADR for the existing shape?",
+      "applies_to": "built_systems",
+      "stages": [
+        "design",
+        "build"
+      ],
+      "level": "should",
+      "method": "human",
+      "evidence_types": [
+        "adr_id",
+        "test_id"
+      ],
+      "builder_controls": [
+        "coded errors with a fixed body (app/core/errors.py)"
+      ],
+      "sources": [
+        "rfc9457"
+      ],
+      "source_ref": "RFC 9457",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "API-12",
+      "family": "API",
+      "title": "An OpenAPI contract",
+      "check_question": "Is the API described by an OpenAPI document that matches the code and changes with it?",
+      "applies_to": "built_systems",
+      "stages": [
+        "design",
+        "build",
+        "review"
+      ],
+      "level": "should",
+      "method": "automated",
+      "evidence_types": [
+        "file_ref"
+      ],
+      "builder_controls": [
+        "FastAPI generates the OpenAPI 3.1 document"
+      ],
+      "sources": [
+        "openapi-spec",
+        "fastapi-openapi-default"
+      ],
+      "source_ref": "OpenAPI Specification",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "API-13",
+      "family": "API",
+      "title": "Configuration in the environment",
+      "check_question": "Is configuration (URLs, credentials, flags) supplied by the environment rather than code, with secrets never committed?",
+      "applies_to": "built_systems",
+      "stages": [
+        "design",
+        "build"
+      ],
+      "level": "must",
+      "method": "automated",
+      "evidence_types": [
+        "file_ref",
+        "test_id"
+      ],
+      "builder_controls": [
+        "settings read from the environment (app/core/config.py)",
+        ".env files ignored by Git"
+      ],
+      "sources": [
+        "twelve-factor-config",
+        "twelve-factor-repo"
+      ],
+      "source_ref": "III. Config",
+      "licence_note": "paraphrase"
+    },
+    {
+      "id": "API-14",
+      "family": "API",
+      "title": "Guideline conflicts recorded as ADRs",
+      "check_question": "Where API guidelines conflict (for example on field-name casing), is the choice recorded in an ADR and applied consistently?",
+      "applies_to": "built_systems",
+      "stages": [
+        "design"
+      ],
+      "level": "should",
+      "method": "human",
+      "evidence_types": [
+        "adr_id"
+      ],
+      "builder_controls": [],
+      "sources": [
+        "zalando-guidelines",
+        "microsoft-api-guidelines",
+        "aws-wa-framework"
+      ],
+      "source_ref": null,
+      "licence_note": "paraphrase"
+    }
+  ]
+}

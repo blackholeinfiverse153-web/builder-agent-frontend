@@ -249,8 +249,28 @@ export async function runFoundationWorkflow({
     await waitText('Plan review saved: approved.');
     await selectLabel('Task status', 'done');
     await click('Save task');
+    // Marking a task done asks why (decision 1b (i)). This task has no coding run, so the server
+    // allows only "Done without coding (reason)", which needs a reason.
+    await waitText('Mark this task done');
+    await until(async () => !(await textVisible('Loading the grounds the server allows…')), 'done options loaded');
+    assert.deepEqual(
+      await page.$$eval('#mark-done-dialog input[type=radio]', (inputs) => inputs.map((input) => input.value)),
+      ['done_without_coding'],
+    );
+    await page.$eval(
+      '#mark-done-dialog textarea',
+      (el, value) => {
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, value);
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+      },
+      'No code change was needed for this synthetic foundation fixture.',
+    );
+    await click('Mark done');
+    await until(async () => !(await page.$('#mark-done-dialog')), 'done dialog closed');
     await waitText('Task saved.');
-    assert.equal((await api(`/tasks/${taskId}`)).status, 'done');
+    const marked = await api(`/tasks/${taskId}`);
+    assert.equal(marked.status, 'done');
+    assert.equal(marked.done_ground, 'done_without_coding');
     await fill('Scope and context', originalScope + ' Reopened work.');
     await fill('Execution Plan', 'Revised plan for reopened work.');
     await click('Save plan');

@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:browser": "node tests/browser_smoke.mjs",
-    "test:browser:recovery": "node tests/browser_smoke.mjs --schema-recovery"
+    "test:browser:recovery": "node tests/browser_smoke.mjs --schema-recovery",
+    "test:browser:daily": "node tests/browser_smoke.mjs --daily"
   },
   "dependencies": {
     "@codemirror/lang-css": "^6.2.1",

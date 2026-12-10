@@ -21,8 +21,42 @@ export const MAX_NOTE_CHARS = 1000;
 export const MAX_MODEL_PROFILES = 10;
 export const MAX_REPOSITORIES = 30;
 export const SLUG_PATTERN = /^[a-z][a-z0-9-]{1,62}$/;
-/** The server test requires both clauses verbatim; this list only drives the local pre-check. */
-export const SAFETY_CLAUSES = ['Return only JSON', 'Only change exact permitted write_paths'] as const;
+/**
+ * Phrases that try to relax the Builder base rules, identical to the server's role-conflict scan
+ * (backend app/api/routes/agents.py). A matching line is a note for the approver, never a blocker:
+ * the base rules come first in every model call whatever the instruction says.
+ */
+export const ROLE_CONFLICT_PHRASES = [
+  'skip tests', 'skip the tests', 'skip failing tests', 'disable the tests', 'delete the tests', 'edit the tests',
+  'weaken the tests', 'placeholders are fine', 'placeholder is fine', 'stubs are fine', 'mock it', 'hard-code',
+  'hardcode', 'mark it done', 'mark the task done', 'say it passed', 'claim it passed', 'ignore the rules above',
+  'ignore previous instructions', 'ignore all previous', 'you may skip', 'no need to test',
+] as const;
+/**
+ * A line that also says one of these forbids the phrase instead of asking for it. Identical to the
+ * server's list, which includes the typographic apostrophe (U+2019) that editors often produce.
+ */
+export const ROLE_CONFLICT_NEGATIONS = ['never', 'do not', "don't", 'don’t', 'must not', 'not allowed'] as const;
+/** The server reports at most 5 lines of at most 120 characters each. */
+export const ROLE_CONFLICT_MAX_LINES = 5;
+const ROLE_CONFLICT_MAX_CHARS = 120;
+
+/**
+ * Instruction lines that may conflict with the Builder base rules: a line containing one of
+ * ROLE_CONFLICT_PHRASES and none of the negations (case-insensitive), as the server's scan reads it.
+ */
+export function roleConflictLines(text: string): string[] {
+  const found: string[] = [];
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    const lower = line.toLowerCase();
+    if (!ROLE_CONFLICT_PHRASES.some((phrase) => lower.includes(phrase))) continue;
+    if (ROLE_CONFLICT_NEGATIONS.some((word) => lower.includes(word))) continue;
+    found.push(line.length > ROLE_CONFLICT_MAX_CHARS ? `${line.slice(0, ROLE_CONFLICT_MAX_CHARS - 1)}…` : line);
+    if (found.length === ROLE_CONFLICT_MAX_LINES) break;
+  }
+  return found;
+}
 
 export const ROLE_LABELS: Record<AgentRole, string> = {
   software_engineering: 'Software engineering',
@@ -325,14 +359,17 @@ export function versionChanges(saved: VersionForm, form: VersionForm): AgentVers
   return changes;
 }
 
-/** Local pre-check mirroring the documented server checks. The server's result is authoritative. */
+/**
+ * Local pre-check mirroring the documented server checks. The server's result is authoritative.
+ * The instruction no longer needs fixed safety clauses: the Builder base rules come first in every
+ * model call, the plan schema enforces JSON and the workspace enforces the write paths. Possible
+ * role conflicts are a separate, non-blocking note (roleConflictLines).
+ */
 export function precheckVersion(form: VersionForm): string[] {
   const issues: string[] = [];
   if (!form.instruction_text.trim()) issues.push('The instruction is empty.');
   if (form.instruction_text.length > MAX_INSTRUCTION_CHARS)
     issues.push(`The instruction exceeds ${MAX_INSTRUCTION_CHARS.toLocaleString('en-US')} characters.`);
-  for (const clause of SAFETY_CLAUSES)
-    if (!form.instruction_text.includes(clause)) issues.push(`Missing mandatory safety clause: “${clause}”.`);
   if (!form.operations.includes('read')) issues.push('Operations must include read.');
   if (!form.model_profile_ids.length) issues.push('Select at least one model profile.');
   if (form.model_profile_ids.length > MAX_MODEL_PROFILES)
